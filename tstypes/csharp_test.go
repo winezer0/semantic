@@ -56,7 +56,7 @@ func TestCSharp_DeclaredParamTypeResolvesCall(t *testing.T) {
 	}
 }
 
-// Both `Svc s = new Svc()` and `var s = new Svc()` ground the receiver.
+// `Svc s = new Svc()` 和 `var s = new Svc()` 都确定了接收者类型。
 func TestCSharp_ConstructorInferenceResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"A/Svc.cs": csSvc,
@@ -91,8 +91,7 @@ func TestCSharp_ConstructorInferenceResolvesCall(t *testing.T) {
 	}
 }
 
-// The base list does not syntactically split the base class from
-// interfaces — the resolved node's kind must discriminate.
+// 基类列表在语法上不分割基类和接口——已解析节点的类型必须能区分。
 func TestCSharp_BaseListImplementsAndExtends(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"A/Svc.cs": csSvc,
