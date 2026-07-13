@@ -16,8 +16,7 @@ const csSvc = `namespace A {
 }
 `
 
-// `using` directives bind namespaces, not names, so the cross-file
-// case rides on repo-unique name resolution.
+// `using` 指令绑定命名空间而非名称，因此跨文件情况依赖于仓库唯一名称解析。
 func TestCSharp_DeclaredParamTypeResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"A/Svc.cs": csSvc,
