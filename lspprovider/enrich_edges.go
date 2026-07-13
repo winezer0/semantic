@@ -1,0 +1,214 @@
+package lspprovider
+
+import (
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/lspstrategy"
+	"github.com/winezer0/semantic/semtypes"
+)
+
+// enrichMetrics 存储各增强阶段的统计信息。
+type enrichMetrics struct {
+	hoverOK   int
+	hoverErr  int
+	hoverNil  int
+	typeEmpty int
+	enriched  int
+}
+
+// applyImplementationLocations 将实现查询结果写入图。
+func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
+	if locator == nil || iface == nil || result == nil {
+		return
+	}
+	lang := iface.Language
+	if lang == "" && len(p.languages) > 0 {
+		lang = p.languages[0]
+	}
+	st := lspstrategy.Resolve(p.Name(), lang)
+	for _, loc := range impls {
+		implNode := locator.matchLocation(absRoot, loc)
+		if implNode == nil {
+			continue
+		}
+		existing := enrich.FindMatchingEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements)
+		if existing != nil {
+			if existing.Confidence < 1.0 {
+				enrich.ConfirmEdge(existing, p.Name())
+				result.EdgesConfirmed++
+			}
+			continue
+		}
+		// 使用策略层构建带 hint 的认领参数（先精确名称，再按行号+名称）
+		spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
+			FromNode: implNode,
+			ToNode:   iface,
+			Kind:     basetypes.EdgeImplements,
+		})
+		upgraded := enrich.ClaimBestStubCandidate(g, spec)
+		if upgraded == nil {
+			spec.Line = implNode.StartLine
+			upgraded = enrich.ClaimBestStubCandidate(g, spec)
+		}
+		if upgraded != nil {
+			enrich.ConfirmEdge(upgraded, p.Name())
+			result.EdgesConfirmed++
+			continue
+		}
+		enrich.AddSemanticEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name())
+		result.EdgesAdded++
+	}
+}
+
+// applyReferenceLocations 将引用查询结果写入图。
+// 对每条 LSP reference 返回的位置：
+//  1. 检查是否命中调用方自身范围 -> 确认原始边
+//  2. 定位该引用所在的容器函数/方法 -> fromNode
+//  3. 通过策略层根据目标节点类型分拣正确的 EdgeKind（import=跳过, local=reads, receiver=member_of）
+//  4. 策略层可进一步提升 EdgeReferences 为 EdgeCalls
+//  5. 若已存在同类边则确认升级，否则创建新边
+//
+// 【去重规则】
+//
+//	LSP textDocument/references 不区分调用(calls)和引用(references)，同一位置可能被
+//	两个阶段独立处理，产生 calls + references 重复边。由于 calls 的语义精度高于
+//	references（调用?引用），若 (from, to) 之间已存在 EdgeCalls 边，则跳过
+//	冗余的 references 边。
+func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
+	if caller == nil || edge == nil || target == nil || result == nil {
+		return
+	}
+	lang := target.Language
+	if lang == "" && len(p.languages) > 0 {
+		lang = p.languages[0]
+	}
+	st := lspstrategy.Resolve(p.Name(), lang)
+	confirmed := false
+	for _, ref := range refs {
+		refPath := uriToPath(ref.URI, absRoot)
+		if refPath == "" {
+			continue
+		}
+		refLine := ref.Range.Start.Line + 1
+		if refPath == caller.FilePath && refLine >= caller.StartLine && refLine <= effectiveEndLine(caller) {
+			confirmed = true
+		}
+		if locator == nil {
+			continue
+		}
+		fromNode := locator.matchReferenceContainer(refPath, refLine)
+		if fromNode == nil || fromNode.ID == target.ID {
+			continue
+		}
+		// 通过策略层分类引用目标节点，确定正确的关联边类型
+		refKind := st.ClassifyReference(lspstrategy.ReferenceContext{
+			ProviderName: p.Name(),
+			Language:     lang,
+			FromNode:     fromNode,
+			TargetNode:   target,
+			RefPath:      refPath,
+			RefLine:      refLine,
+		})
+		if refKind == "" {
+			continue
+		}
+		// 策略层引用提升：若策略允许且当前为通用引用，则提升为 calls
+		if refKind == basetypes.EdgeReferences &&
+			st.ShouldPromoteReference(lspstrategy.ReferenceContext{
+				ProviderName: p.Name(),
+				Language:     lang,
+				FromNode:     fromNode,
+				TargetNode:   target,
+				RefPath:      refPath,
+				RefLine:      refLine,
+			}) {
+			refKind = basetypes.EdgeCalls
+		}
+		// 去重：若 (from, to) 已存在 EdgeCalls 边，则跳过 references 边
+		if refKind == basetypes.EdgeReferences &&
+			enrich.FindMatchingEdge(g, fromNode.ID, target.ID, basetypes.EdgeCalls) != nil {
+			continue
+		}
+		existing := enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
+		if existing != nil {
+			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+				enrich.ConfirmEdge(existing, p.Name())
+				result.EdgesConfirmed++
+			}
+			continue
+		}
+		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
+		result.EdgesAdded++
+	}
+	if confirmed {
+		enrich.ConfirmEdge(edge, p.Name())
+		result.EdgesConfirmed++
+	}
+}
+
+// hierarchyCallLine 根据调用范围确定目标行号。
+func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
+	if len(ranges) == 0 {
+		return fallback
+	}
+	line := ranges[0].Start.Line + 1
+	if line <= 0 {
+		return fallback
+	}
+	return line
+}
+
+// addOverrideEdges 批量生成子类方法指向父类同名方法的 EdgeOverrides 重写边。
+// 通过 EdgeMemberOf 反向查找父类所有方法，仅匹配同名方法。
+func addOverrideEdges(g memstore.Store, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
+	if child == nil || parent == nil || child.ID == parent.ID {
+		return
+	}
+	parentMethods := map[string]*basetypes.Node{}
+	for _, e := range g.GetInEdges(parent.ID) {
+		if e.Kind != basetypes.EdgeMemberOf {
+			continue
+		}
+		m := g.GetNode(e.From)
+		if m == nil || m.Kind != basetypes.KindMethod {
+			continue
+		}
+		parentMethods[m.Name] = m
+	}
+	if len(parentMethods) == 0 {
+		return
+	}
+	for _, e := range g.GetInEdges(child.ID) {
+		if e.Kind != basetypes.EdgeMemberOf {
+			continue
+		}
+		m := g.GetNode(e.From)
+		if m == nil || m.Kind != basetypes.KindMethod {
+			continue
+		}
+		pm, ok := parentMethods[m.Name]
+		if !ok || pm.ID == m.ID {
+			continue
+		}
+		existing := enrich.FindMatchingEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides)
+		if existing != nil {
+			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(origin) {
+				enrich.ConfirmEdge(existing, provider)
+				existing.Origin = origin
+				if result != nil {
+					result.EdgesConfirmed++
+				}
+			}
+			continue
+		}
+		ed := enrich.AddSemanticEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides, m.FilePath, m.StartLine, provider)
+		if ed != nil {
+			ed.Origin = origin
+		}
+		if result != nil {
+			result.EdgesAdded++
+		}
+	}
+}

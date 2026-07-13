@@ -1,0 +1,66 @@
+package goanalysis
+
+import (
+	"sort"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestExternals_GoModuleNodeID(t *testing.T) {
+	tests := []struct {
+		path    string
+		version string
+		want    string
+	}{
+		{"github.com/foo/bar", "v1.2.3", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]::[Version:v1.2.3]"},
+		{"github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]"},
+		{"stdlib", "", "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]"},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, goModuleNodeID(tt.path, tt.version))
+	}
+}
+
+func TestExternals_ShortModulePath(t *testing.T) {
+	tests := map[string]string{
+		"":                       "",
+		"fmt":                    "fmt",
+		"github.com/foo/bar":     "bar",
+		"github.com/foo/bar/v2":  "bar",
+		"github.com/foo/bar/v10": "bar",
+		"github.com/foo/bar/sub": "sub",
+		"single":                 "single",
+		"vibrant":                "vibrant", // 不是语义化版本段
+	}
+	keys := make([]string, 0, len(tests))
+	for k := range tests {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		assert.Equal(t, tests[k], shortModulePath(k), "input=%q", k)
+	}
+}
+
+func TestExternals_IsMajorVersion(t *testing.T) {
+	cases := map[string]bool{
+		"":         false,
+		"v":        false,
+		"v0":       true,
+		"v1":       true,
+		"v999":     true,
+		"v1.0":     false,
+		"v1a":      false,
+		"vibrant":  false,
+		"version1": false,
+	}
+	keys := make([]string, 0, len(cases))
+	for k := range cases {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		assert.Equal(t, cases[k], isMajorVersion(k), "input=%q", k)
+	}
+}
