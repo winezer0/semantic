@@ -33,16 +33,16 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 		return nil, fmt.Errorf("absolute path: %w", err)
 	}
 
-	// Load all packages with type information.
+	// 加载所有包含类型信息的 Go 包
 	pkgs, fset, err := p.loadPackages(absRoot)
 	if err != nil {
 		return nil, fmt.Errorf("load packages: %w", err)
 	}
 
-	// Stash the loaded state, keyed by this repo's root, so LookupTypeAtLine
-	// can serve per-binding type queries from the contract pipeline without
-	// paying the 5-10s loadPackages cost again — and so a later repo's enrich
-	// does not clobber this repo's state before its contracts are extracted.
+// 缓存已加载的状态，以该仓库根目录为键，以便 LookupTypeAtLine
+// 可以从合约流水线中提供按绑定类型查询的服务，而无需
+// 再次支付 5-10s 的 loadPackages 开销 —— 并且后续仓库的增强流程
+// 在其合约被提取之前不会覆盖此仓库的状态。
 	p.stateMu.Lock()
 	if p.stashes == nil {
 		p.stashes = make(map[string]*goStash)
@@ -55,26 +55,25 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 		Language: "go",
 	}
 
-	// Serialise the graph-touching work below on the backend resolve mutex —
-	// the same lock every other edge-mutating pass holds — so this pass can run
-	// concurrently with other repos' enrichment. loadPackages (the expensive
-	// go/packages load) already ran above, outside the lock, so it still
-	// overlaps across repos; only the in-memory graph build is serialised.
+// 将以下触及图的操作在后端解析互斥锁上串行化 ——
+// 其他所有边变异过程持有的同一把锁 —— 因此此过程可以
+// 与其他仓库的增强并发运行。loadPackages（昂贵的
+// go/packages 加载）已经在上面的锁外运行完毕，因此它仍然
+// 可以在仓库之间重叠；只有内存中的图构建被串行化。
 	rmu := g.ResolveMutex()
 	rmu.Lock()
 	defer rmu.Unlock()
 
-	// Build symbol map: go/types objects → Gortex node IDs.
+	// 构建符号映射：go/types 对象 → Gortex 节点 ID
 	symMap := symbolmap.NewSymbolMap()
 	objToNode := make(map[types.Object]string) // types.Object → Gortex node ID
 
-	// Phase 1: Map definitions.
+	// 阶段 1：映射定义
 	p.mapDefinitions(g, pkgs, fset, absRoot, symMap, objToNode, result)
 
-	// Count total Go symbols in this repo via the indexed repo-scoped scan
-	// rather than a whole-graph AllNodes walk (which, in a multi-repo graph,
-	// also wrongly counted every other repo's Go nodes against this repo's
-	// coverage).
+	// 通过索引的仓库限定扫描来统计此仓库中的 Go 符号总数，
+	// 而非遍历全图的 AllNodes（在多仓库图中，后者还会错误地
+	// 将其他仓库的 Go 节点计入此仓库的覆盖率）。
 	for _, n := range repoGoNodes(g, repoPrefix) {
 		if n.Kind != basetypes.KindFile && n.Kind != basetypes.KindImport {
 			result.SymbolsTotal++
@@ -84,20 +83,19 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 		result.CoveragePercent = float64(result.SymbolsCovered) / float64(result.SymbolsTotal) * 100
 	}
 
-	// Externals attribution: every Use of an external symbol becomes
-	// an EdgeCalls / EdgeReferences targeting a freshly materialised
-	// `ext::go:<importPath>::<name>` node, which itself carries an
-	// EdgeDependsOnModule to the owning KindModule. Previously the
-	// resolver left these calls pointing at stub strings
-	// (`std::fmt::Println`, `dep::github.com/.../foo::Bar`) that no
-	// node holds; goanalysis upgrades them to real graph nodes with
-	// LSP-grade origin.
+	// 外部符号归属：每个对外部符号的 Use 会变为
+	// 一个 EdgeCalls / EdgeReferences，指向新实例化的
+	// `ext::go:<importPath>::<name>` 节点，该节点自身携带一个
+	// EdgeDependsOnModule 指向所属的 KindModule。以前
+	// 解析器将这些调用指向无实体节点持有的存根字符串
+	//（`std::fmt::Println`、`dep::github.com/.../foo::Bar`）；
+	// goanalysis 将它们升级为具有 LSP 级来源的真实图节点。
 	externals := newExternalsAttribution(g, pkgs, p.Name())
 
-	// Phase 2: Process references — confirm/add edges. External symbols
-	// are routed through externals.resolveSymbol so calls into stdlib
-	// and module-cache packages land on real graph nodes rather than
-	// the resolver's stub strings.
+	// 阶段 2：处理引用 —— 确认/添加边。外部符号
+	// 通过 externals.resolveSymbol 路由，因此对标准库
+	// 和模块缓存包的调用会落在真实图节点上，而非
+	// 解析器的存根字符串。
 	p.processReferences(g, pkgs, fset, absRoot, objToNode, externals, result)
 
 	// Stitch the externals counters into the standard result. NodesEnriched
