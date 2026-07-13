@@ -98,18 +98,18 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 	// 解析器的存根字符串。
 	p.processReferences(g, pkgs, fset, absRoot, objToNode, externals, result)
 
-	// Stitch the externals counters into the standard result. NodesEnriched
-	// previously only incremented for in-repo type-meta enrichment; here
-	// we surface the synthetic external + module nodes the externals
-	// pass added so callers can see the full graph delta in one number.
+	// 将外部符号计数缝合到标准结果中。NodesEnriched
+	// 之前仅为仓库内类型元数据增强而递增；这里
+	// 我们展示外部符号过程添加的合成外部 + 模块节点，
+	// 以便调用者可以在一个数字中看到完整的图增量。
 	result.EdgesAdded += externals.edgesAdded + externals.edgesUpgraded
 	result.NodesEnriched += externals.nodesAdded
 
-	// Phase 3: Interface implementations via go/types.
+	// 阶段 3：通过 go/types 的接口实现
 	result.EdgesConfirmed += p.enrichImplements(g, pkgs, objToNode)
 	result.EdgesAdded += p.addMissingImplements(g, pkgs, objToNode, absRoot)
 
-	// Phase 4: Enrich node metadata with type info.
+	// 阶段 4：使用类型信息丰富节点元数据
 	p.enrichNodeMetadata(g, pkgs, objToNode, result)
 
 	result.DurationMs = time.Since(start).Milliseconds()
@@ -168,13 +168,13 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				continue
 			}
 
-			// Find the containing Gortex node (the caller).
+			// 查找包含此引用的 Gortex 节点（调用方）。
 			callerNode := findContainingFunc(g, absRoot, pos)
 			if callerNode == nil {
 				continue
 			}
 
-			// Find the target Gortex node (the definition being used).
+			// 查找目标 Gortex 节点（被使用的定义）。
 			targetNodeID, ok := objToNode[obj]
 			external := false
 			if !ok {
@@ -284,12 +284,12 @@ func (p *Provider) enrichNodeMetadata(g memstore.Store, pkgs []*packages.Package
 }
 
 func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
-	// go/types can do incremental loading per package, but for simplicity
-	// we re-enrich the whole graph. The manager's debounce prevents thrashing.
+	// go/types 可以按包增量加载，但为简单起见，
+	// 我们重新增强整个图。管理器的防抖机制可防止抖动。
 	return nil, nil
 }
 
-// loadPackages loads all Go packages in the given directory with type information.
+// loadPackages 加载给定目录中所有包含类型信息的 Go 包
 func (p *Provider) loadPackages(dir string) ([]*packages.Package, *token.FileSet, error) {
 	mode := packages.NeedName |
 		packages.NeedFiles |
@@ -298,11 +298,11 @@ func (p *Provider) loadPackages(dir string) ([]*packages.Package, *token.FileSet
 		packages.NeedTypes |
 		packages.NeedTypesInfo |
 		packages.NeedSyntax |
-		// NeedModule populates pkg.Module so the externals pass can
-		// classify imports as stdlib (Module == nil), module_cache
-		// (Module != nil && !Main), or main (Module.Main). Without
-		// it the loader returns nil for every Module field and we
-		// can't tell stdlib calls from internal-package calls.
+		// NeedModule 填充 pkg.Module，以便外部符号过程可以
+		// 将导入分类为标准库（Module == nil）、模块缓存
+		//（Module != nil && !Main）或主模块（Module.Main）。没有它，
+		// 加载器会为每个 Module 字段返回 nil，我们就无法
+		// 区分标准库调用和内部包调用。
 		packages.NeedModule
 
 	cfg := &packages.Config{
@@ -318,7 +318,7 @@ func (p *Provider) loadPackages(dir string) ([]*packages.Package, *token.FileSet
 		return nil, nil, err
 	}
 
-	// Filter out packages with errors (they may have partial type info).
+	// 过滤掉有错误的包（它们可能只有部分类型信息）。
 	var valid []*packages.Package
 	for _, pkg := range pkgs {
 		if len(pkg.Errors) > 0 {
