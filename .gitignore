@@ -33,3 +33,4 @@ go.work.sum
 /.idea
 /.omo
 /testdata/graph
+/testdata/basedemo
