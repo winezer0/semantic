@@ -214,7 +214,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				continue
 			}
 
-			// Check if an edge already exists.
+			// 检查边是否已存在。
 			existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
 			if existing != nil {
 				if existing.Confidence < 1.0 {
@@ -222,7 +222,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 					result.EdgesConfirmed++
 				}
 			} else {
-				// Determine edge kind.
+				// 确定边类型。
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
 					enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
