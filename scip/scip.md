@@ -63,7 +63,7 @@ result, err := p.Enrich(g, repoRoot)  // 执行索引 + 解析 + 写入
 | `scip-dart` | Dart | [Workiva/scip-dart](https://github.com/Workiva/scip-dart) | `dart pub global activate scip_dart` |
 | `scip-php` | PHP | [davidrjenni/scip-php](https://github.com/davidrjenni/scip-php) | Releases 下载 |
 
-> 详细安装步骤见 [scip下载指导.md](scip下载指导.md)。
+> 详细安装步骤见 [scip下载指导.md](../scip下载指导.md)。
 
 ## 关键功能
 
