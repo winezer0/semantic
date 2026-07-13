@@ -189,8 +189,8 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				continue
 			}
 
-			// External: claim a resolver-stub edge if one exists, else
-			// add a fresh edge. Internal: confirm or add as before.
+			// 外部符号：如果存在，认领解析器的存根边，否则
+			// 添加新边。内部符号：确认或按之前的方式添加。
 			if external {
 				importPath := obj.Pkg().Path()
 				if upgraded := externals.claimAndUpgradeStub(callerNode.ID, importPath, obj, targetNodeID, pos.Line); upgraded != nil {
