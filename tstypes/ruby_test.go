@@ -27,9 +27,7 @@ const rubySvc = `class Svc
 end
 `
 
-// Ruby has no annotations and no name-binding imports — constructor
-// inference plus repo-unique name resolution carries the cross-file
-// case.
+// Ruby 没有注解也没有名称绑定导入——构造函数推断加上仓库唯一名称解析处理跨文件情况。
 func TestRuby_ConstructorInferenceResolvesCrossFile(t *testing.T) {
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
@@ -59,8 +57,7 @@ end
 	}
 }
 
-// self-qualified calls and `@ivar = Const.new` receivers resolve
-// in-class.
+// self 限定的调用和 `@ivar = Const.new` 接收者在类内解析。
 func TestRuby_SelfAndIvarReceivers(t *testing.T) {
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
@@ -118,8 +115,7 @@ end
 	assertASTProvenance(t, e, "ruby-types")
 }
 
-// `include M` mixes a module in — the module indexes as a package
-// node, and the engine still grounds the implements edge against it.
+// `include M` 混入一个模块——模块索引为包节点，引擎仍然基于它建立 implements 边。
 func TestRuby_IncludeModuleImplementsSynthesis(t *testing.T) {
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{

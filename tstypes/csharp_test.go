@@ -129,8 +129,7 @@ func TestCSharp_BaseListImplementsAndExtends(t *testing.T) {
 	assertASTProvenance(t, ie, "csharp-types")
 }
 
-// this-qualified calls, typed fields, and typed auto-properties all
-// resolve in-class.
+// this 限定的调用、类型化字段和类型化自动属性都在类内解析。
 func TestCSharp_ThisFieldAndPropertyReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"A/Svc.cs": csSvc,

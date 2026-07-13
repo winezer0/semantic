@@ -71,10 +71,8 @@ func prefixNodesEdges(prefix string, nodes []*basetypes.Node, edges []*basetypes
 	}
 }
 
-// In multi-repo mode two repos can share a relative path. languageFiles
-// must scope file selection to the repo actually being enriched — never
-// read repo A's bytes for repo B's node just because the relative path
-// happens to exist under both roots.
+// 在多仓库模式下，两个仓库可以共享一个相对路径。languageFiles 必须将文件选择限定在
+// 实际被富化的仓库上——绝不因为相对路径恰好在两个根目录下都存在就为仓库 B 的节点读取仓库 A 的字节。
 func TestEnrich_MultiRepoPathCollisionDoesNotContaminate(t *testing.T) {
 	g := graph_memory.New()
 

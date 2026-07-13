@@ -55,8 +55,7 @@ pub fn handle(s: &Svc) {
 	}
 }
 
-// Both constructor shapes ground a receiver: the struct expression and
-// the `T::new()` convention.
+// 两种构造函数形态都确定接收者：结构体表达式和 `T::new()` 约定。
 func TestRust_ConstructorInferenceResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
@@ -89,8 +88,7 @@ pub fn convention() {
 	}
 }
 
-// Two same-named structs: the use-path hint picks the matching module
-// file.
+// 两个同名结构体：use 路径提示选择匹配的模块文件。
 func TestRust_ImportHintDisambiguates(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
@@ -143,8 +141,7 @@ impl Greeter for Widget {
 	assertASTProvenance(t, e, "rust-types")
 }
 
-// self-qualified calls and struct-field receivers resolve through the
-// impl block, with the field declared on the struct.
+// self 限定的调用和结构体字段接收者通过 impl 块解析，字段在结构体上声明。
 func TestRust_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
@@ -180,8 +177,7 @@ impl App {
 	}
 }
 
-// A local initialised from a bare call takes the callee's declared
-// return type.
+// 从裸调用初始化的局部变量采用被调用者声明的返回类型。
 func TestRust_FunctionReturnTypePropagates(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,

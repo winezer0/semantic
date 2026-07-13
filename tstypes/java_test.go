@@ -83,8 +83,7 @@ public class App {
 	}
 }
 
-// Cross-file resolution must follow the import hint when several types
-// share a name.
+// 跨文件解析必须在多个类型共享名称时遵循导入提示。
 func TestJava_ImportHintDisambiguatesCrossFile(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
@@ -155,7 +154,7 @@ public class Impl extends Svc implements Greeter {
 	assertASTProvenance(t, ee, "java-types")
 }
 
-// Inherited methods resolve through the synthesized extends chain.
+// 继承的方法通过合成的 extends 链解析。
 func TestJava_InheritedMethodResolvesThroughExtends(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
@@ -189,7 +188,7 @@ public class App {
 	}
 }
 
-// this-qualified and field-typed receivers resolve inside the class.
+// this 限定的和字段类型的接收者在类内解析。
 func TestJava_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
@@ -225,8 +224,7 @@ public class App {
 	}
 }
 
-// A receiver rebound to a different type degrades to unknown — the
-// engine must leave its calls untouched rather than guess.
+// 重新绑定到不同类型上的接收者降级为未知——引擎必须保持其调用不变，而非猜测。
 func TestJava_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,

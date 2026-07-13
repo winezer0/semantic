@@ -39,8 +39,7 @@ def handle(s: Svc):
 	assertASTProvenance(t, e, "python-types")
 }
 
-// `s = Svc()` is convention-based constructor inference — it must only
-// fire because Svc resolves to a real class node.
+// `s = Svc()` 是基于约定的构造函数推断——它必须仅在 Svc 解析为真实类节点时触发。
 func TestPython_ConstructorInferenceResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
@@ -63,7 +62,7 @@ def main():
 	}
 }
 
-// A capitalized factory that is NOT a class must not ground a receiver.
+// 首字母大写的工厂函数（不是类）不得确定接收者类型。
 func TestPython_CapitalizedFactoryDoesNotGround(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"app/util.py": `def Build():
@@ -132,7 +131,7 @@ class Sub(Svc):
 	assertASTProvenance(t, e, "python-types")
 }
 
-// self-qualified calls and `self.x = Svc()` fields resolve in-class.
+// self 限定的调用和 `self.x = Svc()` 字段在类内解析。
 func TestPython_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,

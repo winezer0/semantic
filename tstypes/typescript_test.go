@@ -64,8 +64,7 @@ export function main(): void {
 	}
 }
 
-// Two same-named classes: the relative-import hint must pick the right
-// one.
+// 两个同名类：相对导入提示必须选择正确的那个。
 func TestTypeScript_ImportHintDisambiguates(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts":   tsSvc,
@@ -123,7 +122,7 @@ export class Impl extends Svc implements Greeter {
 	}
 }
 
-// this-qualified calls and typed class fields resolve inside a class.
+// this 限定的调用和类型化的类字段在类内解析。
 func TestTypeScript_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
@@ -157,8 +156,7 @@ export class App {
 	}
 }
 
-// JavaScript files (no annotations) still ground constructor-inferred
-// receivers through the JS grammar.
+// JavaScript 文件（无注解）仍然通过 JS 语法确定构造函数推断的接收者。
 func TestTypeScript_JavaScriptConstructorInference(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.js": `export class Svc {

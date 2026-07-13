@@ -9,12 +9,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// When a declared-supertype edge must change KIND (the C# base list emits
-// `extends` to a stub that resolves to an interface), the engine must not
-// mutate the existing edge's Kind in place: ReindexEdge reconstructs the
-// old logical key from the already-flipped Kind, so the stub's inEdges
-// bucket is never cleaned and leaks a stale reference. The fix drops the
-// old edge and adds a fresh one of the correct kind.
+// 当声明的超类型边必须改变 KIND 时（C# 基类列表向解析为接口的桩发出 `extends`），
+// 引擎不得原地变异现有边的 Kind：ReindexEdge 从已翻转的 Kind 重建旧逻辑键，
+// 导致桩的 inEdges 桶永远不会被清理并泄漏过期引用。修复方法删除旧边并添加新类型的边。
 func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"A/Greeter.cs": `namespace A {
@@ -71,10 +68,8 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	}
 }
 
-// An import hint that refutes every repo-local candidate means the real
-// target is an external / stdlib dependency the graph doesn't hold. The
-// engine must NOT fall back to a lone same-named repo type — that mints a
-// false edge shadowing the dependency.
+// 一个驳斥所有仓库内候选项的导入提示意味着真正目标是图中不包含的外部/标准库依赖。
+// 引擎不得回退到唯一的同名仓库类型——那会产生掩盖依赖的错误边。
 func TestJava_ImportHintRefutingAllCandidatesResolvesNothing(t *testing.T) {
 	// The repo has exactly one type named Logger, in pkg `a`. App imports a
 	// DIFFERENT Logger (an external `org.slf4j.Logger`), so the hint points
@@ -113,11 +108,9 @@ public class App {
 	}
 }
 
-// confirmAST must never DOWNGRADE an edge whose effective provenance is
-// already stronger than AST-grade, even when that strength lives only in
-// Meta["semantic_source"] with Origin unset (a legacy compiler-confirmed
-// edge). The old guard required Origin != "" and so clobbered those edges'
-// tier and semantic_source.
+// confirmAST 绝不能降级有效来源已经比 AST 等级更强的边，即使该强度仅存在于
+// Meta["semantic_source"] 中而 Origin 未设置（遗留的编译器确认边）。
+// 旧的守卫要求 Origin != ""，因此会覆盖这些边的等级和 semantic_source。
 func TestConfirmAST_DoesNotDowngradeLegacyCompilerConfirmedEdge(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
