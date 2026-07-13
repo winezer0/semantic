@@ -1,0 +1,96 @@
+package lspclient
+
+import "encoding/json"
+
+// dispatch 识别消息类型并路由到对应处理逻辑。
+func (c *Client) dispatch(body []byte) {
+	var probe struct {
+		ID     json.RawMessage `json:"id"`
+		Method string          `json:"method"`
+	}
+	if err := json.Unmarshal(body, &probe); err != nil {
+		c.logger.Debug("LSP: failed to parse message")
+		return
+	}
+	if probe.Method != "" && len(probe.ID) == 0 {
+		c.dispatchNotificationBody(body)
+		return
+	}
+	if probe.Method != "" && len(probe.ID) > 0 {
+		c.dispatchRequestBody(body)
+		return
+	}
+	var resp jsonRPCResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		c.logger.Debug("LSP: failed to parse response")
+		return
+	}
+	if ch, ok := c.pending.Load(resp.ID); ok {
+		select {
+		case ch.(chan *jsonRPCResponse) <- &resp:
+		default:
+		}
+	}
+}
+
+// dispatchNotificationBody 处理服务端发来的通知消息。
+func (c *Client) dispatchNotificationBody(body []byte) {
+	var notif struct {
+		Method string          `json:"method"`
+		Params json.RawMessage `json:"params"`
+	}
+	if err := json.Unmarshal(body, &notif); err != nil {
+		return
+	}
+	c.notifMu.RLock()
+	handler, ok := c.notifMap[notif.Method]
+	c.notifMu.RUnlock()
+	if !ok {
+		return
+	}
+	defer func() {
+		if recover() != nil {
+			c.logger.Debug("LSP: notification handler panicked")
+		}
+	}()
+	handler(notif.Method, notif.Params)
+}
+
+// dispatchRequestBody 处理服务端发起的反向请求并回写响应。
+func (c *Client) dispatchRequestBody(body []byte) {
+	var req struct {
+		ID     json.RawMessage `json:"id"`
+		Method string          `json:"method"`
+		Params json.RawMessage `json:"params"`
+	}
+	if err := json.Unmarshal(body, &req); err != nil {
+		return
+	}
+	c.reqMu.RLock()
+	handler, ok := c.reqMap[req.Method]
+	c.reqMu.RUnlock()
+	type response struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Result  any             `json:"result,omitempty"`
+		Error   *JSONRPCError   `json:"error,omitempty"`
+	}
+	resp := response{JSONRPC: "2.0", ID: req.ID}
+	if !ok {
+		resp.Error = &JSONRPCError{Code: -32601, Message: "method not found: " + req.Method}
+		_ = c.send(resp)
+		return
+	}
+	defer func() {
+		if recover() != nil {
+			resp.Error = &JSONRPCError{Code: -32603, Message: "handler panicked"}
+		}
+		_ = c.send(resp)
+	}()
+	result, err := handler(req.Method, req.Params)
+	if err != nil {
+		resp.Error = err
+		return
+	}
+	resp.Result = result
+}

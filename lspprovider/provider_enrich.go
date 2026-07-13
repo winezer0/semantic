@@ -1,0 +1,152 @@
+package lspprovider
+
+import (
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/semtypes"
+)
+
+// Enrich 核心语义增强入口，按阶段执行：hover → implementation → call hierarchy → type hierarchy → references。
+func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+	absRoot, err := filepath.Abs(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.EnsureClient(absRoot); err != nil {
+		return nil, err
+	}
+
+	result := &semtypes.EnrichResult{Provider: p.Name()}
+	if len(p.languages) > 0 {
+		result.Language = p.languages[0]
+	}
+	result.SymbolsTotal = p.countEnrichableSymbols(g)
+	started := time.Now()
+
+	loc := newNodeLocator(g, p.languages)
+	metrics := &enrichMetrics{}
+	var wg sync.WaitGroup
+
+	// 阶段 1: hover——为 enrichable 节点补充 semantic_type 元数据
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.enrichPhaseHover(g, absRoot, metrics)
+	}()
+	wg.Wait()
+	result.NodesEnriched = metrics.enriched
+	result.SymbolsCovered = metrics.enriched
+
+	// 阶段 2: 实现关系——为 interface 类型节点查询 implementations
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.enrichPhaseImpl(g, loc, absRoot, result)
+	}()
+	wg.Wait()
+
+	// 阶段 3: 调用层级——为 function/method 节点建立 calls 关系
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.enrichPhaseCallHierarchy(g, loc, absRoot, result)
+	}()
+	wg.Wait()
+
+	// 阶段 4: 类型层级——为 type 节点建立 extends/implements 关系
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.enrichPhaseTypeHierarchy(g, loc, absRoot, result)
+	}()
+	wg.Wait()
+
+	// 阶段 4.5: 定义降级——针对不支持 Hierarchy 的 LSP，通过 Definition 提取 calls/extends
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.enrichPhaseDefinitionFallback(g, loc, absRoot, result)
+	}()
+	wg.Wait()
+
+	// 阶段 5: 引用确认——对低置信边做 reference 确认
+	targets := p.collectEnrichTargets(g)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		p.enrichPhaseReferences(g, loc, absRoot, targets, result)
+	}()
+	wg.Wait()
+
+	if result.SymbolsTotal > 0 {
+		result.CoveragePercent = float64(result.SymbolsCovered) / float64(result.SymbolsTotal) * 100
+	}
+	result.DurationMs = time.Since(started).Milliseconds()
+
+	if p.logger != nil {
+		p.logger.Sugar().Infow("lspprovider enrich finished",
+			"provider", p.Name(),
+			"duration_ms", result.DurationMs,
+			"edges_added", result.EdgesAdded,
+			"edges_confirmed", result.EdgesConfirmed,
+			"nodes_enriched", result.NodesEnriched,
+			"symbols_covered", result.SymbolsCovered,
+			"symbols_total", result.SymbolsTotal,
+		)
+	}
+	return result, nil
+}
+
+// EnrichFile 执行 LSP Provider 的单文件初始化增强。
+func (p *Provider) EnrichFile(_ memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+	absRoot, err := filepath.Abs(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	started := time.Now()
+	handle, err := p.AcquireDoc(absRoot, filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = p.ReleaseDoc(handle) }()
+	lang := ""
+	if len(p.languages) > 0 {
+		lang = p.languages[0]
+	}
+	return &semtypes.EnrichResult{
+		Provider:   p.Name(),
+		Language:   lang,
+		DurationMs: time.Since(started).Milliseconds(),
+	}, nil
+}
+
+// countEnrichableSymbols 统计可参与语义增强的符号总数。
+func (p *Provider) countEnrichableSymbols(g memstore.Store) int {
+	count := 0
+	for _, n := range g.AllNodes() {
+		if !isEnrichableNode(n) || !p.languageMatches(n.Language) {
+			continue
+		}
+		count++
+	}
+	return count
+}
+
+// collectEnrichTargets 收集需要做 references 确认的低置信边目标。
+func (p *Provider) collectEnrichTargets(g memstore.Store) []enrichTarget {
+	targets := make([]enrichTarget, 0)
+	for _, e := range g.AllEdges() {
+		if e == nil || e.Confidence >= 1.0 {
+			continue
+		}
+		fromNode := g.GetNode(e.From)
+		if fromNode == nil || !p.languageMatches(fromNode.Language) {
+			continue
+		}
+		targets = append(targets, enrichTarget{node: fromNode, edge: e})
+	}
+	return targets
+}

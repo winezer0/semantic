@@ -1,0 +1,91 @@
+package enrich
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestConfirmEdge(t *testing.T) {
+	e := &basetypes.Edge{
+		From:            "a.go::Foo",
+		To:              "b.go::Bar",
+		Kind:            basetypes.EdgeCalls,
+		Confidence:      0.6,
+		ConfidenceLabel: "INFERRED",
+	}
+
+	ConfirmEdge(e, "test-provider")
+
+	assert.Equal(t, 1.0, e.Confidence)
+	assert.Equal(t, "EXTRACTED", e.ConfidenceLabel)
+	assert.Equal(t, "test-provider", e.Meta["semantic_source"])
+}
+
+func TestAddSemanticEdge(t *testing.T) {
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
+	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
+
+	e := AddSemanticEdge(g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls, "a.go", 10, "test")
+
+	assert.Equal(t, 1.0, e.Confidence)
+	assert.Equal(t, "EXTRACTED", e.ConfidenceLabel)
+	assert.Equal(t, "test", e.Meta["semantic_source"])
+
+	// Verify it's in the graph.
+	edges := g.GetOutEdges("a.go::Foo")
+	require.Len(t, edges, 1)
+	assert.Equal(t, "b.go::Bar", edges[0].To)
+}
+
+func TestRefuteEdge(t *testing.T) {
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
+	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
+	g.AddEdge(&basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls, Confidence: 0.5})
+
+	e := &basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls}
+	removed := RefuteEdge(g, e)
+
+	assert.True(t, removed)
+	assert.Empty(t, g.GetOutEdges("a.go::Foo"))
+}
+
+func TestFindMatchingEdge(t *testing.T) {
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
+	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
+	g.AddEdge(&basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls})
+
+	found := FindMatchingEdge(g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls)
+	assert.NotNil(t, found)
+
+	notFound := FindMatchingEdge(g, "a.go::Foo", "b.go::Bar", basetypes.EdgeReferences)
+	assert.Nil(t, notFound)
+}
+
+func TestEnrichNodeMeta(t *testing.T) {
+	n := &basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo"}
+
+	EnrichNodeMeta(n, "semantic_type", "func() error", "test")
+
+	assert.Equal(t, "func() error", n.Meta["semantic_type"])
+	assert.Equal(t, "test", n.Meta["semantic_source"])
+}
+
+func TestNodesByLanguage(t *testing.T) {
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: "b.ts::Bar", Kind: basetypes.KindFunction, Name: "Bar", Language: "typescript"})
+	g.AddNode(&basetypes.Node{ID: "c.go::Baz", Kind: basetypes.KindFunction, Name: "Baz", Language: "go"})
+
+	goNodes := NodesByLanguage(g, "go")
+	assert.Len(t, goNodes, 2)
+
+	tsNodes := NodesByLanguage(g, "typescript")
+	assert.Len(t, tsNodes, 1)
+}

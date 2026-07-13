@@ -1,0 +1,130 @@
+﻿package enrich
+
+import (
+	"strings"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+)
+
+// ClaimSpec 描述一次可复用的存根认领请求。
+type ClaimSpec struct {
+	FromID        string
+	Kind          basetypes.EdgeKind
+	NewTargetID   string
+	Line          int
+	ExpectedKinds []basetypes.NodeKind
+	OwnerHints    []string
+	ModuleHints   []string
+}
+
+// ClaimBestStubCandidate 以“唯一最高分确认”为策略认领一条存根边。
+// 若存在唯一最高分候选，则将其目标升级为真实节点并返回该边；否则返回 nil。
+func ClaimBestStubCandidate(g memstore.Store, spec ClaimSpec) *basetypes.Edge {
+	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
+		return nil
+	}
+	wantName := trailingSymbolName(spec.NewTargetID)
+	if wantName == "" {
+		return nil
+	}
+	var best *basetypes.Edge
+	bestScore := -1
+	ambiguous := false
+	for _, edge := range g.GetOutEdges(spec.FromID) {
+		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge.To) {
+			continue
+		}
+		score, ok := scoreClaimCandidate(edge, spec, wantName)
+		if !ok {
+			continue
+		}
+		if score > bestScore {
+			best = edge
+			bestScore = score
+			ambiguous = false
+			continue
+		}
+		if score == bestScore {
+			ambiguous = true
+		}
+	}
+	if best == nil || ambiguous || best.To == spec.NewTargetID {
+		return nil
+	}
+	oldTo := best.To
+	best.To = spec.NewTargetID
+	g.ReindexEdge(best, oldTo)
+	return best
+}
+
+func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, wantName string) (int, bool) {
+	gotName := trailingSymbolName(edge.To)
+	if gotName == "" || gotName != wantName {
+		return 0, false
+	}
+	score := 10
+	if spec.Line > 0 {
+		if edge.Line == spec.Line {
+			score += 8
+		} else if abs(edge.Line-spec.Line) <= 1 {
+			score += 3
+		} else {
+			return 0, false
+		}
+	}
+	if matchesAnyHint(edge.To, spec.OwnerHints) {
+		score += 4
+	}
+	if matchesAnyHint(edge.To, spec.ModuleHints) {
+		score += 2
+	}
+	if hasExpectedKindHint(spec.NewTargetID, spec.ExpectedKinds) {
+		score += 3
+	}
+	return score, true
+}
+
+func hasExpectedKindHint(targetID string, expectedKinds []basetypes.NodeKind) bool {
+	if len(expectedKinds) == 0 {
+		return false
+	}
+	tn := basetypes.ParseUnifiedNodeID(targetID)
+	if tn.NodeKind == "" {
+		return false
+	}
+	for _, k := range expectedKinds {
+		if tn.NodeKind == k {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesAnyHint(target string, hints []string) bool {
+	if len(hints) == 0 {
+		return false
+	}
+	for _, hint := range hints {
+		hint = strings.TrimSpace(hint)
+		if hint == "" {
+			continue
+		}
+		if strings.Contains(target, hint) {
+			return true
+		}
+	}
+	return false
+}
+
+func isStubTarget(to string) bool {
+	if basetypes.IsUnresolvedTarget(to) {
+		return true
+	}
+	return basetypes.IsExternalSource(to)
+}
+
+func trailingSymbolName(id string) string {
+	tn := basetypes.ParseUnifiedNodeID(id)
+	return tn.Name
+}

@@ -1,0 +1,293 @@
+package scip
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/scipclient"
+	"github.com/winezer0/semantic/scipstrategy"
+	"github.com/winezer0/semantic/semtypes"
+	"github.com/winezer0/semantic/symbolmap"
+	"go.uber.org/zap"
+)
+
+// Enrich 全量处理仓库：执行SCIP索引生成、解析索引文件、将语义数据写入代码图存储
+func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+	start := time.Now()
+
+	indexFile, err := p.runIndexer(repoRoot)
+	if err != nil {
+		return nil, fmt.Errorf("scip indexer failed: %w", err)
+	}
+	defer func() { _ = os.Remove(indexFile) }()
+
+	index, err := scipclient.ParseSCIPFile(indexFile)
+	if err != nil {
+		return nil, fmt.Errorf("scip parse failed: %w", err)
+	}
+
+	result := p.enrichFromIndex(g, index, repoRoot)
+	result.Provider = p.Name()
+	result.Language = p.languages[0]
+	result.DurationMs = time.Since(start).Milliseconds()
+
+	return result, nil
+}
+
+// EnrichFile 单文件增量语义增强（当前SCIP不支持高效增量索引）
+func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+	return nil, nil
+}
+
+// runIndexer 执行SCIP索引命令，生成index.scip临时文件，返回临时文件完整路径
+func (p *Provider) runIndexer(repoRoot string) (string, error) {
+	tmpDir, err := os.MkdirTemp("", "gortex-scip-*")
+	if err != nil {
+		return "", err
+	}
+
+	outputPath := filepath.Join(tmpDir, "index.scip")
+
+	args := make([]string, len(p.args))
+	copy(args, p.args)
+	args = append(args, "--output", outputPath)
+
+	cmd := exec.Command(p.command, args...)
+	cmd.Dir = repoRoot
+	cmd.Env = append(os.Environ(), "SCIP_OUTPUT="+outputPath)
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		_ = os.RemoveAll(tmpDir)
+		return "", fmt.Errorf("%s failed: %w\noutput: %s", p.command, err, string(output))
+	}
+
+	if _, err := os.Stat(outputPath); os.IsNotExist(err) {
+		alternatives := []string{
+			filepath.Join(repoRoot, "index.scip"),
+			filepath.Join(repoRoot, "dump.scip"),
+		}
+		for _, alt := range alternatives {
+			if _, err := os.Stat(alt); err == nil {
+				data, err := os.ReadFile(alt)
+				if err == nil {
+					_ = os.WriteFile(outputPath, data, 0644)
+					_ = os.Remove(alt)
+					return outputPath, nil
+				}
+			}
+		}
+		_ = os.RemoveAll(tmpDir)
+		return "", fmt.Errorf("scip output not found at %s", outputPath)
+	}
+
+	return outputPath, nil
+}
+
+// enrichFromIndex 将 SCIP 数据映射到 Gortex 图。
+// 四阶段流水线：符号映射 → 引用边 → 接口实现 → 类型元数据。
+func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
+	result := &semtypes.EnrichResult{}
+	symMap := symbolmap.NewSymbolMap()
+	scipPathPrefix := computeSCIPPathPrefix(repoRoot)
+	// 解析策略层：根据索引器名和语言选择对应策略
+	// Provider.Name() 返回格式如 "scip-go"，可用作索引器名
+	indexerName := p.Name()
+	lang := p.languages[0]
+	st := scipstrategy.Resolve(indexerName, lang)
+
+	// 阶段1：遍历所有定义符号（内部 + 外部），构建【SCIP符号标识 → 图节点ID】映射表
+	for _, doc := range index.Documents {
+		relPath := normalizeSCIPPath(doc.RelativePath, scipPathPrefix)
+		if relPath == "" {
+			continue
+		}
+		for _, occ := range doc.Occurrences {
+			if !occ.IsDefinition() {
+				continue
+			}
+			line := occ.StartLine()
+			expectedKinds := st.ExpectedDefinitionKinds(occ.Symbol)
+			node := enrich.MatchNodeByFileLineAndKinds(g, relPath, line, expectedKinds)
+			if node == nil {
+				symName := st.ExtractSymbolName(occ.Symbol)
+				if symName != "" {
+					node = matchNodeByNameAndKinds(g, symName, relPath, expectedKinds)
+				}
+			}
+			if node != nil {
+				symMap.Add(occ.Symbol, node.ID)
+				result.SymbolsCovered++
+			}
+		}
+	}
+	for _, ext := range index.ExternalSymbols {
+		nodeID := ensureExternalNode(g, ext.Symbol, p.languages[0], p.Name())
+		if nodeID != "" {
+			symMap.Add(ext.Symbol, nodeID)
+			result.SymbolsCovered++
+			result.EdgesAdded++
+		}
+	}
+
+	for _, n := range g.AllNodes() {
+		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+			continue
+		}
+		for _, lang := range p.languages {
+			if n.Language == lang {
+				result.SymbolsTotal++
+				break
+			}
+		}
+	}
+	if result.SymbolsTotal > 0 {
+		result.CoveragePercent = float64(result.SymbolsCovered) / float64(result.SymbolsTotal) * 100
+	}
+
+	if p.definitionsOnly {
+		if p.logger != nil {
+			p.logger.Debug("scip: definitions-only fast path; skipping reference pass",
+				zap.Int("symbols_covered", result.SymbolsCovered))
+		}
+		return result
+	}
+
+	// 阶段2：处理所有符号引用，生成/确认代码引用关系边
+	for _, doc := range index.Documents {
+		relPath := normalizeSCIPPath(doc.RelativePath, scipPathPrefix)
+		if relPath == "" {
+			continue
+		}
+		for _, occ := range doc.Occurrences {
+			// 跳过纯定义位点：只有 Definition 角色，没有 Call/Reference/Implementation 角色。
+			// SCIP 中定义和引用可以共存于同一个 occurrence（如方法调用位点同时是 Definition），
+			// 因此需要保留那些同时具有 Call/Reference/Implementation 角色的定义位点。
+			// 例如：scip-go 对 fmt.Println 的 occurrence 可能标记为 Definition+Declaration，
+			// 如果不加 !occ.IsCall() 判断，这类外部调用会被错误跳过。
+			if occ.IsDefinition() && !occ.IsCall() && !occ.IsReference() && !occ.IsImplementation() {
+				continue
+			}
+
+			refLine := occ.StartLine()
+			refNode := findContainingNode(g, relPath, refLine)
+			if refNode == nil {
+				continue
+			}
+			defNodeID, ok := symMap.GortexID(occ.Symbol)
+			if !ok {
+				// 符号不在映射表中，检查是否像外部符号（scip-go 格式）
+				// 外部符号格式：scip-go gomod <module> <version> <package>/<symbol>(). 或 <package>/
+				if strings.HasPrefix(occ.Symbol, "scip-go ") {
+					// 调用 ensureExternalNode 创建/获取外部节点
+					extNodeID := ensureExternalNode(g, occ.Symbol, p.languages[0], p.Name())
+					if extNodeID != "" {
+						symMap.Add(occ.Symbol, extNodeID)
+						defNodeID = extNodeID
+						ok = true
+					}
+				}
+				if !ok {
+					continue
+				}
+			}
+			if existing := claimSCIPEdge(g, refNode.ID, defNodeID, refLine, p.Name()); existing != nil {
+				result.EdgesConfirmed++
+				continue
+			}
+			// 通过策略层根据 SCIP SymbolRoles 和符号特征推断边类型
+			targetNode := g.GetNode(defNodeID)
+			targetKind := basetypes.KindFunction
+			if targetNode != nil {
+				targetKind = targetNode.Kind
+			}
+			kind := st.InferEdgeKind(occ.Symbol, occ.SymbolRoles, targetKind)
+			if kind == "" {
+				continue
+			}
+			// 避免重复新增相同类型的边
+			if enrich.FindMatchingEdge(g, refNode.ID, defNodeID, kind) != nil {
+				continue
+			}
+			enrich.AddSemanticEdge(g, refNode.ID, defNodeID, kind, relPath, refLine, p.Name())
+			result.EdgesAdded++
+		}
+	}
+
+	// 阶段3：处理SCIP中的接口实现关系，生成 implements 实现边
+	// 遍历内部符号 + 外部符号的 relationship
+	processRelationships := func(symbol string, rels []scipclient.SCIPRelationship) {
+		for _, rel := range rels {
+			if !rel.IsImplementation {
+				continue
+			}
+			implID, ok := symMap.GortexID(symbol)
+			if !ok {
+				continue
+			}
+			ifaceID, ok := symMap.GortexID(rel.Symbol)
+			if !ok {
+				continue
+			}
+			existing := enrich.FindMatchingEdge(g, implID, ifaceID, basetypes.EdgeImplements)
+			if existing != nil {
+				if existing.Confidence < 1.0 {
+					enrich.ConfirmEdge(existing, p.Name())
+					result.EdgesConfirmed++
+				}
+				continue
+			}
+			implNode := g.GetNode(implID)
+			if implNode == nil {
+				continue
+			}
+			enrich.AddSemanticEdge(g, implID, ifaceID, basetypes.EdgeImplements,
+				implNode.FilePath, implNode.StartLine, p.Name())
+			result.EdgesAdded++
+		}
+	}
+	for _, doc := range index.Documents {
+		for _, sym := range doc.Symbols {
+			processRelationships(sym.Symbol, sym.Relationships)
+		}
+	}
+	for _, ext := range index.ExternalSymbols {
+		processRelationships(ext.Symbol, ext.Relationships)
+	}
+
+	// 阶段4：从SCIP符号注释中提取类型信息，补充节点元数据
+	// 统一收集修改后的节点，最后批量写入存储
+	var stampedNodes []*basetypes.Node
+	for _, doc := range index.Documents {
+		for _, sym := range doc.Symbols {
+			nodeID, ok := symMap.GortexID(sym.Symbol)
+			if !ok {
+				continue
+			}
+			node := g.GetNode(nodeID)
+			if node == nil {
+				continue
+			}
+			if len(sym.Documentation) > 0 {
+				typeInfo := extractTypeFromDocs(sym.Documentation)
+				if typeInfo != "" {
+					enrich.EnrichNodeMeta(node, "semantic_type", typeInfo, p.Name())
+					result.NodesEnriched++
+					stampedNodes = append(stampedNodes, node)
+				}
+			}
+		}
+	}
+	if len(stampedNodes) > 0 {
+		g.AddBatch(stampedNodes, nil)
+	}
+
+	return result
+}
