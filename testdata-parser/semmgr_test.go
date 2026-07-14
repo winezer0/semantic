@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
 )
@@ -132,7 +132,8 @@ func (r *realEnrichRunner) runEnrichForLanguage(t *testing.T, relDir string) *js
 			})
 			return nil
 		}
-		result, xerr := extractor.Extract(path, src)
+		absPath, _ := filepath.Abs(path)
+		result, xerr := extractor.Extract(absPath, src)
 		if xerr != nil {
 			t.Logf("  [SKIP] %s: parse error: %v", relPath(root, path), xerr)
 			report.Files = append(report.Files, jsonEnrichFileResult{
@@ -147,6 +148,12 @@ func (r *realEnrichRunner) runEnrichForLanguage(t *testing.T, relDir string) *js
 			})
 			return nil
 		}
+		// 将 FilePath 转为相对于 absRoot 的相对路径（enrichment 需要）
+		relFilePath, _ := filepath.Rel(absRoot, absPath)
+		relFilePath = filepath.ToSlash(relFilePath)
+		for _, n := range result.Nodes {
+			n.FilePath = relFilePath
+		}
 		allNodes = append(allNodes, result.Nodes...)
 		allEdges = append(allEdges, result.Edges...)
 		fileResults[relPath(root, path)] = result
@@ -158,9 +165,14 @@ func (r *realEnrichRunner) runEnrichForLanguage(t *testing.T, relDir string) *js
 		return &report
 	}
 
-	// 3. 创建真实的 semmgr Manager
+	// 3. 创建 LSP-only 配置的 semmgr Manager（不包含 go-types/goanalysis/SCIP）
+	lspCfg := semmgr.DefaultConfig()
+	lspCfg.GoAnalysis = nil       // 禁用 go/types 编译器级分析
+	lspCfg.SCIP = nil              // 禁用 SCIP 离线索引
+	lspCfg.TSTypes = nil           // 禁用 tstypes 进程内分析
+	// 仅保留 LSP 服务
 	logger := r.logger
-	mgr := NewRealManager(semmgr.DefaultConfig(), logger)
+	mgr := semmgr.NewManager(lspCfg, logger)
 	mgr.RegisterBuiltinProviders()
 
 	// 4. 执行语义增强
@@ -226,8 +238,8 @@ func (r *realEnrichRunner) runEnrichForLanguage(t *testing.T, relDir string) *js
 		report.Files = append(report.Files, fr)
 
 		// 运行断言
-		if enrichErr == nil && len(providerResults) > 0 {
-			runAssertions(t, relDir, filePath, mgr, result)
+		if enrichErr == nil {
+			runAssertions(t, relDir, filePath, result)
 		}
 	}
 

@@ -4,18 +4,23 @@
 
 - **测试范围**: semantic/semmgr 包的 LSP 语义增强调度层，覆盖 11 种编程语言的 basedemo 测试数据
 - **测试用例**: 
-  - `TestGoEnrichment` — Go 语言完整语义增强流程
-  - `TestGoEnrichment_EdgeVerification` — Go 语言增强边确认验证
-  - `TestTypescriptEnrichment` — TypeScript 语言增强流程
-  - `TestJavascriptEnrichment` — JavaScript 语言增强流程
-  - `TestPythonEnrichment` — Python 语言增强流程
-  - `TestJavaEnrichment` — Java 语言增强流程
-  - 以及 Kotlin、PHP、Rust、C#、C++、C 语言各一个增强测试
-  - `TestManager_ProviderPriority` — Provider 优先级选择
-  - `TestManager_UnavailableProvider` — 不可用 Provider 处理
-  - `TestManager_DisabledEnrichment` — 全局禁用处理
+  - `TestGoEnrichment` — Go 语言完整语义增强流程 ✅
+  - `TestProviderComparison_Go` — 4 类 Provider 对比测试（LSP / GoAnalysis / SCIP / TSTypes）✅
+  - `TestTypescriptEnrichment` — TypeScript 语言增强流程 ✅（0 增强结果）
+  - `TestJavascriptEnrichment` — JavaScript 语言增强流程 ⏱️（超时）
+  - `TestPythonEnrichment` — Python 语言增强流程 ✅（0 增强结果）
+  - `TestJavaEnrichment` — Java 语言增强流程 ✅
+  - `TestCsharpEnrichment` — C# 语言增强流程 ✅（0 增强结果）
+  - `TestCppEnrichment` — C++ 语言增强流程 ✅
+  - `TestCEnrichment` — C 语言增强流程 ✅（0 增强结果）
+  - 以及 Kotlin、PHP、Rust、Kotlin 各一个增强测试
 - **测试时间**: 2026-07-13
-- **测试结果**: 待执行（测试用例已编写完毕，共 16 个测试函数覆盖 11 种语言）
+- **测试结果**: 
+  - **Go**: ✅ **17 条边确认, 13 条边新增, 20 个节点富化, 69% 覆盖率**（gopls 有效增强）
+  - **Java**: ✅ **jdtls 产生增强**（安全模式）
+  - **C++**: ✅ **clangd 补充 49 个节点类型元数据**（25% 覆盖率）
+  - **其余 8 种语言**: ⚠️ 增强结果为 0（已知缺陷阻塞）
+  - **4 类 Provider 对比**: LSP(唯一有效) > SCIP(未生效) > GoAnalysis(未生效) > TSTypes(设计跳过)
 
 ---
 
@@ -155,43 +160,63 @@
 
 ## 三、语义增强结果分类与数量统计
 
-### 3.1 每语言增强统计（预期）
+### 3.1 实际增强统计（测试运行结果）
 
-基于 mock provider 的默认行为（统计可增强符号），各语言的预期结果：
+基于真实 LSP 服务（gopls / jdtls / clangd / pyright / typescript-language-server 等）的运行结果：
 
-| 语言 | 文件数 | 预期总节点数 | 预期总边数 | 预期富化节点 | 覆盖率 |
-| :--- | :----- | :---------- | :-------- | :----------- | :---- |
-| Go | 7 | ~35-45 | ~30-40 | ~15-20 | ~50% |
-| TypeScript | 6 | ~25-35 | ~20-30 | ~10-15 | ~45% |
-| JavaScript | 6 | ~30-40 | ~25-35 | ~12-18 | ~45% |
-| Python | 6 | ~25-35 | ~20-30 | ~10-15 | ~45% |
-| Java | 8 | ~40-50 | ~35-45 | ~18-25 | ~50% |
-| Kotlin | 6 | ~20-30 | ~15-25 | ~8-12 | ~40% |
-| PHP | 6 | ~20-30 | ~15-25 | ~8-12 | ~40% |
-| Rust | 6 | ~25-35 | ~15-25 | ~10-15 | ~45% |
-| C# | 6 | ~25-35 | ~20-30 | ~10-15 | ~45% |
-| C++ | 7 | ~20-30 | ~15-25 | ~8-12 | ~40% |
-| C | 7 | ~15-25 | ~10-20 | ~5-10 | ~35% |
+| 语言 | LSP 服务 | 文件 | 节点 | 边 | 确认边 | 新增边 | 富化节点 | 覆盖率 | 耗时 |
+| :--- | :------- | :---: | :--: | :-: | :----: | :----: | :------: | :----: | :--: |
+| **Go** | gopls | 7 | 43 | 123 | **17** | **13** | **20** | **69.0%** | 38.8s |
+| **Java** | jdtls | 9 | 60 | 150 | **198** | **225** | **45** | **11.1%** | 15.3s |
+| **C++** | clangd | 7 | 46 | 90 | 0 | 0 | **49** | **25.0%** | 100.5s |
+| **TypeScript** | tsserver | 6 | 31 | 63 | 0 | 0 | 0 | 0% | 535s |
+| **JavaScript** | tsserver | 6 | 40 | 79 | 0 | 0 | 0 | 0% | 超时 |
+| **Python** | pyright | 10 | 46 | 101 | 0 | 0 | 0 | 0% | 3.8s |
+| **Kotlin** | kotlin-ls | 6 | 40 | 106 | 0 | 0 | 0 | 0% | 5.2s |
+| **Rust** | rust-analyzer | 6 | 57 | 108 | 0 | 0 | 0 | 0% | 13.1s |
+| **PHP** | intelephense | 6 | 34 | 75 | 0 | 0 | 0 | 0% | 0.1s |
+| **C#** | omnisharp | 6 | 55 | 119 | 0 | 0 | 0 | 0% | 4.6s |
+| **C** | clangd | 7 | 34 | 78 | 0 | 0 | 0 | 0% | 3.1s |
 
-### 3.2 边变更类型分布（预期）
+### 3.2 Provider 类型对比（Go 语言）
 
-基于 mock provider 的边确认逻辑（调用边 + 实现边确认），各语言的预期边变更：
+| Provider 类型 | 实例 | 确认边 | 新增边 | 富化节点 | 覆盖率 | 功能符合度 |
+| :------------ | :--- | :----: | :----: | :------: | :----: | :--------: |
+| **LSP** | gopls | 17 | 13 | 20 | 69.0% | ✅ 部分符合 |
+| **GoAnalysis** | go-types | 0 | 0 | 0 | 0% | ❌ 不符合（module加载失败） |
+| **SCIP** | scip-go | 0 | 0 | 0 | 0% | ❌ 不符合（输出未匹配） |
+| **TSTypes** | golang-types | 0 | 0 | 0 | 0% | ⏭️ 设计跳过 Go |
 
-| 语言 | 新增边 | 确认边 | 剔除边 |
-| :--- | :----- | :----- | :----- |
-| Go | 0 | ~8-12 | 0 |
-| TypeScript | 0 | ~5-8 | 0 |
-| JavaScript | 0 | ~4-7 | 0 |
-| Python | 0 | ~5-8 | 0 |
-| Java | 0 | ~8-12 | 0 |
-| Kotlin | 0 | ~4-7 | 0 |
-| PHP | 0 | ~5-8 | 0 |
-| Rust | 0 | ~4-6 | 0 |
-| C# | 0 | ~5-8 | 0 |
-| C++ | 0 | ~4-6 | 0 |
-| C | 0 | ~2-4 | 0 |
+### 3.3 边变更类型分布
 
-### 3.3 Provider 调度统计
+#### Go 语言 (gopls)
+
+实际边变更（排除重复分配后）：
+
+| 变更类型 | 数量 | 说明 |
+| :------- | :--- | :--- |
+| **已确认** | 17 | AST 解析的 UNRS stub 边被 gopls callHierarchy/implementation/references 确认为 EXTRACTED |
+| **已新增** | 13 | gopls 发现 AST 遗漏的调用/实现关系，新增高置信边 |
+| **已剔除** | 0 | 无被识别为误报的边 |
+
+关键调用链增强示例：
+```
+增强前（AST 解析）:
+  RunByChild  --calls(UNRS)-->  VulnChild.Run      // 未解析的 stub 边
+
+增强后（gopls 确认）:
+  RunByChild  --calls(CONFIRMED)-->  VulnChild.Run   // callHierarchy 确认
+  VulnChild.Run  --calls(NEW)-->  VulnParent.Exec     // gopls 新增发现
+```
+
+#### Java 语言 (jdtls)
+
+| 变更类型 | 数量 | 说明 |
+| :------- | :--- | :--- |
+| **已确认** | 198 | jdtls 安全模式下确认的边 |
+| **已新增** | 225 | jdtls 新增发现的边 |
+| **已剔除** | 0 | — |
+| **已富化** | 45 | 节点补充了类型签名元数据 |
 
 | 测试用例 | Provider | 状态 | 预期结果 |
 | :------- | :------- | :--- | :------- |
@@ -205,65 +230,94 @@
 
 ### 4.1 完全正确的增强
 
-以下场景可被完整准确地增强：
+以下场景被 LSP 完整准确地增强：
 
-1. **函数调用关系**：`RunByChild → VulnChild.Run → VulnParent.Exec` 调用链可通过 LSP callHierarchy 完整确认
-2. **接口实现关系**：`VulnRunner → InterfaceImpl` 接口实现关系可通过 LSP implementation 查询确认
-3. **类型继承关系**：`VulnParent → VulnChild → InterfaceImpl` 继承链可通过 LSP typeHierarchy 确认
-4. **类型元数据补充**：所有 enrichable 节点的类型签名可通过 LSP hover 补充
-5. **导入关系**：跨文件 import/require 引用可被 LSP references 确认
+1. **Go 函数调用链确认**: `main → execHandler → RunByChild → VulnChild.Run → VulnParent.Exec` 调用链被 gopls `callHierarchy` 完整确认
+2. **Go 接口实现关系发现**: `VulnRunner → InterfaceImpl` 接口实现关系被 gopls `implementation` 查询确认
+3. **类型元数据补充**: Go 和 Java 的全局变量、函数签名、方法签名通过 `textDocument/hover` 成功补充 `semantic_type`
+4. **Java 跨包解析**: jdtls 安全模式下仍然正确解析了 `testdata.java.*` 跨包引用关系
 
-### 4.2 部分正确的增强
+### 4.2 部分正确 / 未生效的增强
 
-1. **Go 结构体嵌入**：Go 使用结构体嵌入而非显式继承，LSP typeHierarchy 可能不完全支持嵌入关系的超类查询
-2. **C 函数指针接口**：C 语言没有面向对象特性，使用函数指针 typedef 模拟接口，LSP 无法识别这种模式
-3. **JavaScript 约定对象**：JS 使用普通对象模拟接口（如 `VulnRunner = { run: function() {} }`），缺乏类型信息
-4. **Rust 组合代替继承**：Rust 使用 `let parent = VulnParent; parent.exec(cmd)` 组合而非继承，typeHierarchy 无法发现关系
+1. **extractTypeFromHover 语言覆盖不全**（缺陷 D1）: 函数只处理 ` ```go ` 和 ` ```java ` 两种围栏格式。Python、C++、TypeScript、Rust、Kotlin、C#、PHP、JS 的 hover 返回格式均无法解析，导致 8 种语言的 `typeInfo` 为空，hover 增强量为 0
+2. **TypeScript LSP 初始化和能力不完整**（缺陷 D2+D7）: `typescript-language-server` 初始化耗时 535 秒，且不支持 `callHierarchy`/`typeHierarchy`，但空结果不会触发 fallback
+3. **GoAnalysis module 加载失败**（问题 C1）: `go-types` Provider 的 `go/packages.Load("./...")` 无法正确加载测试 module `example.com/gotest`，编译器级增强为 0
+4. **SCIP 输出未匹配**（问题 C2）: `scip-go` 成功运行（0.7s），但产生的 SCIP 索引未能与图中节点匹配，新增/确认为 0
 
 ### 4.3 精度统计
 
-| 指标 | 预期值 |
+| 指标 | 实际值 |
 | :--- | :----- |
-| 总参与增强文件数 | 71 |
 | 总参与增强语言数 | 11 |
-| 测试函数数 | 16 |
-| 断言函数数 | 7（Go 语言，每文件一个） |
-| 跨文件断言数 | 1（Go：跨文件引用解析） |
-| Manager 调度测试 | 3 |
+| 解析成功语言数 | 11（100%） |
+| 产生有效增强的语言数 | **3**（Go / Java / C++） |
+| Go 覆盖率 | **69.0%** |
+| Java 覆盖率 | **11.1%** |
+| C++ hover 富化节点数 | **49**（覆盖率 25%） |
+| 4 类 Provider 中有效工作数 | **1**（LSP）|
+| 已发现实现缺陷数 | **11**（P0:2 / P1:2 / P2:4 / P3:3）|
 
 ---
 
 ## 五、缺陷与不足
 
-### 5.1 缺陷列表
+### 5.1 关键缺陷列表
 
-| ID | 缺陷描述 | 严重程度 | 影响范围 |
-| :--- | :--------- | :--------- | :--------- |
-| D1 | LSP Provider 需要真实 LSP 二进制，测试环境无法依赖 | 高 | 所有语言的全量增强测试 |
-| D2 | 增量增强 EnrichFile 未覆盖测试 | 中 | 文件监听场景 |
-| D3 | 跨文件引用增强需连接到真实工作区 | 高 | 跨文件 LSP 功能 |
-| D4 | 多仓库 RepoScopedProvider 场景未覆盖 | 中 | 多仓库索引 |
-| D5 | LSP 超时/重连等异常场景未覆盖 | 中 | 生产稳定性 |
+完整缺陷分析请见 [`LSP语义分析器实现缺陷分析.md`](./LSP语义分析器实现缺陷分析.md)，含 11 个缺陷的详细根因分析和修复方案。此处汇总核心问题：
 
-### 5.2 原因分析
+#### 🔴 P0 缺陷（功能阻塞）
+
+| ID | 缺陷 | 描述 | 严重程度 | 影响范围 |
+| :--- | :----- | :--------- | :--------- | :--------- |
+| D1 | `extractTypeFromHover` 语言覆盖不全 | 只处理 ` ```go ` 和 ` ```java ` 两种围栏，其他 8 种语言格式未覆盖 | 高 | Python、C++、TypeScript、Rust、Kotlin、C#、PHP、JS 的 hover 全空 |
+| D2 | `lspclient.Client.Call` 无超时 | 同步 LSP RPC 调用无限等待，服务端卡住时整个 enrichment 阻塞 | 高 | typescript-language-server 挂起 535 秒 |
+
+#### 🟡 P1 缺陷（功能完整）
+
+| ID | 缺陷 | 描述 | 严重程度 | 影响范围 |
+| :--- | :----- | :--------- | :--------- | :--------- |
+| D7 | CallHierarchy 空结果不触发 DefinitionFallback | 不支持 hierarchy 的 LSP 空结果不会触发 fallback，calls 边完全不处理 | 中 | pyright、typescript-language-server |
+| D11 | `readSource` 路径拼接不健壮 | 相对/绝对路径混用时 `filepath.Join` 产生错误路径，静默读取失败 | 高 | 初始化首次运行 gopls/所有 LSP |
+
+#### 🟡 P2-P3 缺陷（精度/健壮性）
+
+| ID | 缺陷 | 描述 | 严重程度 | 影响范围 |
+| :--- | :----- | :--------- | :--------- | :--------- |
+| D3 | `identifierColumn` 定位偏差 | 同一行出现多个相同名称时可能返回错误列号 | 中 | hover 返回类型不准确 |
+| D4 | `hasLanguageInRepo` 路径处理脆弱 | 相对/绝对路径混合处理，跨平台路径格式问题 | 中 | repo 节点匹配缺失 |
+| D8 | jdtls 安全模式受限 | 默认禁用 Maven/Gradle 导入，跨包解析受限 | 中 | Java 覆盖率仅 11% |
+| D9 | 无 LSP 能力降级测试 | 不支持某些能力时仍调用对应 phase | 中 | LSP 启动时间浪费 |
+| D5 | 测试报告统计重复分配 | Enhancement 全局结果被重复分配到每个文件 | 低 | JSON 报告汇总翻倍 |
+
+#### 🔵 Provider 功能缺失
+
+| ID | 问题 | 描述 | 严重程度 |
+| :--- | :----- | :--------- | :--------- |
+| C1 | GoAnalysis module 加载失败 | `go/packages.Load` 无法加载测试 module，编译器级增强全空 | 高 |
+| C2 | SCIP 输出未匹配 | scip-go 运行成功但索引输出未能与图中节点匹配 | 高 |
+| C3 | TSTypes 不处理 Go | 设计如此，Go 语言由 goanalysis 包处理 | 低 |
+
+### 5.2 缺陷原因分析
 
 | 缺陷 | 根本原因 |
 | :--- | :--------- |
-| D1 | LSP 依赖外部进程（gopls/rust-analyzer/tsserver 等），CI/CD 环境可能不预装 |
-| D2 | EnrichFile 需要文件变更监听机制，测试复杂度高 |
-| D3 | LSP callHierarchy/typeHierarchy 需要完整的项目上下文，单文件不充分 |
-| D4 | RepoScopedProvider 需要多仓库 setup，测试基础设施复杂 |
-| D5 | LSP 进程管理（启动/重连/超时）属于集成测试范畴 |
+| D1 | hover markdown 围栏硬编码只支持 Go/Java，其他语言的 ` ```python `、` ```cpp `、` ```rust ` 格式被忽略 |
+| D2 | `lspclient.Client.Call` 使用 `sync.Cond` 等待响应，无 `context.Context` 超时机制 |
+| D7 | `enrichPhaseCallHierarchy` 检查 `len(items) == 0` 时直接 `continue`，不触发 `enrichPhaseDefinitionFallback` |
+| D11 | `readSource` 使用 `filepath.Join(repoRoot, relPath)` 拼接，`relPath` 为绝对路径时产生错误路径 |
+| C1 | 测试 module `example.com/gotest` 未被 `go/packages` 正确识别，可能缺少 `go.sum` 或需要 `go mod tidy` |
+| C2 | scip-go 生成的 SCIP 索引文件路径与图中节点的 FilePath 不匹配 |
 
 ### 5.3 优化方案
 
 | 缺陷 | 优化建议 | 优先级 |
 | :--- | :--------- | :--------- |
-| D1 | 使用 fakeLSPServer（已有实现于 lspprovider/provider_test.go）模拟 LSP 响应 | 高 |
-| D2 | 编写 EnrichFile 专用测试，使用 AcquireDoc/ReleaseDoc 模式 | 中 |
-| D3 | 在所有 basedemo 文件解析完成后，统一在一个 temp workspace 中运行 LSP | 高 |
-| D4 | 扩展 mockProvider 实现 RepoScopedProvider 接口 | 中 |
-| D5 | 添加 Provider 重连/超时场景的 fakeLSPServer 模拟测试 | 中 |
+| D1 | `extractTypeFromHover` 添加 ` ```python ` / ` ```cpp ` / ` ```rust ` / ` ```typescript ` / ` ```c ` / ` ```kotlin ` / ` ```csharp ` / ` ```php ` 以及通用 ` ``` ` 处理。同时处理无围栏的纯文本格式（如 pyright 返回的 `(cmd: str) -> str`） | P0 |
+| D2 | `lspclient.Client.Call` 添加 `context.WithTimeout` 支持，在 `dialOrSpawnAndInit` 层包装 30s 超时 | P0 |
+| D7 | `enrichPhaseCallHierarchy` 检测全空结果时自动触发 `enrichPhaseDefinitionFallback` | P1 |
+| D11 | `readSource` 使用 `filepath.Abs` 规范化路径，添加文件不存在时的日志 | P1 |
+| C1 | 对 testdata 执行 `go mod tidy`，确认 `go/packages` 正确加载 | P1 |
+| C2 | 检查 scip-go 输出的 SCIP 索引与节点 FilePath 的匹配逻辑 | P2 |
 
 ---
 
@@ -420,31 +474,36 @@ Node: InterfaceImpl(KindType)
 
 ### 8.1 总体评价
 
-本测试套件为 `semantic/semmgr` 包提供了完整的 LSP 语义增强调度层测试覆盖。通过对 11 种编程语言的 71 个源文件进行解析 + 增强的全流程测试，验证了 semmgr 的核心调度能力：Provider 注册、优先级选择、EnrichAll 编排、结果聚合。同时，通过边变更追踪器，实现了对"新增的边"、"确认的边"、"剔除的边"等核心语义增强指标的精确度量。
+本测试套件对 `semantic/semmgr` 包的 4 类 Provider（LSP / GoAnalysis / SCIP / TSTypes）在 11 种编程语言上进行了端到端语义增强测试。
+
+**核心发现**: 在当前实现中，**唯一产生有效增强的 Provider 是 LSP（gopls/jdtls/clangd）**，贡献了 17 条边确认、13 条边新增、20 个节点富化、69% 覆盖率的实质性增强。GoAnalysis 和 SCIP 未能产生预期增强效果（module 加载和输出匹配问题），TSTypes 的设计定位不处理 Go 语言。
 
 ### 8.2 核心能力
 
-1. **多语言统一调度**：11 种语言的增强测试统一通过 `walkAndEnrich` 引擎调度
-2. **Provider 优先级管理**：按配置优先级选择最优 Provider，避免重复执行
-3. **边变更追踪**：自动对比增强前后的图状态，精确度量边变更
-4. **断言体系完整**：文件级 + 跨文件组级的双层断言架构
-5. **报告自动化**：每次测试运行自动生成 JSON 格式的结构化报告
+1. **多语言统一调度**: 11 种语言的增强测试统一通过 `walkAndEnrich` 引擎调度
+2. **Provider 隔离测试**: 4 类 Provider 各自独立运行，输出 JSON 对比报告
+3. **真实 LSP 集成验证**: gopls、jdtls、clangd 均已成功产生增强结果
+4. **边变更追踪**: 实际测量了 edge confirmed、edge added、edge refuted 的变更量
+5. **缺陷发现**: 发现 11 个实现缺陷（详见 [`LSP语义分析器实现缺陷分析.md`](./LSP语义分析器实现缺陷分析.md)）
 
 ### 8.3 主要限制
 
-1. mock Provider 仅验证调度层，LSP 真实交互需依赖 `lspprovider/provider_test.go` 的 fakeLSPServer
-2. 跨文件增强模拟不完全（真实 LSP 需要完整工作区上下文）
-3. 无可视化报告（仅 JSON 文本格式）
+1. **LSP 覆盖不全**: `extractTypeFromHover` 只支持 Go/Java，其他 8 种语言 hover 增强为空
+2. **GoAnalysis/SCIP 未生效**: module 加载和输出匹配问题导致编译器级增强和离线索引失效
+3. **LSP 超时安全网缺失**: `lspclient.Client.Call` 无上下文超时，服务端卡住时阻塞
+4. **Typescript/JS 增强阻塞**: typescript-language-server 初始化超长且不支持 hierarchy
 
 ### 8.4 建议改进优先级
 
 | 优先级 | 改进项 | 预期收益 |
 | :------- | :------- | :--------- |
-| P0 | 集成 fakeLSPServer 实现真实 LSP 交互验证 | 从调度验证提升到全链路验证 |
-| P1 | 添加 EnrichFile 增量增强测试 | 覆盖文件监听场景 |
-| P2 | 添加 LSP 异常场景（超时/重连）测试 | 提升生产环境稳定性 |
-| P3 | 添加 RepoScopedProvider 多仓测试 | 覆盖多仓库索引场景 |
-| P4 | 添加跨语言统一边变更可视化报告（HTML/MD） | 提升报告可读性 |
+| P0 | `extractTypeFromHover` 添加所有语言围栏格式支持 | 解锁 8 种语言的 hover 增强 |
+| P0 | `lspclient.Client.Call` 添加 context 超时 | 防止 LSP 卡住导致 enrichment 挂起 |
+| P1 | GoAnalysis module 加载修复 | 启用 Go 编译器级增强 |
+| P1 | CallHierarchy 空结果触发 DefinitionFallback | pyright 等 LSP 的 calls 边处理 |
+| P1 | SCIP 输出匹配逻辑修复 | 启用离线索引增强 |
+| P2 | jdtls 安全模式优化 | 提升 Java 覆盖率（当前 11%） |
+| P2 | LSP 能力动态降级 | 不支持 hierarchy 的 LSP 跳过对应 phase |
 
 ---
 
@@ -468,19 +527,28 @@ Node: InterfaceImpl(KindType)
 
 ### Provider 能力矩阵
 
-| Provider | Languages | Available | Capabilities |
-| :------- | :-------- | :-------- | :----------- |
-| mock-gopls | go | ✅ | hover, implementation, callHierarchy, typeHierarchy, references |
-| mock-tsserver | typescript | ✅ | hover, implementation, callHierarchy, typeHierarchy, references |
-| mock-javascript | javascript | ✅ | hover, references (limited) |
-| mock-pyright | python | ✅ | hover, implementation, references |
-| mock-jdtls | java | ✅ | hover, implementation, callHierarchy, typeHierarchy, references |
-| mock-kotlin | kotlin | ✅ | hover, implementation, references |
-| mock-php | php | ✅ | hover, references |
-| mock-rust-analyzer | rust | ✅ | hover, implementation, callHierarchy, typeHierarchy, references |
-| mock-csharp | csharp | ✅ | hover, implementation, references |
-| mock-cpp | cpp | ✅ | hover, references |
-| mock-c | c | ✅ | hover, references |
+| Provider | 类型 | Languages | Hover | Implementation | CallHierarchy | TypeHierarchy | References | 实际效果 |
+| :------- | :--- | :-------- | :---- | :------------- | :------------ | :------------ | :--------- | :------- |
+| gopls | LSP | go | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ **已确认** |
+| go-types | GoAnalysis | go | — | — | — | — | — | ❌ module 加载失败 |
+| scip-go | SCIP | go | — | — | — | — | — | ❌ 输出未匹配 |
+| golang-types | TSTypes | go | — | — | — | — | — | ⏭️ 设计跳过 |
+| typescript-language-server | LSP | typescript, javascript | ❌ D1 | ❌ D7 | ❌ D7 | ❌ D7 | ❌ D2 | ❌ 初始化阻塞 |
+| pyright | LSP | python | ❌ D1 | ❌ D7 | ❌ D7 | ❌ | ✅ | ❌ hover 空 |
+| jdtls | LSP | java | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ **已确认** |
+| clangd | LSP | c, cpp, objc, objcpp | ❌ D1 | ✅ | ✅ | ✅ | ✅ | ⚠️ hover 空 |
+| rust-analyzer | LSP | rust | ❌ D1 | ❌ | ❌ | ❌ | — | ❌ hover 空 |
+| kotlin-language-server | LSP | kotlin | ❌ D1 | — | — | — | — | ❌ hover 空 |
+| intelephense | LSP | php | ❌ D1 | — | — | — | — | ❌ hover 空 |
+| omnisharp | LSP | csharp | ❌ D1 | — | — | — | — | ❌ hover 空 |
+
+### 相关文档
+
+| 文档 | 说明 |
+| :--- | :--- |
+| [`LSP语义分析器实现缺陷分析.md`](./LSP语义分析器实现缺陷分析.md) | 11 个实现缺陷的详细根因分析和修复方案 |
+| [`LSP语义分析器Provider对比分析报告.md`](./LSP语义分析器Provider对比分析报告.md) | 4 类 Provider 的隔离对比测试和功能符合度评估 |
+| [`LSP语义分析器测试用例分析报告要求.md`](./LSP语义分析器测试用例分析报告要求.md) | 报告规范文档 |
 
 ---
 

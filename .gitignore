@@ -34,3 +34,4 @@ go.work.sum
 /.omo
 /testdata/graph
 /testdata/basedemo
+/testdata-parser-results
