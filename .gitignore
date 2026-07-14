@@ -35,3 +35,5 @@ go.work.sum
 /testdata/graph
 /testdata/basedemo
 /testdata-parser-results
+/testdata-parser-old
+/testdata
