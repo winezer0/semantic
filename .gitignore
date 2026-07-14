@@ -37,3 +37,4 @@ go.work.sum
 /testdata-parser-results
 /testdata-parser-old
 /testdata
+/testdata-parser/reports
