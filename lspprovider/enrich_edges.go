@@ -139,6 +139,35 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 			}
 			continue
 		}
+
+		// 逻辑说明：基于LSP语义结果，升级代码关联图中引用边的可信度
+		// 1. 解析待匹配目标节点的唯一标识（文件+符号名）
+		// 2. 遍历起始节点所有出边，筛选引用类型边，比对是否指向目标符号
+		// 3. 若匹配到对应边，且当前边来源可信度低于LSP，则强制升级为LSP来源并标记确认
+		// 4. 兜底校验：如果已经存在LSP权威边，则直接跳过，避免重复更新
+		// 相关概念：
+		//   - Origin：关联边数据来源（文本扫描/AST匹配/LSP语义解析等）
+		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
+		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
+		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
+		for _, e := range g.GetOutEdges(fromNode.ID) {
+			if e.Kind != refKind || e.Origin == "" {
+				continue
+			}
+			eTo := basetypes.ParseUnifiedNodeID(e.To)
+			if eTo.Name == targetMeta.Name && eTo.FilePath == targetMeta.FilePath {
+				if basetypes.OriginRank(e.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+					enrich.ConfirmEdge(e, p.Name())
+					e.Origin = basetypes.OriginLSPResolved
+					result.EdgesConfirmed++
+					break
+				}
+			}
+		}
+		existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
+		if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
+			continue
+		}
 		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
 		result.EdgesAdded++
 	}

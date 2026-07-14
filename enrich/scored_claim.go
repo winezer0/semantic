@@ -63,6 +63,9 @@ func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, wantName string) 
 	if gotName == "" || gotName != wantName {
 		return 0, false
 	}
+	if !basetypes.IsUnresolvedTarget(edge.To) {
+		return 0, false
+	}
 	score := 10
 	if spec.Line > 0 {
 		if edge.Line == spec.Line {
