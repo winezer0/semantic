@@ -1,8 +1,10 @@
-# Gortex Semantic Preflight 机制设计方案
+# Semantic Preflight 机制设计方案
 
 ## 1. 背景与问题
 
-在 Gortex 的语义分析模块中，我们支持通过 LSP (Language Server Protocol) 来提取代码的语义边（如定义、引用、调用关系等）。然而，在实际应用中，我们遇到了一个核心问题：**LSP 服务端通常是被动分析工具，强依赖于外部的构建状态。**
+在 语义分析模块中，我们支持通过 LSP (Language Server Protocol) 来提取代码的语义边（如定义、引用、调用关系等）。
+
+然而，在实际应用中，我们遇到了一个核心问题：**LSP 服务端通常是被动分析工具，强依赖于外部的构建状态。**
 
 以 `rust-analyzer` 为例：
 - 它不会主动去下载依赖或执行完整的编译。
@@ -147,4 +149,4 @@ func (c *CargoCheckPreflight) Execute(ctx context.Context, workspaceRoot string,
 - **`mvn-compile`**: 检查 `pom.xml`，执行 `mvn compile` 下载依赖，为 Java LSP (jdtls) 准备环境。
 - **`go-mod-tidy`**: 检查 `go.mod`，执行 `go mod tidy` 和 `go mod download`。
 
-通过将这些复杂的、特定于语言的准备逻辑封装在独立的 `Preflight` 实现中，Gortex 的核心 LSP 调度逻辑将保持简洁和稳定。
+通过将这些复杂的、特定于语言的准备逻辑封装在独立的 `Preflight` 实现中，核心 LSP 调度逻辑将保持简洁和稳定。

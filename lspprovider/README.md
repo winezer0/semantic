@@ -2,7 +2,9 @@
 
 ## 概述
 
-`lspprovider` 包实现基于 LSP（Language Server Protocol）的语义增强 Provider。它通过启动或连接外部 LSP 语言服务，执行多阶段语义查询流水线，为图存储中的节点补充语义元数据、确认/新增关联边。
+`lspprovider` 包实现基于 LSP（Language Server Protocol）的语义增强 Provider。
+
+它通过启动或连接外部 LSP 语言服务，执行多阶段语义查询流水线，为图存储中的节点补充语义元数据、确认/新增关联边。
 
 ### 定位
 

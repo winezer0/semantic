@@ -59,7 +59,7 @@ func TestDataGoLSP(t *testing.T) {
 	}
 
 	// 输出详细边信息
-	outDir := filepath.Join(repoRoot, "testdata-parser", "reports")
+	outDir := filepath.Join(repoRoot, "testdata-parser", "reports-gopls")
 	os.MkdirAll(outDir, 0755)
 	writeArtifacts(t, outDir, before, after, diff, summary)
 

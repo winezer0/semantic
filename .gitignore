@@ -32,9 +32,6 @@ go.work.sum
 # .vscode/
 /.idea
 /.omo
-/testdata/graph
-/testdata/basedemo
-/testdata-parser-results
 /testdata-parser-old
-/testdata
+/testdata-parser/reports-gopls
 /testdata-parser/reports
