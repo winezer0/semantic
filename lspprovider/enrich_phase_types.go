@@ -7,10 +7,19 @@ import (
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
+	"go.uber.org/zap"
 )
 
 // enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 和 overrides 边。
 func (p *Provider) enrichPhaseTypeHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+	// D9: 能力检查 — 不支持 typeHierarchy 的 LSP 直接跳过
+	if !p.Supports("textDocument/prepareTypeHierarchy") {
+		if p.logger != nil {
+			p.logger.Debug("LSP does not support typeHierarchy, skipping phase",
+				zap.String("provider", p.Name()))
+		}
+		return
+	}
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindType && n.Kind != basetypes.KindInterface {
 			continue
@@ -23,7 +32,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(g memstore.Store, loc *nodeLocator, 
 			continue
 		}
 		src := p.GetSource(absRoot, n.FilePath)
-		col := identifierColumn(src, n.StartLine, n.Name)
+		col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
 		items, err := p.PrepareTypeHierarchy(absRoot, n.FilePath, n.StartLine-1, col)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(items) == 0 {

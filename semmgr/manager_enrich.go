@@ -212,10 +212,32 @@ func (m *Manager) hasLanguageInRepo(g memstore2.Store, provider semtypes.Provide
 		}
 		abs := n.FilePath
 		if !filepath.IsAbs(abs) {
-			abs = filepath.Join(repoRoot, filepath.FromSlash(abs))
+			// 统一使用正斜杠再 FromSlash，确保跨平台兼容
+			abs = filepath.Join(repoRoot, filepath.FromSlash(filepath.Clean(abs)))
 		}
-		if strings.HasPrefix(filepath.Clean(abs), normRoot) {
+		cleaned := filepath.Clean(abs)
+		if strings.HasPrefix(cleaned, normRoot) {
 			return true
+		}
+		// 回退：如果 FilePath 是相对于 repoRoot 的路径但包含 ../ 导致越界，
+		// 尝试直接将清理后的 FilePath 拼接到 normRoot 下
+		if !filepath.IsAbs(n.FilePath) {
+			relClean := filepath.Clean(filepath.FromSlash(n.FilePath))
+			// 去除开头的 ../ 成分，取纯相对部分
+			for strings.HasPrefix(relClean, "..") || strings.HasPrefix(relClean, ".\\") || strings.HasPrefix(relClean, "../") {
+				if idx := strings.IndexAny(relClean, "/\\"); idx >= 0 {
+					relClean = relClean[idx+1:]
+				} else {
+					relClean = ""
+					break
+				}
+			}
+			if relClean != "" {
+				abs2 := filepath.Join(repoRoot, relClean)
+				if strings.HasPrefix(filepath.Clean(abs2), normRoot) {
+					return true
+				}
+			}
 		}
 	}
 	return false

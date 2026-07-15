@@ -17,7 +17,7 @@ func (p *Provider) enrichPhaseImpl(g memstore.Store, loc *nodeLocator, absRoot s
 			continue
 		}
 		src := p.GetSource(absRoot, n.FilePath)
-		col := identifierColumn(src, n.StartLine, n.Name)
+		col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
 		impls, err := p.FindImplementations(absRoot, n.FilePath, n.StartLine-1, col)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(impls) == 0 {

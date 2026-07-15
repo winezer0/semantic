@@ -67,7 +67,12 @@ func buildWorkspaceFolders(primary string, additional []string) []lspclient.Work
 }
 
 // identifierColumn 计算指定标识符在一行中的列号。
-func identifierColumn(src []byte, oneBasedLine int, name string) int {
+// startCol 为 parser 提供的精确起始列号（1-based），优先使用；为 0 时回退到文本搜索。
+func identifierColumn(src []byte, oneBasedLine int, name string, startCol int) int {
+	// 优先使用 AST 精确列号（parser 在 Node.StartCol 中记录）
+	if startCol > 0 {
+		return startCol - 1 // 转为 0-based 列号
+	}
 	if name == "" || oneBasedLine <= 0 || len(src) == 0 {
 		return 0
 	}
@@ -94,8 +99,8 @@ func identifierColumn(src []byte, oneBasedLine int, name string) int {
 }
 
 // IdentifierColumn 对外暴露列号计算逻辑。
-func IdentifierColumn(src []byte, oneBasedLine int, name string) int {
-	return identifierColumn(src, oneBasedLine, name)
+func IdentifierColumn(src []byte, oneBasedLine int, name string, startCol int) int {
+	return identifierColumn(src, oneBasedLine, name, startCol)
 }
 
 // ExtractSymbolName 从带有前缀的符号名称中提取出真正的源码标识符。

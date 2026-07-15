@@ -11,6 +11,7 @@ import (
 )
 
 // enrichPhaseCallHierarchy 执行调用层级查询阶段：遍历 function/method 节点，升级 stub calls 并补充缺失的 calls 边。
+// 返回本次阶段是否产生了有效的 calls 边确认/新增（用于判断是否需要触发 Definition 兜底）。
 //
 // 【已知设计选择】
 //
@@ -32,7 +33,17 @@ import (
 //     方案B：检测目标是否有同名方法在更精准的类中 → 追加 dispatched_via 元数据标记
 //     方案C：外部分析时按 origin 级别过滤边（lsp_resolved 优先于 lsp_dispatch）
 //     当前默认采用 OriginLSPResolved，待方案A/B/C落定后按需调整。
-func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) bool {
+	// D9: 能力检查 — 不支持 callHierarchy 的 LSP 直接跳过，由 Definition 兜底处理
+	if !p.Supports("textDocument/prepareCallHierarchy") {
+		if p.logger != nil {
+			p.logger.Debug("LSP does not support callHierarchy, skipping phase",
+				zap.String("provider", p.Name()))
+		}
+		return false
+	}
+
+	edgesBefore := result.EdgesConfirmed + result.EdgesAdded
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
@@ -45,7 +56,7 @@ func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, 
 			continue
 		}
 		src := p.GetSource(absRoot, n.FilePath)
-		col := identifierColumn(src, n.StartLine, n.Name)
+		col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
 		items, err := p.PrepareCallHierarchy(absRoot, n.FilePath, n.StartLine-1, col)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(items) == 0 {
@@ -66,6 +77,7 @@ func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, 
 			}
 		}
 	}
+	return (result.EdgesConfirmed + result.EdgesAdded) > edgesBefore
 }
 
 // recordHierarchyCall 将单次调用层级结果写入图。

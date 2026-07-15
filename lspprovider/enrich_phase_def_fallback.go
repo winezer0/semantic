@@ -50,7 +50,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLoca
 
 		searchName := ExtractSymbolName(name)
 
-		col := identifierColumn(src, t.edge.Line, searchName)
+		col := identifierColumn(src, t.edge.Line, searchName, 0)
 		defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
 		_ = p.ReleaseDoc(handle)
 

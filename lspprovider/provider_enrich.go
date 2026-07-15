@@ -29,6 +29,7 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 	loc := newNodeLocator(g, p.languages)
 	metrics := &enrichMetrics{}
 	var wg sync.WaitGroup
+	var callHierarchyOK bool // D7: 追踪 callHierarchy 是否产生有效结果
 
 	// 阶段 1: hover——为 enrichable 节点补充 semantic_type 元数据
 	wg.Add(1)
@@ -49,12 +50,22 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 	wg.Wait()
 
 	// 阶段 3: 调用层级——为 function/method 节点建立 calls 关系
+	// D7+D9: 如果 callHierarchy 不支持或返回空结果，触发 Definition 兜底
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.enrichPhaseCallHierarchy(g, loc, absRoot, result)
+		callHierarchyOK = p.enrichPhaseCallHierarchy(g, loc, absRoot, result)
 	}()
 	wg.Wait()
+	// D7: callHierarchy 未产生有效结果时，通过 definition 补充 calls 边
+	if !callHierarchyOK {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p.enrichPhaseCallDefFallback(g, loc, absRoot, result)
+		}()
+		wg.Wait()
+	}
 
 	// 阶段 4: 类型层级——为 type 节点建立 extends/implements 关系
 	wg.Add(1)

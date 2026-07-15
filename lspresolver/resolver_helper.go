@@ -105,7 +105,7 @@ func (h *ResolverHelper) Definition(relPath string, oneBasedLine int, name strin
 	if err := provider.EnsureFileOpen(h.workspaceRoot, relPath); err != nil {
 		return "", 0, false
 	}
-	column := lspprovider.IdentifierColumn(provider.GetSource(h.workspaceRoot, relPath), oneBasedLine, name)
+	column := lspprovider.IdentifierColumn(provider.GetSource(h.workspaceRoot, relPath), oneBasedLine, name, 0)
 	locations, err := provider.Definition(h.workspaceRoot, relPath, oneBasedLine-1, column)
 	if err != nil || len(locations) == 0 {
 		return "", 0, false

@@ -53,7 +53,7 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 					defer func() { <-hoverSem; nodeWg.Done() }()
 
 					src := p.GetSource(absRoot, n.FilePath)
-					col := identifierColumn(src, n.StartLine, n.Name)
+					col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
 
 					params := lspclient.HoverParams{
 						TextDocumentPositionParams: lspclient.TextDocumentPositionParams{
@@ -113,15 +113,21 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 }
 
 // extractTypeFromHover 从 LSP 悬停返回的 markdown 文本中提取纯净类型签名。
+// 支持所有语言的 markdown 围栏格式（```go、```cpp、```typescript、```rust 等）以及纯文本格式。
 func extractTypeFromHover(hover string) string {
-	hover = strings.TrimPrefix(hover, "```go\n")
-	hover = strings.TrimPrefix(hover, "```java\n")
-	hover = strings.TrimPrefix(hover, "```\n")
-	hover = strings.TrimSuffix(hover, "\n```")
 	hover = strings.TrimSpace(hover)
+	// 通用围栏剥离：匹配任意语言标签（```go、```cpp、```typescript、```rust 等）或无标签裸围栏
+	if strings.HasPrefix(hover, "```") {
+		if idx := strings.IndexByte(hover, '\n'); idx >= 0 {
+			hover = hover[idx+1:]
+		}
+		hover = strings.TrimSuffix(hover, "```")
+		hover = strings.TrimSpace(hover)
+	}
 	lines := strings.SplitN(hover, "\n", 2)
 	if len(lines) > 0 {
 		line := strings.TrimSpace(lines[0])
+		// Go 风格关键字
 		if strings.HasPrefix(line, "func ") ||
 			strings.HasPrefix(line, "type ") ||
 			strings.HasPrefix(line, "var ") ||
@@ -130,6 +136,7 @@ func extractTypeFromHover(hover string) string {
 			strings.HasPrefix(line, "package ") {
 			return line
 		}
+		// Java / Kotlin / C# / PHP 风格关键字
 		if strings.HasPrefix(line, "public ") ||
 			strings.HasPrefix(line, "private ") ||
 			strings.HasPrefix(line, "protected ") ||
@@ -143,7 +150,9 @@ func extractTypeFromHover(hover string) string {
 			strings.HasPrefix(line, "@") {
 			return line
 		}
-		if !strings.Contains(line, " ") && len(line) > 0 && len(line) < 100 {
+		// C / C++ / Rust / Python / TypeScript 等：无显式访问修饰符的函数签名
+		// 直接返回非空单行内容（如 `std::string run(...)` 或 `(cmd: str) -> str`）
+		if len(line) > 0 && len(line) < 200 {
 			return line
 		}
 	}

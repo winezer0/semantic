@@ -18,7 +18,7 @@ func (p *Provider) enrichPhaseReferences(g memstore.Store, loc *nodeLocator, abs
 			continue
 		}
 		src := p.GetSource(absRoot, toNode.FilePath)
-		col := identifierColumn(src, toNode.StartLine, toNode.Name)
+		col := identifierColumn(src, toNode.StartLine, toNode.Name, toNode.StartCol)
 		refs, err := p.FindReferences(absRoot, toNode.FilePath, toNode.StartLine-1, col, false)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(refs) == 0 {
