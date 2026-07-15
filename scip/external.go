@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/stdlib"
+	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/stdlib"
+	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -41,7 +41,7 @@ func extractTypeFromDocs(docs []string) string {
 		lines := strings.SplitN(doc, "\n", 2)
 		if len(lines) > 0 {
 			line := strings.TrimSpace(lines[0])
-			if stdlib.IsTypeDeclLine(line) {
+			if decl.IsTypeDeclLine(line) {
 				return line
 			}
 			if !strings.Contains(line, " ") && len(line) > 0 && len(line) < 100 {

@@ -17,7 +17,6 @@ scip/                              # Provider 主包
     provider_enrich.go             # Enrich 主流水线 + SCIP→图 四阶段映射
     enrich_utils.go                # 符号名提取、类型信息提取、外部节点管理
     external.go                    # SCIP 外部符号解析（包路径 + 符号名）
-    stdlib.go                      # 标准库判断（代理至 pkg/stdlib）
 
 scipclient/                        # SCIP 协议客户端包
     types.go                       # SCIPIndex/Document/Occurrence/SymbolInfo 数据结构
@@ -150,9 +149,9 @@ SCIP 索引器会输出跨包引用的外部符号（如 Go 标准库、第三�
 
 ## 依赖
 
-| 组件 | 说明 |
-|------|------|
-| 外部 SCIP 索引器 | 见上方安装方式表格 |
-| `scipclient` | 内置 Protobuf 解码器，无需 `google.golang.org/protobuf` |
-| `pkg/stdlib` | 标准库判断（间接依赖自 codeindex） |
-| `scipstrategy` | 内置策略层，按索引器自动选择 |
+| 组件                | 说明                                              |
+|-------------------|-------------------------------------------------|
+| 外部 SCIP 索引器       | 见上方安装方式表格                                       |
+| `scipclient`      | 内置 Protobuf 解码器，无需 `google.golang.org/protobuf` |
+| `langmeta/stdlib` | 标准库判断（依赖自 parser）                               |
+| `scipstrategy`    | 内置策略层，按索引器自动选择                                  |
