@@ -1,6 +1,7 @@
 package testsemmgr
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -97,7 +98,6 @@ func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.Store {
 
 // ===================== ID-format-agnostic 匹配 =====================
 
-// edgeMatch 描述一条要查找的边（通过字段比较，不依赖 ID 格式）
 type edgeMatch struct {
 	FromKind basetypes.NodeKind
 	FromName string
@@ -108,7 +108,6 @@ type edgeMatch struct {
 	Kind     basetypes.EdgeKind
 }
 
-// findEdge 在图中查找匹配的边
 func findEdge(store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) *basetypes.Edge {
 	for _, e := range store.AllEdges() {
 		if e == nil || e.Kind != m.Kind {
@@ -133,7 +132,6 @@ func findEdge(store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) *bas
 	return nil
 }
 
-// assertEdge 断言边存在
 func assertEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) {
 	t.Helper()
 	if findEdge(store, m) == nil {
@@ -183,6 +181,7 @@ func cloneEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 	beforeMap := map[EdgeKey]*basetypes.Edge{}
 	afterMap := map[EdgeKey]*basetypes.Edge{}
+
 	for _, e := range before {
 		if e != nil {
 			beforeMap[EdgeKey{e.From, e.To, e.Kind}] = e
@@ -193,8 +192,10 @@ func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 			afterMap[EdgeKey{e.From, e.To, e.Kind}] = e
 		}
 	}
+
 	var added, removed []*basetypes.Edge
 	var updated []EdgeUpdate
+
 	for k, e := range afterMap {
 		if _, ok := beforeMap[k]; !ok {
 			added = append(added, e)
@@ -207,20 +208,23 @@ func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 	}
 	for k, b := range beforeMap {
 		if a, ok := afterMap[k]; ok {
-			if b.To != a.To || b.Origin != a.Origin || b.Confidence != a.Confidence {
+			if b.Origin != a.Origin || b.Confidence != a.Confidence {
 				updated = append(updated, EdgeUpdate{Before: b, After: a})
 			}
 		}
 	}
+
 	sort.Slice(added, func(i, j int) bool { return added[i].From < added[j].From })
 	sort.Slice(removed, func(i, j int) bool { return removed[i].From < removed[j].From })
 	sort.Slice(updated, func(i, j int) bool { return updated[i].After.From < updated[j].After.From })
+
 	return EdgeJSONDiff{Added: added, Removed: removed, Updated: updated}
 }
 
 func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 	type counts struct{ added, removed, updated int }
 	m := map[basetypes.EdgeKind]counts{}
+
 	for _, e := range diff.Added {
 		c := m[e.Kind]
 		c.added++
@@ -236,6 +240,7 @@ func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 		c.updated++
 		m[u.After.Kind] = c
 	}
+
 	var summary []EdgeKindSummary
 	for k, c := range m {
 		summary = append(summary, EdgeKindSummary{Kind: k, Added: c.added, Removed: c.removed, Updated: c.updated})
@@ -244,6 +249,71 @@ func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 	return summary
 }
 
-// ===================== 输出 =====================
-
 func itoa(n int) string { return fmt.Sprintf("%d", n) }
+
+// 返回 nodes / edges。root 是临时目录，srcDirName 是子目录名（通常是"src"）
+func parseGoModDir(t *testing.T, root, srcDirName string) ([]*basetypes.Node, []*basetypes.Edge) {
+	t.Helper()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+
+	srcRoot := filepath.Join(root, srcDirName)
+	var relPaths []string
+	filepath.Walk(srcRoot, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(srcRoot, path)
+		relPaths = append(relPaths, filepath.ToSlash(rel))
+		return nil
+	})
+	sort.Strings(relPaths)
+
+	var allNodes []*basetypes.Node
+	var allEdges []*basetypes.Edge
+	for _, rel := range relPaths {
+		src, err := os.ReadFile(filepath.Join(srcRoot, filepath.FromSlash(rel)))
+		if err != nil {
+			continue
+		}
+		ext, ok := reg.GetByLanguage("go")
+		if !ok {
+			continue
+		}
+		result, err := ext.Extract(rel, src)
+		if err != nil || result == nil {
+			continue
+		}
+		allNodes = append(allNodes, result.Nodes...)
+		allEdges = append(allEdges, result.Edges...)
+	}
+	return allNodes, allEdges
+}
+
+// copyTestdata 将 src 目录下的所有文件递归复制到 dst 目录
+func copyTestdata(t *testing.T, src, dst string) {
+	t.Helper()
+	filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(src, path)
+		target := filepath.Join(dst, rel)
+		os.MkdirAll(filepath.Dir(target), 0755)
+		data, _ := os.ReadFile(path)
+		return os.WriteFile(target, data, 0644)
+	})
+}
+
+// writeJSON 输出 JSON 文件到指定目录
+func writeJSON(t *testing.T, dir, name string, data interface{}) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return
+	}
+	raw, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		return
+	}
+	os.WriteFile(filepath.Join(dir, name), raw, 0644)
+}

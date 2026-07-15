@@ -74,6 +74,15 @@ func (m *Manager) RegisterProvider(p semtypes.Provider) {
 // Config 返回当前生效的语义增强配置（只读）。
 func (m *Manager) Config() semtypes.Config { return m.config }
 
+// DisableLSP 在运行时将所有 LSP Provider 标记为禁用，
+// 使后续 EnrichAll 调用跳过 LSP 语义服务。
+// 用于 EnableLSP=false 场景下阻止 EnrichAll 意外拉起 LSP 子进程。
+func (m *Manager) DisableLSP() {
+	for i := range m.config.LSP {
+		m.config.LSP[i].Enabled = false
+	}
+}
+
 // providerDisabled 判断配置文件中是否显式将指定服务配置为 enabled: false
 // 补充型服务的执行循环会调用此方法做校验（补充服务不会经过 selectProviders 的配置过滤逻辑）
 //

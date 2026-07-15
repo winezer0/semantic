@@ -22,4 +22,5 @@ type EnrichResult struct {
 	SymbolsTotal    int     `json:"symbols_total"`    // 文件内全部待解析符号总数
 	CoveragePercent float64 `json:"coverage_percent"` // 符号语义覆盖率百分比
 	DurationMs      int64   `json:"duration_ms"`      // 本次增强执行耗时，单位毫秒
+	SemanticUpgrades int    `json:"semantic_upgrades"` // 语义匹配升级数(不依赖精确 ID 匹配,按 name+file 升级 UNRS stub)
 }

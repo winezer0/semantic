@@ -1,6 +1,8 @@
 package lspprovider
 
 import (
+	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -164,13 +166,39 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 				}
 			}
 		}
-		existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
-		if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
-			continue
-		}
-		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
-		result.EdgesAdded++
+existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
+	if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
+		continue
 	}
+
+// 缺陷修复: 当目标为 UNRS 占位符时,不创建新 UNRS 边
+// 而是尝试解析为已有节点或认领已有 UNRS stub
+if !strings.HasPrefix(target.ID, basetypes.ResolvedNodePrefix) {
+    // 目标为 UNRS → 尝试解析为图中已有节点
+    if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
+        target = resolved  // 使用解析后的真实节点
+    } else {
+        // 解析失败 → 尝试 ClaimBest 认领图中已有 UNRS stub
+        spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
+            FromNode: fromNode,
+            ToNode:   target,
+            Kind:     refKind,
+            Line:     refLine,
+        })
+        upgraded := enrich.ClaimBestStubCandidate(g, spec)
+        if upgraded != nil {
+            enrich.ConfirmEdge(upgraded, p.Name())
+            result.EdgesConfirmed++
+            result.SemanticUpgrades++
+        }
+        // 无论认领成功与否,都不创建新的 UNRS 边
+        continue
+    }
+}
+
+	enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
+	result.EdgesAdded++
+}
 	if confirmed {
 		enrich.ConfirmEdge(edge, p.Name())
 		result.EdgesConfirmed++

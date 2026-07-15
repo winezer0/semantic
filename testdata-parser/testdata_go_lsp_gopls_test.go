@@ -1,7 +1,6 @@
 package testsemmgr
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -52,14 +51,17 @@ func TestDataGoLSP(t *testing.T) {
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 
-	t.Logf("gopls: added=%d removed=%d upgraded=%d",
-		len(diff.Added), len(diff.Removed), len(diff.Updated))
-	for _, s := range summary {
-		t.Logf("  kind=%s added=%d removed=%d upgraded=%d", s.Kind, s.Added, s.Removed, s.Updated)
+	// 打印 SemanticUpgrades
+	for _, r := range results {
+		t.Logf("PROVIDER: %s semantic_upgrades=%d confirmed=%d added=%d",
+			r.Provider, r.SemanticUpgrades, r.EdgesConfirmed, r.EdgesAdded)
 	}
 
+	t.Logf("gopls: added=%d removed=%d upgraded=%d",
+		len(diff.Added), len(diff.Removed), len(diff.Updated))
+
 	// 输出详细边信息
-	outDir := filepath.Join(repoRoot, "testdata-parser", "reports-gopls")
+	outDir := filepath.Join(repoRoot, "testdata-parser", "reports", "go", "lsp")
 	os.MkdirAll(outDir, 0755)
 	writeArtifacts(t, outDir, before, after, diff, summary)
 
@@ -77,12 +79,12 @@ func TestDataGoLSP(t *testing.T) {
 }
 
 func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge, diff EdgeJSONDiff, summary []EdgeKindSummary) {
-	writeJSON(t, outDir, "testdata-go-gopls-before.edges.json", before)
-	writeJSON(t, outDir, "testdata-go-gopls-after.edges.json", after)
-	writeJSON(t, outDir, "testdata-go-gopls-added.edges.json", diff.Added)
-	writeJSON(t, outDir, "testdata-go-gopls-removed.edges.json", diff.Removed)
-	writeJSON(t, outDir, "testdata-go-gopls-upgraded.edges.json", diff.Updated)
-	writeJSON(t, outDir, "testdata-go-gopls-summary.json", summary)
+	writeJSON(t, outDir, "go-lsp-before.edges.json", before)
+	writeJSON(t, outDir, "go-lsp-after.edges.json", after)
+	writeJSON(t, outDir, "go-lsp-added.edges.json", diff.Added)
+	writeJSON(t, outDir, "go-lsp-removed.edges.json", diff.Removed)
+	writeJSON(t, outDir, "go-lsp-upgraded.edges.json", diff.Updated)
+	writeJSON(t, outDir, "go-lsp-summary.json", summary)
 
 	// 输出 removed edges 详情
 	var removed []map[string]interface{}
@@ -107,14 +109,5 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 			"is_unresolved": basetypes.IsUnresolvedTarget(e.To),
 		})
 	}
-	writeJSON(t, outDir, "testdata-go-gopls-removed-detail.json", removed)
-}
-
-func writeJSON(t *testing.T, dir, name string, data interface{}) {
-	t.Helper()
-	raw, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return
-	}
-	os.WriteFile(filepath.Join(dir, name), raw, 0644)
+	writeJSON(t, outDir, "go-lsp-removed-detail.json", removed)
 }

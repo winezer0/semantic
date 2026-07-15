@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
+	"go.uber.org/zap"
 )
 
 // enrichPhaseCallHierarchy 执行调用层级查询阶段：遍历 function/method 节点，升级 stub calls 并补充缺失的 calls 边。
@@ -94,6 +95,14 @@ func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *no
 	if from.ID == to.ID {
 		return
 	}
+	if p.logger != nil {
+		p.logger.Debug("recordHierarchyCall",
+			zap.String("from", from.Name),
+			zap.String("to", to.Name),
+			zap.Bool("asOutgoing", asOutgoing),
+			zap.Int("fromOutEdges", len(g.GetOutEdges(from.ID))),
+		)
+	}
 	// 解析策略层，为认领提供 ExpectedKinds 等 hint
 	lang := n.Language
 	if lang == "" && len(p.languages) > 0 {
@@ -110,23 +119,47 @@ func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *no
 		}
 		return
 	}
-	// 使用策略层构建带 hint 的认领参数（先按行号+名称，再按精确名称）
-	spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
-		FromNode: from,
-		ToNode:   to,
-		Kind:     basetypes.EdgeCalls,
-		Line:     edgeLine,
-	})
-	upgraded := enrich.ClaimBestStubCandidate(g, spec)
-	if upgraded == nil {
-		spec.Line = 0
-		upgraded = enrich.ClaimBestStubCandidate(g, spec)
-	}
-	if upgraded != nil {
-		enrich.ConfirmEdge(upgraded, p.Name())
-		result.EdgesConfirmed++
-		return
-	}
-	enrich.AddSemanticEdge(g, from.ID, to.ID, basetypes.EdgeCalls, from.FilePath, edgeLine, p.Name())
-	result.EdgesAdded++
+
+// 缺陷修复: 精确 ID 匹配失败后,尝试按 name 语义匹配 UNRS stub
+// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
+// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
+toMeta := basetypes.ParseUnifiedNodeID(to.ID)
+for _, e := range g.GetOutEdges(from.ID) {
+    if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
+        continue
+    }
+    eTo := basetypes.ParseUnifiedNodeID(e.To)
+    // 匹配逻辑: 名称 + (文件匹配 或 UNRS stub 无文件信息)
+    if eTo.Name == toMeta.Name && (eTo.FilePath == toMeta.FilePath || eTo.FilePath == "" || toMeta.FilePath == "") {
+        // 找到 UNRS stub → 升级:修改目标为 LSP 解析的精确节点
+        oldTo := e.To
+        e.To = to.ID
+        g.ReindexEdge(e, oldTo)
+        enrich.ConfirmEdge(e, p.Name())
+        e.Origin = basetypes.OriginLSPResolved
+        result.EdgesConfirmed++
+        result.SemanticUpgrades++
+        return
+    }
+}
+
+// 使用策略层构建带 hint 的认领参数（先按行号+名称，再按精确名称）
+spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
+    FromNode: from,
+    ToNode:   to,
+    Kind:     basetypes.EdgeCalls,
+    Line:     edgeLine,
+})
+upgraded := enrich.ClaimBestStubCandidate(g, spec)
+if upgraded == nil {
+    spec.Line = 0
+    upgraded = enrich.ClaimBestStubCandidate(g, spec)
+}
+if upgraded != nil {
+    enrich.ConfirmEdge(upgraded, p.Name())
+    result.EdgesConfirmed++
+    return
+}
+enrich.AddSemanticEdge(g, from.ID, to.ID, basetypes.EdgeCalls, from.FilePath, edgeLine, p.Name())
+result.EdgesAdded++
 }
