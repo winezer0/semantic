@@ -20,6 +20,7 @@ func CSharpSpec() *langspec.LangSpec {
 			"interface_declaration": true,
 			"struct_declaration":    true,
 			"record_declaration":    true,
+			"enum_declaration":      true,
 		},
 		FuncDeclTypes: map[string]bool{
 			"method_declaration":       true,

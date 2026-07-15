@@ -35,6 +35,7 @@ func TypeScriptSpec() *langspec.LangSpec {
 			"abstract_class_declaration": true,
 			"interface_declaration":      true,
 			"type_alias_declaration":     true,
+			"enum_declaration":           true,
 		},
 		FuncDeclTypes: map[string]bool{
 			"function_declaration":           true,
