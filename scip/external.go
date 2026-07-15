@@ -65,6 +65,7 @@ func extractModuleFromSCIPSymbol(symbol string) string {
 }
 
 // externalNodeID 构造外部符号的标准化图节点 ID，使用 ToNode 统一编码格式。
+// 外部符号无源码坐标,FilePath 为空,通过 Source=ext + Language 标记语言和来源
 func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) string {
 	if pkgPath == "" || symName == "" {
 		return ""
@@ -72,6 +73,7 @@ func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) stri
 	return basetypes.ToNode{
 		NodeKind:   kind,
 		Name:       symName,
+		FilePath:   "",
 		PkgName:    pkgPath,
 		Language:   lang,
 		Source:     basetypes.SourceExt,
