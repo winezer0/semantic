@@ -208,9 +208,10 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				}
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
-					enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
-						relPath, pos.Line, p.Name())
-					result.EdgesAdded++
+					if edge := enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
+						relPath, pos.Line, p.Name()); edge != nil {
+						result.EdgesAdded++
+					}
 				}
 				continue
 			}
@@ -226,9 +227,10 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				// 确定边类型。
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
-					enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
-						relPath, pos.Line, p.Name())
-					result.EdgesAdded++
+					if edge := enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
+						relPath, pos.Line, p.Name()); edge != nil {
+						result.EdgesAdded++
+					}
 				}
 			}
 		}

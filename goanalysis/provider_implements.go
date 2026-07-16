@@ -84,9 +84,10 @@ func (p *Provider) addMissingImplements(g memstore.Store, pkgs []*packages.Packa
 				if existing == nil {
 					cNode := g.GetNode(c.nodeID)
 					if cNode != nil {
-						enrich.AddSemanticEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
-							cNode.FilePath, cNode.StartLine, p.Name())
-						added++
+						if edge := enrich.AddSemanticEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
+							cNode.FilePath, cNode.StartLine, p.Name()); edge != nil {
+							added++
+						}
 					}
 				}
 			}
