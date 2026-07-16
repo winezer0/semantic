@@ -69,7 +69,7 @@ func externalFilePath(importPath string) string {
 	if importPath == "" {
 		return ""
 	}
-	return "ext::" + importPath
+	return basetypes.ExternalNodePrefix + importPath
 }
 
 // buildExternalNode 创建外部符号节点，使用 types.Object 的元数据填充。
