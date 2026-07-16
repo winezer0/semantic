@@ -11,7 +11,7 @@ import (
 func GoSpec() *langspec.LangSpec {
 	grammar := golang.GetLanguage()
 	return &langspec.LangSpec{
-		ProviderName: "golang-types",
+		ProviderName: "go-types",
 		Languages:    []string{"go"},
 		GrammarFor:   func(string) *sitter.Language { return grammar },
 		TypeDeclTypes: map[string]bool{
@@ -153,6 +153,24 @@ func goLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 				}, true
 			}
 		}
+	case "var_declaration":
+		// var x Type = expr → 提取显式类型声明
+		for i := 0; i < int(n.NamedChildCount()); i++ {
+			spec := n.NamedChild(i)
+			if spec.Type() != "var_spec" {
+				continue
+			}
+			name := spec.ChildByFieldName("name")
+			typ := spec.ChildByFieldName("type")
+			if name == nil {
+				continue
+			}
+			lb := langspec.LocalBind{Name: name.Content(src)}
+			if typ != nil {
+				lb.DeclType = goSimpleTypeName(typ, src)
+			}
+			return lb, true
+		}
 	case "assignment_statement":
 		// x = expr
 		left := n.ChildByFieldName("left")
@@ -196,9 +214,10 @@ func goCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 func goNewExprType(n *sitter.Node, src []byte) string {
 	switch n.Type() {
 	case "composite_literal":
-		// &Svc{} 或 Svc{}
+		// Svc{} → Svc
+		// common.VulnChild{} → VulnChild(去掉包前缀,与图节点名称一致)
 		if typ := n.ChildByFieldName("type"); typ != nil {
-			return typ.Content(src)
+			return goSimpleTypeName(typ, src)
 		}
 	case "call_expression":
 		// NewSvc() — 检查是否是裸标识符调用（非 selector_expression）
@@ -210,6 +229,22 @@ func goNewExprType(n *sitter.Node, src []byte) string {
 		}
 	}
 	return ""
+}
+
+// goSimpleTypeName 提取简单类型名(不含包前缀)
+// 用于将复合字面量类型与图中节点名称对齐
+func goSimpleTypeName(typ *sitter.Node, src []byte) string {
+	if typ == nil {
+		return ""
+	}
+	if typ.Type() == "qualified_type" {
+		// common.VulnChild → VulnChild
+		// tree-sitter-go 中 qualified_type 字段名为 "name"
+		if name := typ.ChildByFieldName("name"); name != nil {
+			return name.Content(src)
+		}
+	}
+	return typ.Content(src)
 }
 
 // goFieldRef 从Go选择器表达式（s.xxx）中提取字段名

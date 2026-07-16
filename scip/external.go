@@ -190,7 +190,7 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 
 	if stdlib.IsStdLib(lang, modulePath) {
 		moduleID = sharedStdlibModuleID(lang)
-		nodeName = "stdlib"
+		nodeName = modulePath
 	} else {
 		moduleID = moduleNodeID(lang, modulePath)
 		nodeName = modulePath

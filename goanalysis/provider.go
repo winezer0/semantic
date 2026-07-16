@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/health"
 	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
@@ -62,7 +63,7 @@ func NewProvider(mode LoadMode, includeTest bool, logger *zap.Logger) *Provider 
 }
 
 func (p *Provider) Name() string        { return "go-types" }
-func (p *Provider) Languages() []string { return []string{"go"} }
+func (p *Provider) Languages() []string { return []string{basetypes.LanguageGo} }
 func (p *Provider) Close() error        { return nil }
 
 func (p *Provider) Available() bool {

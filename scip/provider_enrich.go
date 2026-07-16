@@ -262,6 +262,8 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 		processRelationships(ext.Symbol, ext.Relationships)
 	}
 
+	p.detectImplementsFallback(g, result)
+
 	// 阶段4：从SCIP符号注释中提取类型信息，补充节点元数据
 	// 统一收集修改后的节点，最后批量写入存储
 	var stampedNodes []*basetypes.Node
@@ -290,4 +292,84 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 	}
 
 	return result
+}
+
+// detectImplementsFallback 通过分析图中类型节点的方法签名,补充 SCIP 未能提供的 implements 边。
+// SCIP 索引可能不包含完整的接口实现关系,此作为兜底机制检测未显示的实现关系。
+func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.EnrichResult) {
+	// 收集所有接口及其方法签名
+	interfaceMethods := make(map[string][]string)
+	for _, n := range g.AllNodes() {
+		if n.Kind != basetypes.KindInterface {
+			continue
+		}
+		methods := extractInterfaceMethods(n)
+		if len(methods) > 0 {
+			interfaceMethods[n.ID] = methods
+		}
+	}
+	if len(interfaceMethods) == 0 {
+		return
+	}
+
+	// 收集类型已实现的方法
+	typeMethods := make(map[string][]string)
+	for _, n := range g.AllNodes() {
+		if n.Kind != basetypes.KindType {
+			continue
+		}
+		methods, _ := n.Meta["methods"].([]any)
+		for _, m := range methods {
+			if ms, ok := m.(string); ok {
+				typeMethods[n.ID] = append(typeMethods[n.ID], ms)
+			}
+		}
+	}
+
+	// 检测实现关系:类型方法覆盖接口所有方法
+	for ifaceID, ifaceMethods := range interfaceMethods {
+		for typeID, tMethods := range typeMethods {
+			if implementsAll(tMethods, ifaceMethods) {
+				if existing := enrich.FindMatchingEdge(g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
+					node := g.GetNode(typeID)
+					if node != nil {
+						enrich.AddSemanticEdge(g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name())
+						result.EdgesAdded++
+					}
+				}
+			}
+		}
+	}
+}
+
+// extractInterfaceMethods 从接口节点的 methods 元数据中提取方法签名列表。
+func extractInterfaceMethods(n *basetypes.Node) []string {
+	if n.Meta == nil {
+		return nil
+	}
+	methods, _ := n.Meta["methods"].([]any)
+	var result []string
+	for _, m := range methods {
+		if ms, ok := m.(string); ok {
+			result = append(result, ms)
+		}
+	}
+	return result
+}
+
+// implementsAll 检查 typeMethods 是否包含 interfaceMethods 中的所有方法。
+func implementsAll(typeMethods, ifaceMethods []string) bool {
+	if len(typeMethods) < len(ifaceMethods) {
+		return false
+	}
+	methodSet := make(map[string]bool, len(typeMethods))
+	for _, m := range typeMethods {
+		methodSet[m] = true
+	}
+	for _, m := range ifaceMethods {
+		if !methodSet[m] {
+			return false
+		}
+	}
+	return true
 }

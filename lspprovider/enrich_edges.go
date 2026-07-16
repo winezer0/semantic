@@ -176,7 +176,10 @@ existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
 if !strings.HasPrefix(target.ID, basetypes.ResolvedNodePrefix) {
     // 目标为 UNRS → 尝试解析为图中已有节点
     if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
-        target = resolved  // 使用解析后的真实节点
+        // 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
+        if !basetypes.IsUnresolvedTarget(resolved.ID) {
+            target = resolved
+        }
     } else {
         // 解析失败 → 尝试 ClaimBest 认领图中已有 UNRS stub
         spec := st.BuildClaimSpec(lspstrategy.ClaimContext{

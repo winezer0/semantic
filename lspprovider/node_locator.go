@@ -15,10 +15,17 @@ type nodeLocator struct {
 }
 
 // newNodeLocator 基于图创建节点定位器。
+// 仅索引已解析的真实节点（NODE:: 前缀），过滤 UNRS 占位符节点，
+// 避免后续匹配阶段将 UNRS 占位符当作有效的 from/to 目标返回。
 func newNodeLocator(g memstore.Store, languages []string) *nodeLocator {
 	idx := &nodeLocator{byFile: make(map[string][]*basetypes.Node), byFileName: make(map[string]map[string][]*basetypes.Node)}
 	for _, n := range g.AllNodes() {
 		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+			continue
+		}
+		// 过滤 UNRS 占位符节点：定位器只索引已解析的真实节点，
+		// 避免后续 matchPathRangeName / matchCallHierarchyItem 返回 UNRS 导致泄漏
+		if basetypes.IsUnresolvedTarget(n.ID) {
 			continue
 		}
 		if len(languages) > 0 && !nodeLocatorLanguageMatch(n.Language, languages) {

@@ -8,15 +8,15 @@ import (
 	"github.com/winezer0/parser/tsitter/golang"
 )
 
-func TestGoSpec_ReturnsValidSpec(t *testing.T) {
-	spec := GoSpec()
-	if spec.ProviderName != "golang-types" {
-		t.Errorf("ProviderName = %q, want golang-types", spec.ProviderName)
+	func TestGoSpec_ReturnsValidSpec(t *testing.T) {
+		spec := GoSpec()
+		if spec.ProviderName != "go-types" {
+			t.Errorf("ProviderName = %q, want go-types", spec.ProviderName)
+		}
+		if len(spec.Languages) != 1 || spec.Languages[0] != "go" {
+			t.Errorf("Languages = %v, want [go]", spec.Languages)
+		}
 	}
-	if len(spec.Languages) != 1 || spec.Languages[0] != "go" {
-		t.Errorf("Languages = %v, want [go]", spec.Languages)
-	}
-}
 
 func TestGoFields(t *testing.T) {
 	src := []byte(`type Foo struct {
@@ -288,5 +288,86 @@ func TestGoLocalBinding(t *testing.T) {
 	}
 	if lb.Name != "s" {
 		t.Errorf("LocalBinding.Name = %q, want s", lb.Name)
+	}
+}
+
+func TestGoLocalBinding_VarDecl(t *testing.T) {
+	src := []byte(`func main() {
+    var runner iface.VulnRunner = cmd_exec.InterfaceImpl{}
+}`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var varDecl *sitter.Node
+	var visit func(n *sitter.Node)
+	visit = func(n *sitter.Node) {
+		if n == nil {
+			return
+		}
+		if n.Type() == "var_declaration" && varDecl == nil {
+			varDecl = n
+		}
+		for i := 0; i < int(n.NamedChildCount()); i++ {
+			visit(n.NamedChild(i))
+		}
+	}
+	visit(root)
+	if varDecl == nil {
+		t.Fatal("no var_declaration found")
+	}
+
+	lb, ok := spec.LocalBinding(varDecl, src)
+	if !ok {
+		t.Fatal("LocalBinding returned ok=false for var_declaration")
+	}
+	if lb.Name != "runner" {
+		t.Errorf("LocalBinding.Name = %q, want runner", lb.Name)
+	}
+	if lb.DeclType != "VulnRunner" {
+		t.Errorf("LocalBinding.DeclType = %q, want VulnRunner", lb.DeclType)
+	}
+}
+
+func TestGoNewExprType_QualifiedComposite(t *testing.T) {
+	src := []byte(`func main() {
+    child := common.VulnChild{}
+}`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var literalNode *sitter.Node
+	var visit func(n *sitter.Node)
+	visit = func(n *sitter.Node) {
+		if n == nil || literalNode != nil {
+			return
+		}
+		if n.Type() == "composite_literal" {
+			literalNode = n
+			return
+		}
+		for i := 0; i < int(n.NamedChildCount()); i++ {
+			visit(n.NamedChild(i))
+		}
+	}
+	visit(root)
+	if literalNode == nil {
+		t.Fatal("no composite_literal found")
+	}
+
+	typ := spec.NewExprType(literalNode, src)
+	if typ != "VulnChild" {
+		t.Errorf("NewExprType = %q, want VulnChild", typ)
 	}
 }

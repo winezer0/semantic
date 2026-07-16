@@ -52,7 +52,7 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 
 	result := &semtypes.EnrichResult{
 		Provider: p.Name(),
-		Language: "go",
+		Language: basetypes.LanguageGo,
 	}
 
 // 将以下触及图的操作在后端解析互斥锁上串行化 ——
@@ -177,7 +177,8 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 			// 查找目标 Gortex 节点（被使用的定义）。
 			targetNodeID, ok := objToNode[obj]
 			external := false
-			if !ok {
+			// 如果 objToNode 返回 UNRS ID,视为未解析,尝试外部符号解析
+			if !ok || basetypes.IsUnresolvedTarget(targetNodeID) {
 				targetNodeID = externals.resolveSymbol(obj)
 				if targetNodeID == "" {
 					continue
@@ -341,7 +342,7 @@ func repoGoNodes(g memstore.Store, repoPrefix string) []*basetypes.Node {
 	filter := func(nodes []*basetypes.Node) []*basetypes.Node {
 		out := make([]*basetypes.Node, 0, len(nodes))
 		for _, n := range nodes {
-			if n.Language == "go" && n.RepoPrefix == repoPrefix {
+			if n.Language == basetypes.LanguageGo && n.RepoPrefix == repoPrefix {
 				out = append(out, n)
 			}
 		}

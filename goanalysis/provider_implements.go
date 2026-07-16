@@ -26,7 +26,7 @@ func (p *Provider) enrichImplements(g memstore.Store, pkgs []*packages.Package, 
 	// 遍历已有的 EdgeImplements 边，确认置信度 < 1.0 的边。
 	for e := range g.EdgesByKind(basetypes.EdgeImplements) {
 		fromNode := g.GetNode(e.From)
-		if fromNode == nil || fromNode.Language != "go" {
+		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
 		if e.Confidence >= 1.0 {

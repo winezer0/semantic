@@ -17,7 +17,7 @@ func externalNodeID(importPath string, obj types.Object) string {
 		NodeKind:   kind,
 		Name:       obj.Name(),
 		PkgName:    importPath,
-		Language:   "go",
+		Language:   basetypes.LanguageGo,
 		Source:     basetypes.SourceExt,
 		IsResolved: true,
 	}
@@ -102,7 +102,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		Kind:     kind,
 		Name:     obj.Name(),
 		FilePath: externalFilePath(importPath),
-		Language: "go",
+		Language: basetypes.LanguageGo,
 		//Origin:   "goanalysis", //TODO 由于删除了Origin字段，此处不知道会怎么样
 		Meta: meta,
 	}
@@ -117,22 +117,22 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 //   - 其他 → module_cache
 func classifyPackage(pkg *packages.Package) string {
 	if pkg == nil {
-		return "unknown"
+		return basetypes.ModuleKindUnknown
 	}
 	if pkg.Module == nil {
-		return "stdlib"
+		return basetypes.ModuleKindStdlib
 	}
 	if pkg.Module.Main {
-		return "main"
+		return basetypes.ModuleKindMain
 	}
-	return "module_cache"
+	return basetypes.ModuleKindModuleCache
 }
 
 // modulePathOf 返回包 pkg 所属的 go.mod 模块标识路径。
 // 标准库返回 "stdlib"；主模块返回模块路径；外部缓存返回去重后的模块路径。
 func modulePathOf(pkg *packages.Package) string {
 	if pkg == nil || pkg.Module == nil {
-		return modulePathStdlib
+		return basetypes.ModulePathStdlib
 	}
 	mod := pkg.Module
 	if mod.Replace != nil {
@@ -161,7 +161,7 @@ func receiverTypeName(typ types.Type) string {
 // goModuleNodeID 返回 KindModule 的规范图节点ID。
 // 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
 func goModuleNodeID(path, version string) string {
-	return basetypes.MakeEcoModuleNodeID("go", path, version)
+	return basetypes.MakeEcoModuleNodeID(basetypes.LanguageGo, path, version)
 }
 
 // shortModulePath 返回模块路径的最后有效分段。
@@ -192,14 +192,14 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 				e.g.AddNode(&basetypes.Node{
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
-					Name:     "stdlib",
-					FilePath: externalFilePath("std"),
-					Language: "go",
+					Name:     basetypes.ModulePathStdlib,
+					FilePath: externalFilePath(basetypes.ModulePathStdlib),
+					Language: basetypes.LanguageGo,
 					Meta: map[string]any{
-						"ecosystem":       "go",
-						"path":            modulePathStdlib,
+						"ecosystem":       basetypes.LanguageGo,
+						"path":            basetypes.ModulePathStdlib,
 						"version":         "",
-						"module_kind":     "stdlib",
+						"module_kind":     basetypes.ModuleKindStdlib,
 						"semantic_source": e.provider,
 					},
 				})
@@ -223,10 +223,10 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 	moduleID := goModuleNodeID(mod.Path, mod.Version)
 	if existing := e.g.GetNode(moduleID); existing == nil {
 		meta := map[string]any{
-			"ecosystem":       "go",
+			"ecosystem":       basetypes.LanguageGo,
 			"path":            mod.Path,
 			"version":         mod.Version,
-			"module_kind":     "module_cache",
+			"module_kind":     basetypes.ModuleKindModuleCache,
 			"indirect":        mod.Indirect,
 			"semantic_source": e.provider,
 		}
@@ -239,7 +239,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 			Kind:     basetypes.KindModule,
 			Name:     shortModulePath(mod.Path),
 			FilePath: externalFilePath(mod.Path),
-			Language: "go",
+			Language: basetypes.LanguageGo,
 			Meta:     meta,
 		})
 		e.nodesAdded++

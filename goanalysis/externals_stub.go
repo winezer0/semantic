@@ -122,6 +122,6 @@ func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 		return nil
 	}
 	return []string{
-		basetypes.MakeToNodeBASE("go", name, importPath).ToString(),
+		basetypes.MakeToNodeBASE(basetypes.LanguageGo, name, importPath).ToString(),
 	}
 }
