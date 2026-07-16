@@ -65,11 +65,18 @@ func externalNodeKind(obj types.Object) basetypes.NodeKind {
 }
 
 // externalFilePath 为外部符号构建其在模块缓存中的虚拟文件路径。
+// 使用标准 ToNode 编码格式（Source: SourceExt）替代 ext:: 前缀拼接。
 func externalFilePath(importPath string) string {
 	if importPath == "" {
 		return ""
 	}
-	return basetypes.ExternalNodePrefix + importPath
+	return basetypes.ToNode{
+		NodeKind: basetypes.KindFile,
+		Name:     importPath,
+		PkgName:  importPath,
+		Source:   basetypes.SourceExt,
+		Language: basetypes.LanguageGo,
+	}.ToNodeID()
 }
 
 // buildExternalNode 创建外部符号节点，使用 types.Object 的元数据填充。
