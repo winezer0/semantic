@@ -3,9 +3,11 @@ package golang
 import (
 	"testing"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/golang"
+	"github.com/winezer0/semantic/tstypes/langspec"
 )
 
 	func TestGoSpec_ReturnsValidSpec(t *testing.T) {
@@ -369,5 +371,224 @@ func TestGoNewExprType_QualifiedComposite(t *testing.T) {
 	typ := spec.NewExprType(literalNode, src)
 	if typ != "VulnChild" {
 		t.Errorf("NewExprType = %q, want VulnChild", typ)
+	}
+}
+
+// TestGoSupertypes_StructEmbedding 测试结构体嵌入(匿名)字段检测
+// Go嵌入语法: type Child struct { Parent } → Child composes Parent
+func TestGoSupertypes_StructEmbedding(t *testing.T) {
+	src := []byte(`package example
+type VulnParent struct{}
+type VulnChild struct {
+	VulnParent
+}
+`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var childSpec *sitter.Node
+	for i := 0; i < int(root.NamedChildCount()); i++ {
+		c := root.NamedChild(i)
+		if c.Type() == "type_declaration" {
+			for j := 0; j < int(c.NamedChildCount()); j++ {
+				ts := c.NamedChild(j)
+				if ts.Type() == "type_spec" {
+					if name := langspec.FieldText(ts, "name", src); name == "VulnChild" {
+						childSpec = ts
+					}
+				}
+			}
+		}
+	}
+	if childSpec == nil {
+		t.Fatal("no type_spec for VulnChild found")
+	}
+
+	refs := spec.Supertypes(childSpec, src)
+	if len(refs) != 1 {
+		t.Fatalf("supertypes = %d, want 1; refs: %+v", len(refs), refs)
+	}
+	if refs[0].Name != "VulnParent" {
+		t.Errorf("Name = %q, want VulnParent", refs[0].Name)
+	}
+	if refs[0].Kind != basetypes.EdgeComposes {
+		t.Errorf("Kind = %q, want composes", refs[0].Kind)
+	}
+}
+
+// TestGoSupertypes_NoEmbedding 测试普通字段不产生 SuperRef
+func TestGoSupertypes_NoEmbedding(t *testing.T) {
+	src := []byte(`package example
+type Foo struct {
+	Name string
+	count int
+}
+`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var fooSpec *sitter.Node
+	for i := 0; i < int(root.NamedChildCount()); i++ {
+		c := root.NamedChild(i)
+		if c.Type() == "type_declaration" {
+			for j := 0; j < int(c.NamedChildCount()); j++ {
+				ts := c.NamedChild(j)
+				if ts.Type() == "type_spec" {
+					if name := langspec.FieldText(ts, "name", src); name == "Foo" {
+						fooSpec = ts
+					}
+				}
+			}
+		}
+	}
+	if fooSpec == nil {
+		t.Fatal("no type_spec for Foo found")
+	}
+
+	refs := spec.Supertypes(fooSpec, src)
+	if len(refs) != 0 {
+		t.Errorf("supertypes = %d, want 0; refs: %+v", len(refs), refs)
+	}
+}
+
+// TestGoSupertypes_InterfaceType 测试接口类型不产生 SuperRef
+func TestGoSupertypes_InterfaceType(t *testing.T) {
+	src := []byte(`package example
+type VulnRunner interface {
+	Run(string) string
+}
+`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var ifaceSpec *sitter.Node
+	for i := 0; i < int(root.NamedChildCount()); i++ {
+		c := root.NamedChild(i)
+		if c.Type() == "type_declaration" {
+			for j := 0; j < int(c.NamedChildCount()); j++ {
+				ts := c.NamedChild(j)
+				if ts.Type() == "type_spec" {
+					if name := langspec.FieldText(ts, "name", src); name == "VulnRunner" {
+						ifaceSpec = ts
+					}
+				}
+			}
+		}
+	}
+	if ifaceSpec == nil {
+		t.Fatal("no type_spec for VulnRunner found")
+	}
+
+	refs := spec.Supertypes(ifaceSpec, src)
+	if len(refs) != 0 {
+		t.Errorf("supertypes = %d, want 0; refs: %+v", len(refs), refs)
+	}
+}
+
+// TestGoLocalBinding_CompositeLiteral 测试 short_var_declaration 从 composite literal 提取 DeclType
+func TestGoLocalBinding_CompositeLiteral(t *testing.T) {
+	src := []byte(`func main() {
+	child := VulnChild{}
+}
+`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var shortDecl *sitter.Node
+	var visit func(n *sitter.Node)
+	visit = func(n *sitter.Node) {
+		if n == nil {
+			return
+		}
+		if n.Type() == "short_var_declaration" && shortDecl == nil {
+			shortDecl = n
+		}
+		for i := 0; i < int(n.NamedChildCount()); i++ {
+			visit(n.NamedChild(i))
+		}
+	}
+	visit(root)
+	if shortDecl == nil {
+		t.Fatal("no short_var_declaration found")
+	}
+
+	lb, ok := spec.LocalBinding(shortDecl, src)
+	if !ok {
+		t.Fatal("LocalBinding returned ok=false")
+	}
+	if lb.Name != "child" {
+		t.Errorf("Name = %q, want child", lb.Name)
+	}
+	if lb.DeclType != "VulnChild" {
+		t.Errorf("DeclType = %q, want VulnChild", lb.DeclType)
+	}
+}
+
+// TestGoLocalBinding_QualifiedComposite 测试 short_var_declaration 从带包前缀的 composite literal 提取 DeclType
+func TestGoLocalBinding_QualifiedComposite(t *testing.T) {
+	src := []byte(`func main() {
+	runner := cmd_exec.InterfaceImpl{}
+}
+`)
+	grammar := golang.GetLanguage()
+	tree, err := prequery.ParseFile(src, grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Close()
+
+	spec := GoSpec()
+	root := tree.RootNode()
+	var shortDecl *sitter.Node
+	var visit func(n *sitter.Node)
+	visit = func(n *sitter.Node) {
+		if n == nil {
+			return
+		}
+		if n.Type() == "short_var_declaration" && shortDecl == nil {
+			shortDecl = n
+		}
+		for i := 0; i < int(n.NamedChildCount()); i++ {
+			visit(n.NamedChild(i))
+		}
+	}
+	visit(root)
+	if shortDecl == nil {
+		t.Fatal("no short_var_declaration found")
+	}
+
+	lb, ok := spec.LocalBinding(shortDecl, src)
+	if !ok {
+		t.Fatal("LocalBinding returned ok=false")
+	}
+	if lb.Name != "runner" {
+		t.Errorf("Name = %q, want runner", lb.Name)
+	}
+	if lb.DeclType != "InterfaceImpl" {
+		t.Errorf("DeclType = %q, want InterfaceImpl (package prefix stripped)", lb.DeclType)
 	}
 }

@@ -108,6 +108,26 @@ func TestDataGoAnalysis(t *testing.T) {
 		ToName:   "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
 		Kind:     basetypes.EdgeImplements,
 	})
+
+	// === 问题1+3 修复验证：链式调用外部符号正确解析为 NODE:: 前缀 ===
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
+		"net/url", "Values", "Get", "NODE")
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
+		"net/url", "URL", "Query", "NODE")
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
+		"net/http", "ResponseWriter", "Write", "NODE")
+	assertExternalSymbolEdge(t, g, "main", "main.go", "calls",
+		"net/http", "", "HandleFunc", "NODE")
+	assertExternalSymbolEdge(t, g, "main", "main.go", "calls",
+		"net/http", "", "ListenAndServe", "NODE")
+	// 非链式调用的外部符号
+	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", "calls",
+		"os/exec", "", "Command", "NODE")
+	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", "calls",
+		"os/exec", "Cmd", "CombinedOutput", "NODE")
+	// 类型引用也应为 NODE:: 前缀
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "references",
+		"net/http", "", "ResponseWriter", "NODE")
 }
 
 // writeArtifactsBaseGoAnalysis — package-local helper to avoid collision with other provider files.

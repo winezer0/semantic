@@ -35,3 +35,5 @@ go.work.sum
 /testdata-parser-old
 /testdata-parser/reports-gopls
 /testdata-parser/reports
+/testdata/cs/obj
+/testdata/rust/target

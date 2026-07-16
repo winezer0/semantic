@@ -73,11 +73,12 @@ func (p *Provider) Available() bool {
 }
 
 // HealthCheck 执行 go version 验证 Go 工具链真实可用。
-func (p *Provider) HealthCheck() error {
+// absRoot 被忽略（goanalysis 不需要项目上下文文件验证）。
+func (p *Provider) HealthCheck(absRoot string) error {
 	if _, err := exec.LookPath("go"); err != nil {
 		return fmt.Errorf("go toolchain not found: %w", err)
 	}
-	return health.Check("go", p.healthCheck)
+	return health.Check("go", p.healthCheck, "")
 }
 
 // LookupTypeAtLine 返回文件 filePath 中第 line 行第一个短变量声明/变量声明/类型声明的

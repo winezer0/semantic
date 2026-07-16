@@ -22,18 +22,9 @@ func TestDataCppLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-	hasLSP := false
-	for _, p := range mgr.AllProviders() {
-		if p.Available() {
-			hasLSP = true
-			break
-		}
-	}
-	if !hasLSP {
-		t.Skip("no LSP provider available")
-	}
+    assertLSPProviderReady(t, mgr, "cpp", absRoot)
 
-	nodes, edges := parseDir(t, repoRoot, "cpp")
+    nodes, edges := parseDir(t, repoRoot, "cpp")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

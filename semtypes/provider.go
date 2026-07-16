@@ -21,7 +21,9 @@ type Provider interface {
 	// 与 Available() 仅检查二进制是否在 PATH 不同，HealthCheck 会
 	// 实际尝试启动/验证 Provider 的运行环境（如 Java 版本、Go 工具链版本、索引器试运行等）。
 	// 约束：HealthCheck 必须在 5 秒内返回，否则视为不可用。实现方应自行控制超时。
-	HealthCheck() error
+	// absRoot 为项目根目录路径，LSP Provider 用于项目配置文件验证（如 Cargo.toml/.csproj 是否存在）；
+	// 非 LSP Provider 可忽略该参数。
+	HealthCheck(absRoot string) error
 
 	// Enrich 针对指定仓库根目录执行一次全量语义增强
 	// 功能：提升关联边可信度、补充缺失引用关系、填充节点元数据Meta

@@ -23,18 +23,9 @@ func TestDataTsLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-	hasLSP := false
-	for _, p := range mgr.AllProviders() {
-		if p.Available() {
-			hasLSP = true
-			break
-		}
-	}
-	if !hasLSP {
-		t.Skip("no LSP provider available")
-	}
+    assertLSPProviderReady(t, mgr, "typescript", absRoot)
 
-	nodes, edges := parseDir(t, repoRoot, "ts")
+    nodes, edges := parseDir(t, repoRoot, "ts")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

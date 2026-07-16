@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -76,21 +76,37 @@ func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) stri
 		FilePath:   "",
 		PkgName:    pkgPath,
 		Language:   lang,
-		Source:     basetypes.SourceExt,
+		Source:     basetypes.SourceImport,
 		IsResolved: true,
-	}.EncodeToNode()
+	}.ToNodeID()
 }
 
 // moduleNodeID 构造模块节点的标准化图节点 ID。
 // 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
 func moduleNodeID(lang, modulePath string) string {
-	return basetypes.MakeEcoModuleNodeID(lang, modulePath, "")
+	return basetypes.ToNode{
+		NodeKind:   basetypes.KindModule,
+		Name:       basetypes.ShortModuleName(modulePath),
+		PkgName:    modulePath,
+		Language:   lang,
+		Version:    "",
+		Source:     basetypes.SourceImport,
+		IsResolved: true,
+	}.ToNodeID()
 }
 
 // sharedStdlibModuleID 返回标准库共享模块节点的标准化 ID。
 // 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
 func sharedStdlibModuleID(lang string) string {
-	return basetypes.MakeEcoModuleNodeID(lang, "stdlib", "")
+	return basetypes.ToNode{
+		NodeKind:   basetypes.KindModule,
+		Name:       basetypes.ModulePathStdlib,
+		PkgName:    basetypes.ModulePathStdlib,
+		Language:   lang,
+		Version:    "",
+		Source:     basetypes.SourceImport,
+		IsResolved: true,
+	}.ToNodeID()
 }
 
 // kindForExternalSymbol 从 SCIP 外部符号的 path 部分推断其图节点类型。

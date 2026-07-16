@@ -10,29 +10,29 @@ import (
 )
 
 // 外部符号 ID 生成器 — 统一使用 ToNode.EncodeToNode() 生成，避免硬编码格式字符串
-	var (
-		fmtPrintlnID = basetypes.ToNode{
-			NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
-			Language: "go", Source: basetypes.SourceExt, IsResolved: true,
-		}.EncodeToNode()
+var (
+	fmtPrintlnID = basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
+		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+	}.ToNodeID()
 
-		fmtStringerID = basetypes.ToNode{
-			NodeKind: basetypes.KindInterface, Name: "Stringer", PkgName: "fmt",
-			Language: "go", Source: basetypes.SourceExt, IsResolved: true,
-		}.EncodeToNode()
+	fmtStringerID = basetypes.ToNode{
+		NodeKind: basetypes.KindInterface, Name: "Stringer", PkgName: "fmt",
+		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+	}.ToNodeID()
 
-		osFileWriteID = basetypes.ToNode{
-			NodeKind: basetypes.KindMethod, TypeName: "File", Method: "Write", PkgName: "os",
-			Language: "go", Source: basetypes.SourceExt, IsResolved: true,
-		}.EncodeToNode()
-	)
+	osFileWriteID = basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, TypeName: "File", Method: "Write", PkgName: "os",
+		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+	}.ToNodeID()
+)
 
 // externalNodeIDByToNode 根据符号信息生成统一格式外部符号 ID
 func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string) string {
 	return basetypes.ToNode{
 		NodeKind: kind, Name: name, PkgName: pkg, TypeName: typeName,
-		Language: "go", Source: basetypes.SourceExt, IsResolved: true,
-	}.EncodeToNode()
+		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+	}.ToNodeID()
 }
 
 // hasExternalPrefix 判断节点 ID 是否为外部符号（统一格式兼容）
@@ -162,7 +162,15 @@ func Use() *packages.Config {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	expectedModuleID := basetypes.MakeEcoModuleNodeID("go", "golang.org/x/tools", "v0.20.0")
+	expectedModuleID := basetypes.ToNode{
+		NodeKind:   basetypes.KindModule,
+		Name:       basetypes.ShortModuleName("golang.org/x/tools"),
+		PkgName:    "golang.org/x/tools",
+		Language:   "go",
+		Version:    "v0.20.0",
+		Source:     basetypes.SourceImport,
+		IsResolved: true,
+	}.ToNodeID()
 	var foundModule *basetypes.Node
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindModule {
@@ -208,7 +216,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	})
 
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Greet", To: basetypes.MakeToNodeBASE("go", "Println", "fmt").ToString(), Kind: basetypes.EdgeCalls,
+		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 10,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
@@ -220,7 +228,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	require.NoError(t, err)
 
 	// 原始 stub bucket 必须清空；新 bucket 应持有该边。
-	stubTarget := basetypes.MakeToNodeBASE("go", "Println", "fmt").ToString()
+	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, IsResolved: true}.ToNodeID()
 	stubInBucket := false
 	for _, e := range g.GetInEdges(stubTarget) {
 		_ = e

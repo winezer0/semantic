@@ -52,7 +52,7 @@ func (m *Manager) RegisterProvider(p semtypes.Provider) {
 	m.providers = append(m.providers, p)
 
 	// 执行深度可用性检测并缓存结果
-	healthErr := p.HealthCheck()
+	healthErr := p.HealthCheck("")
 	healthOK := healthErr == nil
 	m.healthCache[p.Name()] = healthErr
 

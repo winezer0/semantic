@@ -125,13 +125,26 @@ func importMatches(candidateFile, candidatePrefix, hint, importerFile string) bo
 		pathSegSuffix(cand, hint+"/mod") {
 		return true
 	}
-	// 第二优先：剥离 PkgName 前缀后重试（多仓库模式下 FilePath 携带仓库前缀）
+	// 第二优先：import hint 以候选路径结尾（Java 全路径导入：hint=testdata/java/iface/VulnRunner, cand=iface/VulnRunner）
+	if pathSegSuffix(hint, cand) {
+		return true
+	}
+	// 第三优先：剥离 PkgName 前缀后重试（多仓库模式下 FilePath 携带仓库前缀）
 	if candidatePrefix != "" {
-		stripped := strings.TrimPrefix(cand, candidatePrefix+"/")
-		if stripped != cand {
-			return pathSegSuffix(stripped, hint) ||
-				pathSegSuffix(stripped, hint+"/__init__") ||
-				pathSegSuffix(stripped, hint+"/mod")
+		// PkgName 可能使用点号分隔（如 testdata.java.common），同时尝试点号和斜杠格式
+		prefixVariants := []string{candidatePrefix, strings.ReplaceAll(candidatePrefix, ".", "/")}
+		seen := map[string]bool{}
+		for _, prefix := range prefixVariants {
+			if seen[prefix] {
+				continue
+			}
+			seen[prefix] = true
+			stripped := strings.TrimPrefix(cand, prefix+"/")
+			if stripped != cand {
+				return pathSegSuffix(stripped, hint) ||
+					pathSegSuffix(stripped, hint+"/__init__") ||
+					pathSegSuffix(stripped, hint+"/mod")
+			}
 		}
 	}
 	return false

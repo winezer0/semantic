@@ -23,18 +23,9 @@ func TestDataKotlinLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-	hasLSP := false
-	for _, p := range mgr.AllProviders() {
-		if p.Available() {
-			hasLSP = true
-			break
-		}
-	}
-	if !hasLSP {
-		t.Skip("no LSP provider available")
-	}
+    assertLSPProviderReady(t, mgr, "kotlin", absRoot)
 
-	nodes, edges := parseDir(t, repoRoot, "kotlin")
+    nodes, edges := parseDir(t, repoRoot, "kotlin")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

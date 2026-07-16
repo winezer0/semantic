@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/semmgr"
 )
 
 // ===================== 路径 =====================
@@ -25,15 +27,31 @@ func repoRootDir(t *testing.T) string {
 }
 
 // parseDir 解析目录下所有文件到 nodes/edges
+// 仅处理匹配 extractor Extensions() 的文件，跳过二进制/构建产物
 func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetypes.Edge) {
 	t.Helper()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 
+	ext, ok := reg.GetByLanguage(langDirToExt(langDir))
+	if !ok {
+		return nil, nil
+	}
+
+	// 构建扩展名集合用于快速过滤
+	extSet := make(map[string]bool, len(ext.Extensions()))
+	for _, e := range ext.Extensions() {
+		extSet[e] = true
+	}
+
 	langRoot := filepath.Join(root, "testdata", langDir)
 	var relPaths []string
 	filepath.Walk(langRoot, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() {
+			return nil
+		}
+		// 跳过不匹配注册扩展名的文件
+		if !extSet[filepath.Ext(path)] {
 			return nil
 		}
 		rel, _ := filepath.Rel(langRoot, path)
@@ -47,10 +65,6 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 	for _, rel := range relPaths {
 		src, err := os.ReadFile(filepath.Join(langRoot, filepath.FromSlash(rel)))
 		if err != nil {
-			continue
-		}
-		ext, ok := reg.GetByLanguage(langDirToExt(langDir))
-		if !ok {
 			continue
 		}
 		result, err := ext.Extract(rel, src)
@@ -96,6 +110,37 @@ func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.Store {
 	return memstore.NewMemoryStore(nodes, edges)
 }
 
+// ===================== LSP 可用性检查 =====================
+
+// assertLSPProviderReady 检查指定语言的 LSP Provider 是否真正可用。
+// 检查流程在 lspcheck 内部完成：
+//  1. 项目配置文件验证：当 spec.ProjectConfigFiles 非空时检查 absRoot 下是否存在必要文件
+//  2. LSP 启动握手验证：initialize/initialized 完整流程
+func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absRoot string) {
+	t.Helper()
+	for _, p := range mgr.AllProviders() {
+		langs := p.Languages()
+		matched := false
+		for _, l := range langs {
+			if l == lang {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		if !p.Available() {
+			t.Skipf("LSP provider %s for language %s not found in PATH", p.Name(), lang)
+		}
+		if err := p.HealthCheck(absRoot); err != nil {
+			t.Skipf("LSP provider %s health check failed: %v", p.Name(), err)
+		}
+		return
+	}
+	t.Skipf("no LSP provider registered for language %s", lang)
+}
+
 // ===================== ID-format-agnostic 匹配 =====================
 
 type edgeMatch struct {
@@ -138,6 +183,54 @@ func assertEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m
 		t.Errorf("edge not found: %s(%s) --%s--> %s(%s)",
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
 	}
+}
+
+// assertExternalSymbolEdge 验证外部符号的边存在且目标节点前缀为 expectedPrefix。
+// expectedPrefix 为 "NODE" 或 "UNRS"，用于验证外部符号是否被正确解析。
+// 匹配规则：
+//   - typeName != "" → 方法调用（KindMethod），按 TypeName+Method 匹配
+//   - typeName == "" → 函数调用（KindFunction），按 Name 匹配（method 参数用作函数名）
+func assertExternalSymbolEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge },
+	fromName, fromFile, kind string,
+	pkgName, typeName, method, expectedPrefix string) {
+
+	t.Helper()
+	for _, e := range store.AllEdges() {
+		if e == nil || string(e.Kind) != kind {
+			continue
+		}
+		fn := basetypes.ParseUnifiedNodeID(e.From)
+		if fn.Name != fromName || fn.FilePath != fromFile {
+			continue
+		}
+		tn := basetypes.ParseUnifiedNodeID(e.To)
+		if tn.PkgName != pkgName {
+			continue
+		}
+		// typeName 非空 → 方法调用；typeName 为空 → 函数调用
+		if typeName != "" {
+			if tn.TypeName != typeName || tn.Method != method {
+				continue
+			}
+		} else {
+			// 函数调用的名称在 Name 字段而非 Method 字段
+			if tn.Name != method {
+				continue
+			}
+		}
+		// 验证前缀
+		prefix := basetypes.UnresolvedNodePrefix
+		if expectedPrefix == "NODE" {
+			prefix = basetypes.ResolvedNodePrefix
+		}
+		if !strings.HasPrefix(e.To, prefix) {
+			t.Errorf("edge %s(%s) → %s/%s.%s: expected prefix %s, got target=%s",
+				fromName, fromFile, pkgName, typeName, method, expectedPrefix, e.To)
+		}
+		return
+	}
+	t.Errorf("edge not found: %s(%s) --%s--> %s/%s.%s",
+		fromName, fromFile, kind, pkgName, typeName, method)
 }
 
 // ===================== 边 diff =====================

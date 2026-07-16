@@ -28,6 +28,10 @@ const (
 type LSPHealthCheckSpec struct {
 	WorkspaceRoot         string          `mapstructure:"workspace_root" yaml:"workspace_root,omitempty"`
 	InitializationOptions json.RawMessage `mapstructure:"initialization_options" yaml:"initialization_options,omitempty"`
+	// ProjectConfigFiles 声明该 LSP 正常工作所需的项目配置文件模式列表（filepath.Glob 格式）。
+	// 健康检查时会验证 workspace 中至少存在其中一个文件。
+	// 为空表示该 LSP 不需要特定项目文件（如 pyright 单文件即可工作）。
+	ProjectConfigFiles []string `mapstructure:"project_config_files" yaml:"project_config_files,omitempty"`
 }
 
 // HealthCheckSpec 定义了健康检查的通用配置和策略分支。

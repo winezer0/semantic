@@ -34,18 +34,20 @@ import (
 //     (无前缀)   默认子串匹配，向后兼容
 //   - 两者都空 → exit 0 即视为健康
 //
+// absRoot 为项目根目录路径，传递给 lspcheck 用于项目配置文件验证。
 // 若 specs 为空，走默认三级级联探测：--version → version → 短时启动存活测试。
 // 返回 nil 表示健康，非 nil 为具体错误信息。
-func Check(command string, specs []semtypes.HealthCheckSpec) error {
-	return CheckTimeout(command, specs, 3*time.Second, 300*time.Millisecond)
+func Check(command string, specs []semtypes.HealthCheckSpec, absRoot string) error {
+	return CheckTimeout(command, specs, absRoot, 3*time.Second, 300*time.Millisecond)
 }
 
 // CheckTimeout 带超时控制的健康检测。
+// absRoot: 项目根目录路径，传递给 lspcheck 用于项目配置文件验证
 // execTimeout: 单次 exec 调用的超时时间
 // startGrace: 短时启动存活测试的观察窗口
-func CheckTimeout(command string, specs []semtypes.HealthCheckSpec, execTimeout, startGrace time.Duration) error {
+func CheckTimeout(command string, specs []semtypes.HealthCheckSpec, absRoot string, execTimeout, startGrace time.Duration) error {
 	if len(specs) > 0 {
-		return checkExplicit(command, specs, execTimeout)
+		return checkExplicit(command, specs, absRoot, execTimeout)
 	}
 	return checkFallback(command, execTimeout, startGrace)
 }
@@ -63,7 +65,8 @@ func isOSSupported(supportedOS []string) bool {
 }
 
 // checkExplicit 按 specs 指定的检测项逐个尝试。
-func checkExplicit(command string, specs []semtypes.HealthCheckSpec, timeout time.Duration) error {
+// 对于 LSP 策略，在发起连接前先做项目配置文件静态检查（快速失败、零成本）。
+func checkExplicit(command string, specs []semtypes.HealthCheckSpec, absRoot string, timeout time.Duration) error {
 	for _, s := range specs {
 		if !isOSSupported(s.OS) {
 			return fmt.Errorf("%s: unsupported os %s for health check", command, runtime.GOOS)
@@ -73,6 +76,14 @@ func checkExplicit(command string, specs []semtypes.HealthCheckSpec, timeout tim
 			lsp := s.LSP
 			if lsp == nil {
 				lsp = &semtypes.LSPHealthCheckSpec{}
+			}
+			// 将 absRoot 注入到 LSP spec 的工作区路径中
+			if absRoot != "" && lsp.WorkspaceRoot == "" {
+				lsp.WorkspaceRoot = absRoot
+			}
+			// 项目文件静态检查：在 LSP 握手前快速验证，避免无意义等待
+			if err := lspcheck.CheckProjectConfigFiles(lsp, absRoot); err != nil {
+				return err
 			}
 			args := s.GetCMDArgs()
 			if err := lspcheck.CheckTimeout(command, args, nil, lsp, nil, timeout); err == nil {

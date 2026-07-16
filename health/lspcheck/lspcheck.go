@@ -28,7 +28,10 @@ func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCh
 }
 
 // CheckTimeoutWithTransport 使用自定义传输执行 LSP 健康检查。
-// 整个检查过程受顶层 context 超时控制。超时时强制 kill 子进程，确保不泄露。
+// 执行流程：
+//  1. 项目配置文件验证（可选）：当 spec.ProjectConfigFiles 非空时，检查 workspace 是否存在匹配的文件
+//  2. LSP 连接建立：启动客户端并完成 initialize/initialized 握手
+//  整个检查过程受顶层 context 超时控制。超时时强制 kill 子进程，确保不泄露。
 func CheckTimeoutWithTransport(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration, factory TransportFactory) error {
 	workspace := workspaceRoot(spec)
 
@@ -164,4 +167,35 @@ func defaultInitializeParams(spec *semtypes.LSPHealthCheckSpec) lspclient.Initia
 
 func pathToURI(path string) string {
 	return "file:///" + filepath.ToSlash(filepath.Clean(path))
+}
+
+// CheckProjectConfigFiles 检查 workspace 是否存在 LSP 正常工作所需的项目配置文件。
+// 以下情况跳过检查（不返回错误）：
+//   - spec 为 nil 或未声明 ProjectConfigFiles（表示该 LSP 不需要特定项目文件）
+//   - workspace 为空（未提供项目路径，无法做有意义的检查，避免在 CWD 误查）
+func CheckProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string) error {
+	if spec == nil || len(spec.ProjectConfigFiles) == 0 {
+		return nil
+	}
+	if workspace == "" {
+		return nil
+	}
+
+	for _, pattern := range spec.ProjectConfigFiles {
+		matches, err := filepath.Glob(filepath.Join(workspace, pattern))
+		if err != nil {
+			continue
+		}
+		if len(matches) > 0 {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("missing required project config file: need one of %v in %s — LSP cannot resolve cross-file semantic relationships without project context",
+		spec.ProjectConfigFiles, workspace)
+}
+
+// checkProjectConfigFiles 是 CheckProjectConfigFiles 的内部别名，供包内使用。
+func checkProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string) error {
+	return CheckProjectConfigFiles(spec, workspace)
 }

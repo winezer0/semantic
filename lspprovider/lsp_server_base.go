@@ -417,10 +417,14 @@ var DefaultCsharpLSPServers = []semtypes.LSPProviderConfig{
 		Daemon:      true,
 		MaxParallel: 6,
 		// OmniSharp 不支持 --version，通过 LSP 握手（initialize → initialized）验证服务可用性
+		// omnisharp 需要 .csproj 或 .sln 文件才能理解项目结构，进行跨文件语义分析
 		HealthCheck: []semtypes.HealthCheckSpec{{
 			Strategy: semtypes.HealthCheckLSP,
 			CMD: &semtypes.CMDHealthCheckSpec{
 				Args: []string{"-lsp", "--no-msbuild"},
+			},
+			LSP: &semtypes.LSPHealthCheckSpec{
+				ProjectConfigFiles: []string{"*.csproj", "*.sln"},
 			},
 		}},
 	},

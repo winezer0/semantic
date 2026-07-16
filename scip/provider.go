@@ -63,9 +63,10 @@ func (p *Provider) Available() bool {
 }
 
 // HealthCheck 执行 SCIP 索引器 --version 验证运行时环境（如 scip-typescript 依赖 node）。
-func (p *Provider) HealthCheck() error {
+// absRoot 被忽略（SCIP 不需要项目上下文文件验证）。
+func (p *Provider) HealthCheck(absRoot string) error {
 	if _, err := exec.LookPath(p.command); err != nil {
 		return fmt.Errorf("scip indexer %q not found: %w", p.command, err)
 	}
-	return health.Check(p.command, p.healthCheck)
+	return health.Check(p.command, p.healthCheck, "")
 }

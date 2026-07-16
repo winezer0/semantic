@@ -23,7 +23,7 @@ func KotlinSpec() *langspec.LangSpec {
 			"function_declaration": true,
 		},
 		SelfName:     "this",
-		TypeDeclName: langspec.NameField,
+		TypeDeclName: ktTypeName,
 		Supertypes:   ktSupertypes,
 		Fields:       ktFields,
 		Params:       ktParams,
@@ -36,26 +36,47 @@ func KotlinSpec() *langspec.LangSpec {
 	}
 }
 
+// ktTypeName 从 Kotlin 类型声明节点中提取类型名。
+// Kotlin 的 class_declaration 将类型名存储在 type_identifier 子节点中，
+// 而非 "name" 字段（与 Java 等不同），因此需要自定义提取逻辑。
+func ktTypeName(n *sitter.Node, src []byte) string {
+	for i := 0; i < int(n.NamedChildCount()); i++ {
+		c := n.NamedChild(i)
+		if c.Type() == "type_identifier" {
+			return c.Content(src)
+		}
+	}
+	return ""
+}
+
 // ktSupertypes 解析Kotlin类/接口的父类型（extends/implements），
-// 从 class_declaration 的 delegation_specifier 直接子节点中提取类型名。
+// 从 class_declaration 的 delegation_specifier 中提取类型名。
 // Kotlin 使用冒号统一表示继承和实现，不区分 extends/implements，
 // 由运行时根据目标节点类型自动判定。
+// delegation_specifier 可能直接包含 user_type，也可能通过 constructor_invocation 嵌套 user_type。
 func ktSupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 	var out []langspec.SuperRef
 	langspec.ForEachNamedChild(n, func(c *sitter.Node) {
 		if c.Type() != "delegation_specifier" {
 			return
 		}
-		// 提取父类型名：查找 user_type → type_identifier
-		for j := 0; j < int(c.NamedChildCount()); j++ {
-			t := c.NamedChild(j)
-			if t.Type() == "user_type" {
+		// 尝试直接查找 user_type 子节点
+		if ut := langspec.ChildByType(c, "user_type"); ut != nil {
+			out = append(out, langspec.SuperRef{
+				Name: ut.Content(src),
+				Kind: "",
+				Line: langspec.NodeLine(ut),
+			})
+			return
+		}
+		// 处理 constructor_invocation → user_type 的嵌套结构（如 VulnChild()）
+		if inv := langspec.ChildByType(c, "constructor_invocation"); inv != nil {
+			if ut := langspec.ChildByType(inv, "user_type"); ut != nil {
 				out = append(out, langspec.SuperRef{
-					Name: t.Content(src),
+					Name: ut.Content(src),
 					Kind: "",
-					Line: langspec.NodeLine(t),
+					Line: langspec.NodeLine(ut),
 				})
-				break
 			}
 		}
 	})

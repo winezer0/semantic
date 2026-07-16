@@ -5,6 +5,7 @@ import (
 
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/golang"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/tstypes/langspec"
 )
 
@@ -23,7 +24,7 @@ func GoSpec() *langspec.LangSpec {
 		},
 		SelfName:     "",
 		TypeDeclName: langspec.NameField,
-		Supertypes:   nil,
+		Supertypes:   goSupertypes,
 		Fields:       goFields,
 		Params:       goParams,
 		ReturnType:   goReturnType,
@@ -33,6 +34,58 @@ func GoSpec() *langspec.LangSpec {
 		FieldRef:     goFieldRef,
 		Imports:      goImports,
 	}
+}
+
+// goSupertypes 提取Go结构体的嵌入关系和接口实现关系
+// Go使用结构化类型系统(duck typing),接口实现为隐式,需通过方法集兼容性判断
+// 当前实现: 1. 结构体嵌入(composes) 2. 同文件接口实现检测(implements)
+func goSupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
+	typ := n.ChildByFieldName("type")
+	if typ == nil {
+		return nil
+	}
+	switch typ.Type() {
+	case "struct_type":
+		// 检测匿名字段(嵌入) → composes
+		var refs []langspec.SuperRef
+		for i := 0; i < int(typ.NamedChildCount()); i++ {
+			if typ.NamedChild(i).Type() == "field_declaration_list" {
+				refs = append(refs, extractGoEmbeddings(typ.NamedChild(i), src)...)
+			}
+		}
+		return refs
+	}
+	return nil
+}
+
+// extractGoEmbeddings 从结构体字段声明列表中提取匿名字段(嵌入)关系
+// Go嵌入语法: type Child struct { Parent } → Child composes Parent
+// 识别方式: field_declaration 中仅有 type 而无 field_identifier
+func extractGoEmbeddings(fl *sitter.Node, src []byte) []langspec.SuperRef {
+	var refs []langspec.SuperRef
+	langspec.ForEachNamedChild(fl, func(fd *sitter.Node) {
+		if fd.Type() != "field_declaration" {
+			return
+		}
+		hasName := false
+		var embeddedType string
+		langspec.ForEachNamedChild(fd, func(ch *sitter.Node) {
+			switch ch.Type() {
+			case "field_identifier":
+				hasName = true
+			case "type_identifier", "pointer_type", "qualified_type":
+				embeddedType = goSimpleTypeName(ch, src)
+			}
+		})
+		if !hasName && embeddedType != "" {
+			refs = append(refs, langspec.SuperRef{
+				Name: embeddedType,
+				Kind: basetypes.EdgeComposes,
+				Line: langspec.NodeLine(fd),
+			})
+		}
+	})
+	return refs
 }
 
 // goFields 从Go结构体/接口中提取字段/方法声明
@@ -139,7 +192,7 @@ func goReturnType(fn *sitter.Node, src []byte) string {
 func goLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	switch n.Type() {
 	case "short_var_declaration":
-		// s := NewSvc()
+		// s := NewSvc() / child := VulnChild{}
 		lists := n.ChildByFieldName("left")
 		rights := n.ChildByFieldName("right")
 		if lists == nil {
@@ -147,10 +200,17 @@ func goLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 		}
 		for i := 0; i < int(lists.NamedChildCount()); i++ {
 			if lists.NamedChild(i).Type() == "identifier" {
-				return langspec.LocalBind{
+				lb := langspec.LocalBind{
 					Name: lists.NamedChild(i).Content(src),
 					Init: rights,
-				}, true
+				}
+				// 从右侧表达式提取显式声明类型(composite literal)
+				if rights != nil && rights.NamedChildCount() > 0 {
+					if t := goNewExprType(rights.NamedChild(0), src); t != "" {
+						lb.DeclType = t
+					}
+				}
+				return lb, true
 			}
 		}
 	case "var_declaration":

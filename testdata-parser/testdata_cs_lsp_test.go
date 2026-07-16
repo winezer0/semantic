@@ -23,16 +23,7 @@ func TestDataCsLSP(t *testing.T) {
     mgr.RegisterBuiltinProviders()
     t.Cleanup(func() { mgr.Close() })
 
-    hasLSP := false
-    for _, p := range mgr.AllProviders() {
-        if p.Available() {
-            hasLSP = true
-            break
-        }
-    }
-    if !hasLSP {
-        t.Skip("no LSP provider available")
-    }
+    assertLSPProviderReady(t, mgr, "csharp", absRoot)
 
     nodes, edges := parseDir(t, repoRoot, "cs")
     g := memstore.NewMemoryStore(nodes, edges)

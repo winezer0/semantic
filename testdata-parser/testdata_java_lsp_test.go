@@ -23,18 +23,9 @@ func TestDataJavaLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-	hasLSP := false
-	for _, p := range mgr.AllProviders() {
-		if p.Available() {
-			hasLSP = true
-			break
-		}
-	}
-	if !hasLSP {
-		t.Skip("no LSP provider available")
-	}
+    assertLSPProviderReady(t, mgr, "java", absRoot)
 
-	nodes, edges := parseDir(t, repoRoot, "java")
+    nodes, edges := parseDir(t, repoRoot, "java")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

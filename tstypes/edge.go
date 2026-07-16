@@ -98,15 +98,33 @@ func isStubTarget(to string) bool {
 	return false
 }
 
-// trailingNameMatches 检查目标 ID 的最后一个名称部分是否与 name 相等，
-// 统一格式优先取 Name 字段，旧格式回退到 :: 分隔提取。
+// trailingNameMatches 检查目标 ID 的最后一个名称部分是否与 name 相等。
+// 依次尝试：Name 字段、PkgName 末段（import-based stub）、QualName 末段、旧格式回退。
 func trailingNameMatches(to, name string) bool {
 	if name == "" {
 		return false
 	}
-	// 统一格式优先
-	if tn := basetypes.ParseUnifiedNodeID(to); tn.Name != "" {
+	tn := basetypes.ParseUnifiedNodeID(to)
+	// 统一格式：Name 字段
+	if tn.Name != "" {
 		return tn.Name == name
+	}
+	// import-based stub：Name 为空但 PkgName 携带全限定路径（如 testdata.java.iface.VulnRunner）
+	if tn.PkgName != "" {
+		if idx := strings.LastIndex(tn.PkgName, "."); idx >= 0 {
+			return tn.PkgName[idx+1:] == name
+		}
+		if idx := strings.LastIndex(tn.PkgName, "/"); idx >= 0 {
+			return tn.PkgName[idx+1:] == name
+		}
+		return tn.PkgName == name
+	}
+	// QualName 末段
+	if tn.QualName != "" {
+		if idx := strings.LastIndex(tn.QualName, "."); idx >= 0 {
+			return tn.QualName[idx+1:] == name
+		}
+		return tn.QualName == name
 	}
 	// 旧格式回退
 	s := to

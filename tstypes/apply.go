@@ -205,11 +205,16 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			return
 		}
 	}
+	// 第二遍：查找可 retarget 的现有 extends/implements 边。
+	// 名称可匹配时按名称匹配；对于完全没有名称信息的 stub 边（为空或 UNRS 无 Name），按 kind 匹配。
 	for _, e := range outs {
 		if e.Kind != basetypes.EdgeExtends && e.Kind != basetypes.EdgeImplements {
 			continue
 		}
-		if !a.claimable(e) || !trailingNameMatches(e.To, sf.superName) {
+		if !a.claimable(e) {
+			continue
+		}
+		if !trailingNameMatches(e.To, sf.superName) && !isUnresolvableStub(e.To) {
 			continue
 		}
 		if e.Kind == kind {
@@ -228,6 +233,19 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 	}
 	a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
 	res.EdgesAdded++
+}
+
+// isUnresolvableStub 判断边目标是否为无法通过名称匹配的 stub：
+// 空字符串、UNRS 格式、或所有命名字段（Name/PkgName/QualName）均为空。
+func isUnresolvableStub(to string) bool {
+	if to == "" {
+		return true
+	}
+	if basetypes.IsUnresolvedTarget(to) {
+		return true
+	}
+	tn := basetypes.ParseUnifiedNodeID(to)
+	return tn.Name == "" && tn.PkgName == "" && tn.QualName == ""
 }
 
 // --- 节点元数据 ----------------------------------------------------------

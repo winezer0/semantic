@@ -50,7 +50,8 @@ func (p *Provider) Languages() []string { return p.spec.Languages }
 func (p *Provider) Available() bool { return true }
 
 // HealthCheck 进程序内解析器无外部依赖，永远通过
-func (p *Provider) HealthCheck() error { return nil }
+// absRoot 被忽略（TSTypes 不需要项目上下文文件验证）
+func (p *Provider) HealthCheck(absRoot string) error { return nil }
 
 // Close 关闭接口空实现，无需释放资源，固定返回nil
 func (p *Provider) Close() error { return nil }

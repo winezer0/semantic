@@ -10,7 +10,15 @@ import (
 
 // stdlibModuleID 虚拟模块节点唯一ID，用于归属标注Go标准库符号。
 // Go标准库不存在go.mod条目，因此统一创建一个全局共享的模块节点。
-var stdlibModuleID = basetypes.MakeEcoModuleNodeID(basetypes.LanguageGo, basetypes.ModulePathStdlib, "")
+var stdlibModuleID = basetypes.ToNode{
+	NodeKind:   basetypes.KindModule,
+	Name:       basetypes.ModulePathStdlib,
+	PkgName:    basetypes.ModulePathStdlib,
+	Language:   basetypes.LanguageGo,
+	Version:    "",
+	Source:     basetypes.SourceStd,
+	IsResolved: true,
+}.ToNodeID()
 
 // externalsAttribution 管理单次 Enrich() 过程中的外部符号物化。
 // 包含包索引、模块缓存、外部符号缓存和统计计数器。
@@ -110,7 +118,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 		return ""
 	}
 
-	nodeID := externalNodeID(importPath, obj)
+	nodeID := externalNodeID(importPath, obj, pkg)
 	if nodeID == "" {
 		return ""
 	}

@@ -138,12 +138,15 @@ func (p *Provider) Available() bool {
 }
 
 // HealthCheck 执行当前 Provider 的健康检查。
-func (p *Provider) HealthCheck() error {
+// absRoot 为项目根目录路径，用于 lspcheck 内部的项目配置文件验证。
+func (p *Provider) HealthCheck(absRoot string) error {
 	if _, err := exec.LookPath(p.command); err != nil {
 		return err
 	}
-	return health.Check(p.command, p.healthChecks)
+	return health.Check(p.command, p.healthChecks, absRoot)
 }
+
+
 
 // Close 关闭当前 Provider 持有的客户端资源。
 func (p *Provider) Close() error {
