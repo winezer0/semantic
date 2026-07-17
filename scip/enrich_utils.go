@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/scipclient"
@@ -259,8 +259,8 @@ func scoreSCIPEdgeCandidate(g memstore.Store, edge *basetypes.Edge, toID string,
 		score += 15
 	}
 
-	edgeClass := classifyNodeID(edge.To)
-	toClass := classifyNodeID(toID)
+	edgeClass := classifyNodeID(edge.To, edge.Source)
+	toClass := classifyNodeID(toID, "")
 	if edgeClass != "unknown" && toClass != "unknown" && edgeClass == toClass {
 		score += 10
 	}
@@ -271,8 +271,8 @@ func scoreSCIPEdgeCandidate(g memstore.Store, edge *basetypes.Edge, toID string,
 		score += 8
 	}
 
-	edgeModule := extractModuleHint(edge.To)
-	toModule := extractModuleHint(toID)
+	edgeModule := extractModuleHint(edge.To, edge.Source)
+	toModule := extractModuleHint(toID, "")
 	if edgeModule != "" && toModule != "" && edgeModule == toModule {
 		score += 8
 	}
@@ -318,7 +318,7 @@ func isUnresolvedNodeID(nodeID string) bool {
 }
 
 // classifyNodeID 基于统一格式节点 ID 粗略分类节点类别，用于二次过滤。
-func classifyNodeID(nodeID string) string {
+func classifyNodeID(nodeID, source string) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
 	switch tn.NodeKind {
 	case basetypes.KindParam, basetypes.KindLocal:
@@ -330,7 +330,7 @@ func classifyNodeID(nodeID string) string {
 		basetypes.KindConstant, basetypes.KindFile:
 		return "symbol"
 	}
-	if tn.Source != "" && tn.Source != basetypes.SourceLocal {
+	if source != "" && source != basetypes.SourceLocal {
 		return "external"
 	}
 	return "unknown"
@@ -342,9 +342,9 @@ func extractOwnerHint(nodeID string) string {
 }
 
 // extractModuleHint 从统一格式节点 ID 中提取外部符号或模块节点中的模块提示信息。
-func extractModuleHint(nodeID string) string {
+func extractModuleHint(nodeID, source string) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.PkgName != "" && tn.Source != "" && tn.Source != basetypes.SourceLocal {
+	if tn.PkgName != "" && source != "" && source != basetypes.SourceLocal {
 		if tn.Name != "" {
 			return tn.PkgName + "::" + tn.Name
 		}

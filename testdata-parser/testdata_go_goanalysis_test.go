@@ -154,7 +154,7 @@ func writeArtifactsBaseGoAnalysis(t *testing.T, outDir, base string, before, aft
 			"to_name":       tn.Name,
 			"to_file":       tn.FilePath,
 			"to_kind":       tn.NodeKind,
-			"to_source":     tn.Source,
+			"to_source":     e.Source,
 			"kind":          e.Kind,
 			"file":          e.SourceFile,
 			"line":          e.Line,

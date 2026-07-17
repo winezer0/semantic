@@ -1,4 +1,4 @@
-﻿package enrich
+package enrich
 
 import (
 	"strings"
@@ -32,7 +32,7 @@ func ClaimBestStubCandidate(g memstore.Store, spec ClaimSpec) *basetypes.Edge {
 	bestScore := -1
 	ambiguous := false
 	for _, edge := range g.GetOutEdges(spec.FromID) {
-		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge.To) {
+		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge.To, edge.Source) {
 			continue
 		}
 		score, ok := scoreClaimCandidate(edge, spec, wantName)
@@ -118,11 +118,11 @@ func matchesAnyHint(target string, hints []string) bool {
 	return false
 }
 
-func isStubTarget(to string) bool {
+func isStubTarget(to, source string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	return basetypes.IsExternalSource(to)
+	return basetypes.IsExternalSource(source)
 }
 
 func trailingSymbolName(id string) string {

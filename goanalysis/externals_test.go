@@ -13,17 +13,17 @@ import (
 var (
 	fmtPrintlnID = basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
-		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+		Language: "go", IsResolved: true,
 	}.ToNodeID()
 
 	fmtStringerID = basetypes.ToNode{
 		NodeKind: basetypes.KindInterface, Name: "Stringer", PkgName: "fmt",
-		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+		Language: "go", IsResolved: true,
 	}.ToNodeID()
 
 	osFileWriteID = basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, TypeName: "File", Method: "Write", PkgName: "os",
-		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+		Language: "go", IsResolved: true,
 	}.ToNodeID()
 )
 
@@ -31,13 +31,14 @@ var (
 func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string) string {
 	return basetypes.ToNode{
 		NodeKind: kind, Name: name, PkgName: pkg, TypeName: typeName,
-		Language: "go", Source: basetypes.SourceImport, IsResolved: true,
+		Language: "go", IsResolved: true,
 	}.ToNodeID()
 }
 
 // hasExternalPrefix 判断节点 ID 是否为外部符号（统一格式兼容）
 func hasExternalPrefix(id string) bool {
-	return basetypes.IsExternalSource(id)
+	tn := basetypes.ParseUnifiedNodeID(id)
+	return tn.PkgName != "" && tn.FilePath == ""
 }
 
 // stdlibCallerFixture 写入一个调用 fmt.Println（标准库顶层函数）并使用
@@ -110,6 +111,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 			break
 		}
 	}
+
 	require.NotNil(t, callEdge, "expected EdgeCalls Greet → fmt.Println")
 	assert.Equal(t, basetypes.OriginLSPResolved, callEdge.Origin)
 	assert.Equal(t, "go-types", callEdge.Meta["semantic_source"])
@@ -168,7 +170,6 @@ func Use() *packages.Config {
 		PkgName:    "golang.org/x/tools",
 		Language:   "go",
 		Version:    "v0.20.0",
-		Source:     basetypes.SourceImport,
 		IsResolved: true,
 	}.ToNodeID()
 	var foundModule *basetypes.Node
@@ -188,7 +189,7 @@ func Use() *packages.Config {
 	var edge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Use") {
 		tn := basetypes.ParseUnifiedNodeID(e.To)
-		if tn.Source != "" && tn.Source != basetypes.SourceLocal && tn.PkgName == "golang.org/x/tools/go/packages" {
+		if tn.PkgName == "golang.org/x/tools/go/packages" {
 			edge = e
 			break
 		}
@@ -216,7 +217,8 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	})
 
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		Source:     basetypes.SourceStd,
 		SourceFile: "main.go", Line: 10,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
@@ -228,7 +230,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	require.NoError(t, err)
 
 	// 原始 stub bucket 必须清空；新 bucket 应持有该边。
-	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, IsResolved: true}.ToNodeID()
+	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID()
 	stubInBucket := false
 	for _, e := range g.GetInEdges(stubTarget) {
 		_ = e

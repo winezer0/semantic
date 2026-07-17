@@ -7,28 +7,19 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// externalNodeID 构造外部符号的标准图节点ID，使用 ToNode 统一编码格式。
-// pkg 参数来自 go/packages，用于判断包类型：
-//   - Module == nil → 标准库，使用 SourceStd（isComplete 条件更宽松，生成 NODE:: 前缀）
-//   - 其他 → 外部模块缓存，使用 SourceImport（isComplete 需要源码坐标，生成 UNRS:: 前缀）
-func externalNodeID(importPath string, obj types.Object, pkg *packages.Package) string {
+// externalNodeID ????????????ID??? ToNode ???????
+// pkg ????????????????????? ID ???
+func externalNodeID(importPath string, obj types.Object, _ *packages.Package) string {
 	if obj == nil || importPath == "" {
 		return ""
 	}
 	kind := externalNodeKind(obj)
-
-	// 根据包类型选择 Source：标准库用 SourceStd，模块缓存用 SourceImport
-	source := basetypes.SourceImport
-	if pkg != nil && pkg.Module == nil {
-		source = basetypes.SourceStd
-	}
 
 	tn := basetypes.ToNode{
 		NodeKind:   kind,
 		Name:       obj.Name(),
 		PkgName:    importPath,
 		Language:   basetypes.LanguageGo,
-		Source:     source,
 		IsResolved: true,
 	}
 	if kind == basetypes.KindMethod {
@@ -75,7 +66,7 @@ func externalNodeKind(obj types.Object) basetypes.NodeKind {
 }
 
 // externalFilePath 为外部符号构建其在模块缓存中的虚拟文件路径。
-// 使用标准 ToNode 编码格式（Source: SourceImport）替代 ext:: 前缀拼接。
+// ???? ToNode ?????? ext:: ?????
 func externalFilePath(importPath string) string {
 	if importPath == "" {
 		return ""
@@ -84,7 +75,6 @@ func externalFilePath(importPath string) string {
 		NodeKind: basetypes.KindFile,
 		Name:     importPath,
 		PkgName:  importPath,
-		Source:   basetypes.SourceImport,
 		Language: basetypes.LanguageGo,
 	}.ToNodeID()
 }
@@ -184,7 +174,6 @@ func goModuleNodeID(path, version string) string {
 		PkgName:    path,
 		Language:   basetypes.LanguageGo,
 		Version:    version,
-		Source:     basetypes.SourceImport,
 		IsResolved: true,
 	}.ToNodeID()
 }

@@ -60,7 +60,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		if expected != "" && edge.Kind != expected {
 			continue
 		}
-		if !isStubTarget(edge.To) {
+		if !isStubTarget(edge.To, edge.Source) {
 			continue
 		}
 		if !stubTargetTrailingNameMatches(edge.To, name) {
@@ -91,10 +91,10 @@ func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 }
 
 // isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。
-func isStubTarget(to string) bool {
+func isStubTarget(to, source string) bool {
 	return basetypes.IsUnresolvedTarget(to) ||
-		basetypes.IsStdlibSource(to) ||
-		basetypes.IsExternalSource(to)
+		basetypes.IsStdlibSource(source) ||
+		basetypes.IsExternalSource(source)
 }
 
 // stubTargetTrailingNameMatches 判断 stub 目标的尾部名称是否等于 name。
@@ -122,6 +122,6 @@ func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 		return nil
 	}
 	return []string{
-		basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: name, PkgName: importPath, Source: basetypes.SourceStd, IsResolved: true}.ToNodeID(),
+		basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: name, PkgName: importPath, IsResolved: true}.ToNodeID(),
 	}
 }

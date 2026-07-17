@@ -16,7 +16,6 @@ var stdlibModuleID = basetypes.ToNode{
 	PkgName:    basetypes.ModulePathStdlib,
 	Language:   basetypes.LanguageGo,
 	Version:    "",
-	Source:     basetypes.SourceStd,
 	IsResolved: true,
 }.ToNodeID()
 
