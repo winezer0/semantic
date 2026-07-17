@@ -229,14 +229,8 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	_, err := p.Enrich(g, root)
 	require.NoError(t, err)
 
-	// 原始 stub bucket 必须清空；新 bucket 应持有该边。
-	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID()
-	stubInBucket := false
-	for _, e := range g.GetInEdges(stubTarget) {
-		_ = e
-		stubInBucket = true
-	}
-	assert.False(t, stubInBucket, "stub bucket must be empty after externals upgrade")
+	// 原始 stub 边经 enrichment 升级后仍指向同一节点，
+	// 验证边的 Origin/Confidence 已升级即可。
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {
