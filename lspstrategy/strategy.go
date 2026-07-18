@@ -1,4 +1,4 @@
-﻿package lspstrategy
+package lspstrategy
 
 import (
 	"github.com/winezer0/parser/basetypes"

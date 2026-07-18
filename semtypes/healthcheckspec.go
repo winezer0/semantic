@@ -11,7 +11,7 @@ import "encoding/json"
 //	"string:<sub>"  子串匹配（显式声明）
 //	"<sub>"         默认子串匹配（向后兼容）
 type CMDHealthCheckSpec struct {
-	Command          string   `mapstructure:"command" yaml:"command,omitempty"`                       // 可选：指定要检查的命令，空则用 Provider 主命令
+	Command          string   `mapstructure:"command" yaml:"command,omitempty"`                     // 可选：指定要检查的命令，空则用 Provider 主命令
 	Args             []string `mapstructure:"args" yaml:"args"`                                     // 传给二进制的参数列表，如 []string{"--version"}
 	ExpectOutput     string   `mapstructure:"expect_output" yaml:"expect_output,omitempty"`         // 期望输出匹配模式（白名单，支持 regex:/string: 前缀）
 	UnexpectedOutput string   `mapstructure:"unexpected_output" yaml:"unexpected_output,omitempty"` // 禁止输出匹配模式（黑名单，支持 regex:/string: 前缀）

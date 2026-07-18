@@ -201,7 +201,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
 				if existing != nil {
 					if existing.Confidence < 1.0 {
-						enrich.ConfirmEdge(existing, p.Name())
+						enrich.ConfirmEdgeInStore(g, existing, p.Name())
 						result.EdgesConfirmed++
 					}
 					continue
@@ -220,7 +220,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 			existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
 			if existing != nil {
 				if existing.Confidence < 1.0 {
-					enrich.ConfirmEdge(existing, p.Name())
+					enrich.ConfirmEdgeInStore(g, existing, p.Name())
 					result.EdgesConfirmed++
 				}
 			} else {

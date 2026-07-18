@@ -21,11 +21,11 @@ type mockProvider struct {
 	closed     bool
 }
 
-func (m *mockProvider) Name() string        { return m.name }
-func (m *mockProvider) Languages() []string { return m.languages }
-func (m *mockProvider) Available() bool     { return m.available }
+func (m *mockProvider) Name() string                     { return m.name }
+func (m *mockProvider) Languages() []string              { return m.languages }
+func (m *mockProvider) Available() bool                  { return m.available }
 func (m *mockProvider) HealthCheck(absRoot string) error { return nil }
-func (m *mockProvider) Close() error        { m.closed = true; return nil }
+func (m *mockProvider) Close() error                     { m.closed = true; return nil }
 
 func (m *mockProvider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	if m.enrichFunc != nil {

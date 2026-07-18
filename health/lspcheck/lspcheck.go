@@ -31,7 +31,7 @@ func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCh
 // 执行流程：
 //  1. 项目配置文件验证（可选）：当 spec.ProjectConfigFiles 非空时，检查 workspace 是否存在匹配的文件
 //  2. LSP 连接建立：启动客户端并完成 initialize/initialized 握手
-//  整个检查过程受顶层 context 超时控制。超时时强制 kill 子进程，确保不泄露。
+//     整个检查过程受顶层 context 超时控制。超时时强制 kill 子进程，确保不泄露。
 func CheckTimeoutWithTransport(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration, factory TransportFactory) error {
 	workspace := workspaceRoot(spec)
 

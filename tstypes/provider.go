@@ -6,7 +6,7 @@
 //
 // 数据来源说明：本包所有解析结果均来自tree-sitter语法树，并非编译器校验结果，
 // 因此生成的关联边来源标记为OriginASTResolved（不会使用ConfirmEdge的lsp_*可信度等级），
-// 元数据Meta["semantic_source"]记录对应语言驱动名称（java-types、python-types等）。
+// 元数据Meta[basetypes.MetaSemanticSource]记录对应语言驱动名称（java-types、python-types等）。
 // 若引擎无法找到可靠图证据支撑解析（接收者存在歧义、类型名称无法解析、存在同名重载方法），会直接跳过该记录，不会模糊猜测；
 // 宁可缺失一条关联边，也绝不生成错误关联边。
 package tstypes

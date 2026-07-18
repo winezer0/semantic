@@ -84,10 +84,10 @@ func externalFilePath(importPath string) string {
 // 这些 Meta 字段被 enrich 流程和测试断言依赖，不可随意移除。
 func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, moduleID string, pkg *packages.Package, obj types.Object, provider string) *basetypes.Node {
 	meta := map[string]any{
-		"is_external":     true,
-		"module_kind":     classifyPackage(pkg),
-		"import_path":     importPath,
-		"semantic_source": provider,
+		"is_external":                true,
+		"module_kind":                classifyPackage(pkg),
+		"import_path":                importPath,
+		basetypes.MetaSemanticSource: provider,
 	}
 	if obj != nil {
 		meta["stdimport"] = pkg.PkgPath
@@ -210,11 +210,11 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 					FilePath: externalFilePath(basetypes.ModulePathStdlib),
 					Language: basetypes.LanguageGo,
 					Meta: map[string]any{
-						"ecosystem":       basetypes.LanguageGo,
-						"path":            basetypes.ModulePathStdlib,
-						"version":         "",
-						"module_kind":     basetypes.ModuleKindStdlib,
-						"semantic_source": e.provider,
+						"ecosystem":                  basetypes.LanguageGo,
+						"path":                       basetypes.ModulePathStdlib,
+						"version":                    "",
+						"module_kind":                basetypes.ModuleKindStdlib,
+						basetypes.MetaSemanticSource: e.provider,
 					},
 				})
 				e.nodesAdded++
@@ -237,12 +237,12 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 	moduleID := goModuleNodeID(mod.Path, mod.Version)
 	if existing := e.g.GetNode(moduleID); existing == nil {
 		meta := map[string]any{
-			"ecosystem":       basetypes.LanguageGo,
-			"path":            mod.Path,
-			"version":         mod.Version,
-			"module_kind":     basetypes.ModuleKindModuleCache,
-			"indirect":        mod.Indirect,
-			"semantic_source": e.provider,
+			"ecosystem":                  basetypes.LanguageGo,
+			"path":                       mod.Path,
+			"version":                    mod.Version,
+			"module_kind":                basetypes.ModuleKindModuleCache,
+			"indirect":                   mod.Indirect,
+			basetypes.MetaSemanticSource: e.provider,
 		}
 		if pkg.Module.Replace != nil {
 			meta["replace"] = mod.Path + "@" + mod.Version

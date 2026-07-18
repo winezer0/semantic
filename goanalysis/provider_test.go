@@ -256,11 +256,11 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	}
 	require.NotNil(t, confirmed, "expected the call edge to still exist")
 	assert.Equal(t, 1.0, confirmed.Confidence)
-	assert.Equal(t, "EXTRACTED", confirmed.ConfidenceLabel)
+	assert.Equal(t, basetypes.ConfLabelExtracted, confirmed.ConfidenceLabel)
 	assert.Equal(t, basetypes.OriginLSPResolved, confirmed.Origin,
 		"call edges resolved by go/types should land at lsp_resolved")
 	require.NotNil(t, confirmed.Meta)
-	assert.Equal(t, "go-types", confirmed.Meta["semantic_source"])
+	assert.Equal(t, "go-types", confirmed.Meta[basetypes.MetaSemanticSource])
 }
 
 func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
@@ -296,7 +296,7 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 	assert.Equal(t, 1.0, added.Confidence)
 	assert.Equal(t, basetypes.OriginLSPResolved, added.Origin)
 	require.NotNil(t, added.Meta)
-	assert.Equal(t, "go-types", added.Meta["semantic_source"])
+	assert.Equal(t, "go-types", added.Meta[basetypes.MetaSemanticSource])
 }
 
 func TestGoAnalysis_DetectsInterfaceImplementation(t *testing.T) {
@@ -425,5 +425,5 @@ func F() (int, error) {
 	assert.Contains(t, retType, "int")
 	assert.Contains(t, retType, "error")
 
-	assert.Equal(t, "go-types", node.Meta["semantic_source"])
+	assert.Equal(t, "go-types", node.Meta[basetypes.MetaSemanticSource])
 }

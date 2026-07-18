@@ -213,10 +213,12 @@ func claimSCIPEdgeByKinds(g memstore.Store, fromID, toID string, line int, provi
 		return nil
 	}
 
+	oldTo := best.To
 	best.To = toID
-	if best.Confidence < 1.0 {
-		confirmSCIPEdge(best, provider)
+	if oldTo != toID {
+		g.ReindexEdge(best, oldTo)
 	}
+	enrich.ConfirmEdgeInStoreWithOrigin(g, best, provider, basetypes.OriginLSPResolved)
 	return best
 }
 
@@ -357,17 +359,8 @@ func extractModuleHint(nodeID, source string) string {
 }
 
 // confirmSCIPEdge 将现有边提升为 SCIP 级别高可信边。
-func confirmSCIPEdge(edge *basetypes.Edge, provider string) {
-	if edge == nil {
-		return
-	}
-	edge.Confidence = 1.0
-	edge.ConfidenceLabel = "EXTRACTED"
-	edge.Origin = basetypes.OriginLSPResolved
-	if edge.Meta == nil {
-		edge.Meta = make(map[string]any)
-	}
-	edge.Meta["semantic_source"] = provider
+func confirmSCIPEdge(g memstore.Store, edge *basetypes.Edge, provider string) {
+	enrich.ConfirmEdgeInStoreWithOrigin(g, edge, provider, basetypes.OriginLSPResolved)
 }
 
 // edgeKindAllowed 判断边类型是否属于候选集合。

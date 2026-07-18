@@ -158,8 +158,6 @@ func (p *Provider) HealthCheck(absRoot string) error {
 	return health.Check(p.command, p.healthChecks, absRoot)
 }
 
-
-
 // Close 关闭当前 Provider 持有的客户端资源。
 func (p *Provider) Close() error {
 	if p.client == nil {

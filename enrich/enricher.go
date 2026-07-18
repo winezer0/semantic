@@ -1,22 +1,58 @@
 package enrich
 
 import (
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
 // ConfirmEdge 将一条关联边的置信度提升至已提取等级，并记录生成该边的语义数据源。
-// 来源标记会设为LSP级别（接口实现类关联标记为 lsp_dispatch，其余关联统一标记 lsp_resolved），
-// 因为只有编译器/类型系统类语义服务才会调用 ConfirmEdge。
+// 来源标记会设为LSP级别（接口实现类关联标记为 lsp_dispatch，其余关联统一标记 lsp_resolved）。
+// 只有编译器/类型系统类语义服务才会调用 ConfirmEdge。
 func ConfirmEdge(e *basetypes.Edge, provider string) {
+	applyEdgeConfirmation(e, provider, originForSemanticKind(e.Kind))
+}
+
+// ConfirmEdgeInStore 将关联边升级为高可信语义边，并通过存储后端持久化可变属性。
+func ConfirmEdgeInStore(g memstore.Store, e *basetypes.Edge, provider string) {
+	if e == nil {
+		return
+	}
+	ConfirmEdgeInStoreWithOrigin(g, e, provider, originForSemanticKind(e.Kind))
+}
+
+// ConfirmEdgeInStoreWithOrigin 将关联边升级为指定来源的高可信语义边，并持久化可变属性。
+func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider, origin string) {
+	if e == nil {
+		return
+	}
+	if origin == "" {
+		origin = originForSemanticKind(e.Kind)
+	}
+	if g != nil {
+		g.SetEdgeProvenance(e, origin)
+	}
+	applyEdgeConfirmation(e, provider, origin)
+	if g == nil {
+		return
+	}
+	if persister, ok := g.(graph_store.EdgePersister); ok {
+		persister.PersistEdgeAttributes(e)
+	}
+}
+
+// applyEdgeConfirmation 设置边确认属性；调用方负责按需持久化存储后端。
+func applyEdgeConfirmation(e *basetypes.Edge, provider, origin string) {
+	if e == nil {
+		return
+	}
 	e.Confidence = 1.0
-	e.ConfidenceLabel = "EXTRACTED"
-	e.Origin = originForSemanticKind(e.Kind)
+	e.ConfidenceLabel = basetypes.ConfLabelExtracted
+	e.Origin = origin
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
-	// TODO 将字符串改为常量
-	e.Meta["semantic_source"] = provider
+	e.Meta[basetypes.MetaSemanticSource] = provider
 }
 
 // RefuteEdge 从代码关系图中移除一条误判的关联边
@@ -38,11 +74,11 @@ func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind,
 		Kind:            kind,
 		SourceFile:      filePath,
 		Line:            line,
-		Confidence:      1.0,                         // 置信度满分，代表完全可信
-		ConfidenceLabel: "EXTRACTED",                 // 置信标签：由语义工具精准提取
-		Origin:          originForSemanticKind(kind), // 根据关系类型分配LSP来源标识
+		Confidence:      1.0,                          // 置信度满分，代表完全可信
+		ConfidenceLabel: basetypes.ConfLabelExtracted, // 置信标签：由语义工具精准提取
+		Origin:          originForSemanticKind(kind),  // 根据关系类型分配LSP来源标识
 		Meta: map[string]any{
-			"semantic_source": provider,
+			basetypes.MetaSemanticSource: provider,
 		},
 	}
 	g.AddEdge(e)
@@ -66,7 +102,7 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 		n.Meta = make(map[string]any)
 	}
 	n.Meta[key] = value
-	n.Meta["semantic_source"] = provider
+	n.Meta[basetypes.MetaSemanticSource] = provider
 }
 
 // FindMatchingEdge 查找两个节点之间指定关系类型的已存在关联边

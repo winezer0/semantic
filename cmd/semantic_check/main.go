@@ -114,18 +114,18 @@ func checkLSPProviders() []providerRow {
 			if path == "" {
 				return "SKIP", bin
 			}
-		err := health.CheckTimeout(bin, s.HealthCheck, "", checkTimeout, 500*time.Millisecond)
-		if err == nil {
-			return "OK", path
-		}
-		return "FAIL", err.Error()
-	})
-	row.command = bin
-	row.specs = s.HealthCheck
-	row.binPath = path
-	rows = append(rows, row)
-}
-return rows
+			err := health.CheckTimeout(bin, s.HealthCheck, "", checkTimeout, 500*time.Millisecond)
+			if err == nil {
+				return "OK", path
+			}
+			return "FAIL", err.Error()
+		})
+		row.command = bin
+		row.specs = s.HealthCheck
+		row.binPath = path
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 func checkSCIPProviders() []providerRow {

@@ -10,7 +10,9 @@ type ReferenceParams struct {
 	Context ReferenceContext `json:"context"`
 }
 
-type ReferenceContext struct{ IncludeDeclaration bool `json:"includeDeclaration"` }
+type ReferenceContext struct {
+	IncludeDeclaration bool `json:"includeDeclaration"`
+}
 type ImplementationParams struct{ TextDocumentPositionParams }
 type HoverParams struct{ TextDocumentPositionParams }
 
@@ -77,8 +79,12 @@ type CallHierarchyItem struct {
 	SelectionRange Range  `json:"selectionRange"`
 }
 
-type CallHierarchyIncomingCallsParams struct{ Item CallHierarchyItem `json:"item"` }
-type CallHierarchyOutgoingCallsParams struct{ Item CallHierarchyItem `json:"item"` }
+type CallHierarchyIncomingCallsParams struct {
+	Item CallHierarchyItem `json:"item"`
+}
+type CallHierarchyOutgoingCallsParams struct {
+	Item CallHierarchyItem `json:"item"`
+}
 
 type CallHierarchyIncomingCall struct {
 	From       CallHierarchyItem `json:"from"`
@@ -100,8 +106,12 @@ type TypeHierarchyItem struct {
 	SelectionRange Range  `json:"selectionRange"`
 }
 
-type TypeHierarchySupertypesParams struct{ Item TypeHierarchyItem `json:"item"` }
-type TypeHierarchySubtypesParams struct{ Item TypeHierarchyItem `json:"item"` }
+type TypeHierarchySupertypesParams struct {
+	Item TypeHierarchyItem `json:"item"`
+}
+type TypeHierarchySubtypesParams struct {
+	Item TypeHierarchyItem `json:"item"`
+}
 
 const (
 	DiagSeverityError       = 1
@@ -122,7 +132,9 @@ type Diagnostic struct {
 	Data               any                            `json:"data,omitempty"`
 }
 
-type DiagnosticCodeDescription struct{ Href string `json:"href"` }
+type DiagnosticCodeDescription struct {
+	Href string `json:"href"`
+}
 
 type DiagnosticRelatedInformation struct {
 	Location Location `json:"location"`

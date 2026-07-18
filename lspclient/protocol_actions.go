@@ -41,7 +41,9 @@ type CodeAction struct {
 	Data        any             `json:"data,omitempty"`
 }
 
-type DisabledReason struct{ Reason string `json:"reason"` }
+type DisabledReason struct {
+	Reason string `json:"reason"`
+}
 
 type CodeActionOrCommand struct {
 	Title       string          `json:"title,omitempty"`

@@ -15,12 +15,12 @@ type Provider struct {
 	command   string        // SCIP索引器可执行程序名
 	args      []string      // 索引器启动附加参数
 	languages []string      // 当前Provider支持的语言标识列表
-	timeout   time.Duration // 索引执行超时时间 TODO 暂未实现
+	timeout   time.Duration // 索引执行超时时间
 	logger    *zap.Logger   // 日志实例
 	// healthCheck 健康检查检测项列表。空时走默认三级级联探测。
 	healthCheck []semtypes.HealthCheckSpec
 	// definitionsOnly 开启快速处理模式：仅导入符号定义记录（符号映射表 + 代码覆盖率数据），
-	// 跳过开销极大的引用关系边构建流程。 TODO 暂未实现 考虑移除
+	// 跳过开销极大的引用关系边构建流程。
 	// 用于C#/.NET覆盖率辅助场景：仅需要编译器级别的符号覆盖统计，无需完整引用解析能力。
 	definitionsOnly bool
 }

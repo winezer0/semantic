@@ -111,7 +111,7 @@ public class App {
 }
 
 // confirmAST 绝不能降级有效来源已经比 AST 等级更强的边，即使该强度仅存在于
-// Meta["semantic_source"] 中而 Origin 未设置（遗留的编译器确认边）。
+// Meta[basetypes.MetaSemanticSource] 中而 Origin 未设置（遗留的编译器确认边）。
 // 旧的守卫要求 Origin != ""，因此会覆盖这些边的等级和 semantic_source。
 func TestConfirmAST_DoesNotDowngradeLegacyCompilerConfirmedEdge(t *testing.T) {
 	t.Parallel()
@@ -142,9 +142,9 @@ public class App {
 		SourceFile:      "b/App.java",
 		Line:            7,
 		Confidence:      1.0,
-		ConfidenceLabel: "EXTRACTED",
+		ConfidenceLabel: basetypes.ConfLabelExtracted,
 		Origin:          "", // legacy: tier lives in Meta only
-		Meta:            map[string]any{"semantic_source": "java-lsp"},
+		Meta:            map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
 	})
 
 	a := newApplier(g, java.JavaSpec(), "java-types")
@@ -158,8 +158,8 @@ public class App {
 	if got := effectiveOrigin(e); basetypes.OriginRank(got) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 		t.Fatalf("effective origin downgraded to %q (rank %d), want >= lsp_resolved", got, basetypes.OriginRank(got))
 	}
-	if e.Meta["semantic_source"] != "java-lsp" {
-		t.Fatalf("semantic_source clobbered to %v, want java-lsp", e.Meta["semantic_source"])
+	if e.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
+		t.Fatalf("semantic_source clobbered to %v, want java-lsp", e.Meta[basetypes.MetaSemanticSource])
 	}
 
 	_ = dir

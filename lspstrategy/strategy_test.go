@@ -1,4 +1,4 @@
-﻿package lspstrategy
+package lspstrategy
 
 import (
 	"testing"

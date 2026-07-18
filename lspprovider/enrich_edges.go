@@ -38,7 +38,7 @@ func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string
 		existing := enrich.FindMatchingEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements)
 		if existing != nil {
 			if existing.Confidence < 1.0 {
-				enrich.ConfirmEdge(existing, p.Name())
+				enrich.ConfirmEdgeInStore(g, existing, p.Name())
 				result.EdgesConfirmed++
 			}
 			continue
@@ -55,7 +55,7 @@ func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string
 			upgraded = enrich.ClaimBestStubCandidate(g, spec)
 		}
 		if upgraded != nil {
-			enrich.ConfirmEdge(upgraded, p.Name())
+			enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
 			result.EdgesConfirmed++
 			continue
 		}
@@ -136,7 +136,7 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 		existing := enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-				enrich.ConfirmEdge(existing, p.Name())
+				enrich.ConfirmEdgeInStore(g, existing, p.Name())
 				result.EdgesConfirmed++
 			}
 			continue
@@ -159,51 +159,50 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 			eTo := basetypes.ParseUnifiedNodeID(e.To)
 			if eTo.Name == targetMeta.Name && eTo.FilePath == targetMeta.FilePath {
 				if basetypes.OriginRank(e.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdge(e, p.Name())
-					e.Origin = basetypes.OriginLSPResolved
+					enrich.ConfirmEdgeInStoreWithOrigin(g, e, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesConfirmed++
 					break
 				}
 			}
 		}
-existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
-	if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
-		continue
+		existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
+		if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
+			continue
+		}
+
+		// 缺陷修复: 当目标为 UNRS 占位符时,不创建新 UNRS 边
+		// 而是尝试解析为已有节点或认领已有 UNRS stub
+		if !strings.HasPrefix(target.ID, basetypes.ResolvedNodePrefix) {
+			// 目标为 UNRS → 尝试解析为图中已有节点
+			if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
+				// 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
+				if !basetypes.IsUnresolvedTarget(resolved.ID) {
+					target = resolved
+				}
+			} else {
+				// 解析失败 → 尝试 ClaimBest 认领图中已有 UNRS stub
+				spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
+					FromNode: fromNode,
+					ToNode:   target,
+					Kind:     refKind,
+					Line:     refLine,
+				})
+				upgraded := enrich.ClaimBestStubCandidate(g, spec)
+				if upgraded != nil {
+					enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
+					result.EdgesConfirmed++
+					result.SemanticUpgrades++
+				}
+				// 无论认领成功与否,都不创建新的 UNRS 边
+				continue
+			}
+		}
+
+		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
+		result.EdgesAdded++
 	}
-
-// 缺陷修复: 当目标为 UNRS 占位符时,不创建新 UNRS 边
-// 而是尝试解析为已有节点或认领已有 UNRS stub
-if !strings.HasPrefix(target.ID, basetypes.ResolvedNodePrefix) {
-    // 目标为 UNRS → 尝试解析为图中已有节点
-    if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
-        // 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
-        if !basetypes.IsUnresolvedTarget(resolved.ID) {
-            target = resolved
-        }
-    } else {
-        // 解析失败 → 尝试 ClaimBest 认领图中已有 UNRS stub
-        spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
-            FromNode: fromNode,
-            ToNode:   target,
-            Kind:     refKind,
-            Line:     refLine,
-        })
-        upgraded := enrich.ClaimBestStubCandidate(g, spec)
-        if upgraded != nil {
-            enrich.ConfirmEdge(upgraded, p.Name())
-            result.EdgesConfirmed++
-            result.SemanticUpgrades++
-        }
-        // 无论认领成功与否,都不创建新的 UNRS 边
-        continue
-    }
-}
-
-	enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
-	result.EdgesAdded++
-}
 	if confirmed {
-		enrich.ConfirmEdge(edge, p.Name())
+		enrich.ConfirmEdgeInStore(g, edge, p.Name())
 		result.EdgesConfirmed++
 	}
 }
@@ -255,8 +254,7 @@ func addOverrideEdges(g memstore.Store, child, parent *basetypes.Node, provider,
 		existing := enrich.FindMatchingEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides)
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(origin) {
-				enrich.ConfirmEdge(existing, provider)
-				existing.Origin = origin
+				enrich.ConfirmEdgeInStoreWithOrigin(g, existing, provider, origin)
 				if result != nil {
 					result.EdgesConfirmed++
 				}

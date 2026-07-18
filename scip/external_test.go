@@ -243,7 +243,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeDependsOnModule, edges[0].Kind)
 	assert.Equal(t, moduleNode.ID, edges[0].To)
 	assert.Equal(t, 1.0, edges[0].Confidence)
-	assert.Equal(t, "EXTRACTED", edges[0].ConfidenceLabel)
+	assert.Equal(t, basetypes.ConfLabelExtracted, edges[0].ConfidenceLabel)
 }
 
 func TestEnsureExternalNode_Idempotent(t *testing.T) {

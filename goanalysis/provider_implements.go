@@ -34,7 +34,7 @@ func (p *Provider) enrichImplements(g memstore.Store, pkgs []*packages.Package, 
 		}
 
 		if _, ok := ifaceTypes[e.To]; ok {
-			enrich.ConfirmEdge(e, p.Name())
+			enrich.ConfirmEdgeInStore(g, e, p.Name())
 			confirmed++
 		}
 	}

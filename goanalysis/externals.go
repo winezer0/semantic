@@ -132,10 +132,10 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 			SourceFile:      externalFilePath(importPath),
 			Line:            0,
 			Confidence:      1.0,
-			ConfidenceLabel: "EXTRACTED",
+			ConfidenceLabel: basetypes.ConfLabelExtracted,
 			Origin:          basetypes.OriginLSPResolved,
 			Meta: map[string]any{
-				"semantic_source": e.provider,
+				basetypes.MetaSemanticSource: e.provider,
 			},
 		})
 		e.edgesAdded++

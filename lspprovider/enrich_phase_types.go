@@ -82,8 +82,7 @@ func (p *Provider) linkTypeHierarchy(g memstore.Store, absRoot string, loc *node
 	existing := enrich.FindMatchingEdge(g, from.ID, to.ID, kind)
 	if existing != nil {
 		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-			enrich.ConfirmEdge(existing, p.Name())
-			existing.Origin = basetypes.OriginLSPResolved
+			enrich.ConfirmEdgeInStoreWithOrigin(g, existing, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 		}
 	} else {
@@ -99,7 +98,7 @@ func (p *Provider) linkTypeHierarchy(g memstore.Store, absRoot string, loc *node
 			upgraded = enrich.ClaimBestStubCandidate(g, spec)
 		}
 		if upgraded != nil {
-			enrich.ConfirmEdge(upgraded, p.Name())
+			enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
 			result.EdgesConfirmed++
 		} else {
 			enrich.AddSemanticEdge(g, from.ID, to.ID, kind, from.FilePath, from.StartLine, p.Name())

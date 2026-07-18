@@ -12,7 +12,7 @@ import (
 // 将置信度提升至AST预设上限，记录数据源标识。不会降低已有AST及更高可信度的边，返回本次是否修改了边信息。
 func (a *applier) confirmAST(e *basetypes.Edge) bool {
 	// 如果边已经有 semantic_source 标记，并且已经是正确的 provider，我们不做覆盖
-	if e.Meta != nil && e.Meta["semantic_source"] == a.provider {
+	if e.Meta != nil && e.Meta[basetypes.MetaSemanticSource] == a.provider {
 		return false
 	}
 	// 如果边已经有更高等级的来源（LSP等级），我们不做覆盖
@@ -35,7 +35,7 @@ func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
-	e.Meta["semantic_source"] = a.provider
+	e.Meta[basetypes.MetaSemanticSource] = a.provider
 	a.persistEdgeRow(e)
 }
 
@@ -59,7 +59,7 @@ func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file stri
 		ConfidenceLabel: confidenceLabelFor(kind, astConfidence),
 		Origin:          basetypes.OriginASTResolved,
 		Meta: map[string]any{
-			"semantic_source": a.provider,
+			basetypes.MetaSemanticSource: a.provider,
 		},
 	}
 	a.g.AddEdge(e)
@@ -82,7 +82,7 @@ func effectiveOrigin(e *basetypes.Edge) string {
 	}
 	sem := ""
 	if e.Meta != nil {
-		sem, _ = e.Meta["semantic_source"].(string)
+		sem, _ = e.Meta[basetypes.MetaSemanticSource].(string)
 	}
 	return basetypes.OriginTierByEdge(e.Kind, e.Confidence, sem)
 }

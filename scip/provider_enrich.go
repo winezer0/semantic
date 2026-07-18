@@ -1,6 +1,7 @@
 package scip
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -59,13 +60,19 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 	copy(args, p.args)
 	args = append(args, "--output", outputPath)
 
-	cmd := exec.Command(p.command, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, p.command, args...)
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "SCIP_OUTPUT="+outputPath)
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		_ = os.RemoveAll(tmpDir)
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("%s timed out after %s: %w\noutput: %s", p.command, p.timeout, ctx.Err(), string(output))
+		}
 		return "", fmt.Errorf("%s failed: %w\noutput: %s", p.command, err, string(output))
 	}
 
@@ -129,11 +136,13 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 		}
 	}
 	for _, ext := range index.ExternalSymbols {
-		nodeID := ensureExternalNode(g, ext.Symbol, p.languages[0], p.Name())
-		if nodeID != "" {
-			symMap.Add(ext.Symbol, nodeID)
+		extResult := ensureExternalNodeWithStats(g, ext.Symbol, p.languages[0], p.Name())
+		if extResult.nodeID != "" {
+			symMap.Add(ext.Symbol, extResult.nodeID)
 			result.SymbolsCovered++
-			result.EdgesAdded++
+			if extResult.moduleEdgeAdded {
+				result.EdgesAdded++
+			}
 		}
 	}
 
@@ -186,12 +195,15 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 				// 符号不在映射表中，检查是否像外部符号（scip-go 格式）
 				// 外部符号格式：scip-go gomod <module> <version> <package>/<symbol>(). 或 <package>/
 				if strings.HasPrefix(occ.Symbol, "scip-go ") {
-					// 调用 ensureExternalNode 创建/获取外部节点
-					extNodeID := ensureExternalNode(g, occ.Symbol, p.languages[0], p.Name())
-					if extNodeID != "" {
-						symMap.Add(occ.Symbol, extNodeID)
-						defNodeID = extNodeID
+					// 调用 ensureExternalNodeWithStats 创建/获取外部节点
+					extResult := ensureExternalNodeWithStats(g, occ.Symbol, p.languages[0], p.Name())
+					if extResult.nodeID != "" {
+						symMap.Add(occ.Symbol, extResult.nodeID)
+						defNodeID = extResult.nodeID
 						ok = true
+						if extResult.moduleEdgeAdded {
+							result.EdgesAdded++
+						}
 					}
 				}
 				if !ok {
@@ -239,7 +251,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 			existing := enrich.FindMatchingEdge(g, implID, ifaceID, basetypes.EdgeImplements)
 			if existing != nil {
 				if existing.Confidence < 1.0 {
-					enrich.ConfirmEdge(existing, p.Name())
+					enrich.ConfirmEdgeInStore(g, existing, p.Name())
 					result.EdgesConfirmed++
 				}
 				continue

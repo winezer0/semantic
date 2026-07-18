@@ -12,15 +12,15 @@ type ProviderStatus struct {
 
 // EnrichResult 单次语义增强执行的统计结果结构体，可序列化JSON输出
 type EnrichResult struct {
-	Provider        string  `json:"provider"`         // 执行本次增强的服务名称
-	Language        string  `json:"language"`         // 处理的目标语言
-	EdgesConfirmed  int     `json:"edges_confirmed"`  // 确认生效的高可信关联边（标记EXTRACTED）
-	EdgesRefuted    int     `json:"edges_refuted"`    // 识别为误报并删除的脏边
-	EdgesAdded      int     `json:"edges_added"`      // 本次扫描新增的代码引用关联边
-	NodesEnriched   int     `json:"nodes_enriched"`   // 补充语义元数据的代码节点总数
-	SymbolsCovered  int     `json:"symbols_covered"`  // 成功解析的有效符号数量
-	SymbolsTotal    int     `json:"symbols_total"`    // 文件内全部待解析符号总数
-	CoveragePercent float64 `json:"coverage_percent"` // 符号语义覆盖率百分比
-	DurationMs      int64   `json:"duration_ms"`      // 本次增强执行耗时，单位毫秒
-	SemanticUpgrades int    `json:"semantic_upgrades"` // 语义匹配升级数(不依赖精确 ID 匹配,按 name+file 升级 UNRS stub)
+	Provider         string  `json:"provider"`          // 执行本次增强的服务名称
+	Language         string  `json:"language"`          // 处理的目标语言
+	EdgesConfirmed   int     `json:"edges_confirmed"`   // 确认生效的高可信关联边（标记EXTRACTED）
+	EdgesRefuted     int     `json:"edges_refuted"`     // 识别为误报并删除的脏边
+	EdgesAdded       int     `json:"edges_added"`       // 本次扫描新增的代码引用关联边
+	NodesEnriched    int     `json:"nodes_enriched"`    // 补充语义元数据的代码节点总数
+	SymbolsCovered   int     `json:"symbols_covered"`   // 成功解析的有效符号数量
+	SymbolsTotal     int     `json:"symbols_total"`     // 文件内全部待解析符号总数
+	CoveragePercent  float64 `json:"coverage_percent"`  // 符号语义覆盖率百分比
+	DurationMs       int64   `json:"duration_ms"`       // 本次增强执行耗时，单位毫秒
+	SemanticUpgrades int     `json:"semantic_upgrades"` // 语义匹配升级数(不依赖精确 ID 匹配,按 name+file 升级 UNRS stub)
 }

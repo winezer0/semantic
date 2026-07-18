@@ -35,7 +35,7 @@ func (e *externalsAttribution) claimByExactStub(callerID string, importPath stri
 		oldTo := edge.To
 		edge.To = newTarget
 		e.g.ReindexEdge(edge, oldTo)
-		enrich.ConfirmEdge(edge, e.provider)
+		enrich.ConfirmEdgeInStore(e.g, edge, e.provider)
 		e.edgesUpgraded++
 		return edge
 	}
@@ -68,7 +68,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		oldTo := edge.To
 		edge.To = newTarget
 		e.g.ReindexEdge(edge, oldTo)
-		enrich.ConfirmEdge(edge, e.provider)
+		enrich.ConfirmEdgeInStore(e.g, edge, e.provider)
 		e.edgesUpgraded++
 		return edge
 	}

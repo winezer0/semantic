@@ -88,7 +88,7 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.Store, loc *nodeLocator
 			existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
 			if existing != nil {
 				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdge(existing, p.Name())
+					enrich.ConfirmEdgeInStore(g, existing, p.Name())
 					result.EdgesConfirmed++
 				}
 			} else {
@@ -110,7 +110,7 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.Store, loc *nodeLocator
 					upgraded = enrich.ClaimBestStubCandidate(g, spec)
 				}
 				if upgraded != nil {
-					enrich.ConfirmEdge(upgraded, p.Name())
+					enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
 					result.EdgesConfirmed++
 				} else {
 					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, basetypes.EdgeCalls, t.edge.SourceFile, t.edge.Line, p.Name())

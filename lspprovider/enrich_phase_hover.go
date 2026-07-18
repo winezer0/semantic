@@ -32,6 +32,7 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 
 	var diagMu sync.Mutex
 	var firstHoverValue, firstHoverError, firstNodeName, firstNodeFile string
+	stampedNodes := make([]*basetypes.Node, 0, len(nodes))
 
 	for _, ft := range fileList {
 		wg.Add(1)
@@ -64,8 +65,8 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 					var hoverResult lspclient.HoverResult
 					err := p.request(absRoot, "textDocument/hover", params, &hoverResult)
 					if err != nil {
-						metrics.hoverErr++
 						diagMu.Lock()
+						metrics.hoverErr++
 						if firstHoverError == "" {
 							firstHoverError = err.Error()
 							firstNodeName = n.Name
@@ -74,10 +75,10 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 						diagMu.Unlock()
 						return
 					}
-					metrics.hoverOK++
 
 					typeInfo := extractTypeFromHover(hoverResult.Contents.Value)
 					diagMu.Lock()
+					metrics.hoverOK++
 					if firstHoverValue == "" {
 						firstHoverValue = hoverResult.Contents.Value
 						if len(firstHoverValue) > 200 {
@@ -86,17 +87,25 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 					}
 					diagMu.Unlock()
 					if typeInfo == "" {
+						diagMu.Lock()
 						metrics.typeEmpty++
+						diagMu.Unlock()
 						return
 					}
 					enrich.EnrichNodeMeta(n, "semantic_type", typeInfo, p.Name())
+					diagMu.Lock()
 					metrics.enriched++
+					stampedNodes = append(stampedNodes, n)
+					diagMu.Unlock()
 				}(n)
 			}
 			nodeWg.Wait()
 		}(ft)
 	}
 	wg.Wait()
+	if len(stampedNodes) > 0 {
+		g.AddBatch(stampedNodes, nil)
+	}
 
 	if p.logger != nil {
 		p.logger.Info("LSP enrich: hover phase complete",

@@ -173,7 +173,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "main.go::Foo" && e.Kind == basetypes.EdgeCalls {
 			assert.Equal(t, 1.0, e.Confidence)
-			assert.Equal(t, "EXTRACTED", e.ConfidenceLabel)
+			assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 		}
 	}
 }
@@ -258,9 +258,9 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "main.go::Target" && e.Kind == basetypes.EdgeCalls {
 			assert.Equal(t, 1.0, e.Confidence)
-			assert.Equal(t, "EXTRACTED", e.ConfidenceLabel)
+			assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 			assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
-			assert.Equal(t, "scip-go", e.Meta["semantic_source"])
+			assert.Equal(t, "scip-go", e.Meta[basetypes.MetaSemanticSource])
 		}
 	}
 }
@@ -309,7 +309,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 		if e.To == "main.go::MyInterface" && e.Kind == basetypes.EdgeImplements {
 			found = true
 			assert.Equal(t, 1.0, e.Confidence)
-			assert.Equal(t, "EXTRACTED", e.ConfidenceLabel)
+			assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 			assert.Equal(t, basetypes.OriginLSPDispatch, e.Origin)
 		}
 	}

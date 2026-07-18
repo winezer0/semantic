@@ -108,8 +108,8 @@ func assertASTProvenance(t *testing.T, e *basetypes.Edge, provider string) {
 	if e.Origin != basetypes.OriginASTResolved {
 		t.Errorf("origin = %q, want %q", e.Origin, basetypes.OriginASTResolved)
 	}
-	if e.Meta == nil || e.Meta["semantic_source"] != provider {
-		t.Errorf("semantic_source = %v, want %q", e.Meta["semantic_source"], provider)
+	if e.Meta == nil || e.Meta[basetypes.MetaSemanticSource] != provider {
+		t.Errorf("semantic_source = %v, want %q", e.Meta[basetypes.MetaSemanticSource], provider)
 	}
 	if e.Confidence < astConfidence {
 		t.Errorf("confidence = %v, want >= %v", e.Confidence, astConfidence)
@@ -121,7 +121,7 @@ func assertASTProvenance(t *testing.T, e *basetypes.Edge, provider string) {
 func assertUntouched(t *testing.T, g *graph_memory.Graph, fromID, method, provider string) {
 	t.Helper()
 	for _, e := range callEdgesNamed(g, fromID, method) {
-		if e.Meta != nil && e.Meta["semantic_source"] == provider {
+		if e.Meta != nil && e.Meta[basetypes.MetaSemanticSource] == provider {
 			t.Errorf("edge %s -> %s was touched by %s; want untouched", e.From, e.To, provider)
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) && !strings.Contains(e.To, "::") {

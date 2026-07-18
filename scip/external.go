@@ -135,22 +135,34 @@ func kindForExternalSymbol(symName, fullSymbol string) basetypes.NodeKind {
 //
 // 每次创建外部节点时同步创建其归属模块节点和 EdgeDependsOnModule 边。
 // 返回外部节点的图 ID。
+
+type externalNodeResult struct {
+	nodeID          string
+	nodeAdded       bool
+	moduleEdgeAdded bool
+}
+
 func ensureExternalNode(g memstore.Store, symbol, lang, provider string) string {
+	return ensureExternalNodeWithStats(g, symbol, lang, provider).nodeID
+}
+
+// ensureExternalNodeWithStats 为 SCIP 外部符号创建或获取图节点，并返回本次实际新增统计。
+func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string) externalNodeResult {
 	pkgPath, symName := parseSCIPExternalSymbol(symbol)
 	if pkgPath == "" || symName == "" {
-		return ""
+		return externalNodeResult{}
 	}
 
 	// 创建外部符号节点
 	kind := kindForExternalSymbol(symName, symbol)
 	nodeID := externalNodeID(lang, pkgPath, symName, kind)
 	if nodeID == "" {
-		return ""
+		return externalNodeResult{}
 	}
+	result := externalNodeResult{nodeID: nodeID}
 
-	// 已存在则直接返回
 	if existing := g.GetNode(nodeID); existing != nil {
-		return nodeID
+		return result
 	}
 	g.AddNode(&basetypes.Node{
 		ID:       nodeID,
@@ -159,33 +171,44 @@ func ensureExternalNode(g memstore.Store, symbol, lang, provider string) string 
 		FilePath: externalFilePath(lang, pkgPath),
 		Language: lang,
 		Meta: map[string]any{
-			"is_external":     true,
-			"scip_symbol":     symbol,
-			"semantic_source": provider,
-			"origin":          "scip",
+			"is_external":                true,
+			"scip_symbol":                symbol,
+			basetypes.MetaSemanticSource: provider,
+			"origin":                     "scip",
 		},
 	})
+	result.nodeAdded = true
 
-	// 创建归属模块节点 + EdgeDependsOnModule 边
+	// 创建外部符号节点 + EdgeDependsOnModule ?
 	modulePath := extractModuleFromSCIPSymbol(symbol)
 	moduleID := ensureModuleNode(g, modulePath, lang, provider)
-	if moduleID != "" {
-		g.AddEdge(&basetypes.Edge{
-			From:            nodeID,
-			To:              moduleID,
-			Kind:            basetypes.EdgeDependsOnModule,
-			SourceFile:      externalFilePath(lang, pkgPath),
-			Line:            0,
-			Confidence:      1.0,
-			ConfidenceLabel: "EXTRACTED",
-			Origin:          basetypes.OriginLSPResolved,
-			Meta: map[string]any{
-				"semantic_source": provider,
-			},
-		})
+	if moduleID == "" || hasEdge(g, nodeID, moduleID, basetypes.EdgeDependsOnModule) {
+		return result
 	}
+	g.AddEdge(&basetypes.Edge{
+		From:            nodeID,
+		To:              moduleID,
+		Kind:            basetypes.EdgeDependsOnModule,
+		SourceFile:      externalFilePath(lang, pkgPath),
+		Line:            0,
+		Confidence:      1.0,
+		ConfidenceLabel: basetypes.ConfLabelExtracted,
+		Origin:          basetypes.OriginLSPResolved,
+		Meta: map[string]any{
+			basetypes.MetaSemanticSource: provider,
+		},
+	})
+	result.moduleEdgeAdded = true
+	return result
+}
 
-	return nodeID
+func hasEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind) bool {
+	for _, edge := range g.GetOutEdges(from) {
+		if edge.To == to && edge.Kind == kind {
+			return true
+		}
+	}
+	return false
 }
 
 // ensureModuleNode 为模块路径创建或获取 KindModule 节点。
@@ -220,9 +243,9 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 		FilePath: externalFilePath(lang, modulePath),
 		Language: lang,
 		Meta: map[string]any{
-			"ecosystem":       lang,
-			"path":            modulePath,
-			"semantic_source": provider,
+			"ecosystem":                  lang,
+			"path":                       modulePath,
+			basetypes.MetaSemanticSource: provider,
 		},
 	})
 

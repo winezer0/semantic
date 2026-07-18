@@ -99,7 +99,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLoca
 				existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
 				if existing != nil {
 					if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-						enrich.ConfirmEdge(existing, p.Name())
+						enrich.ConfirmEdgeInStore(g, existing, p.Name())
 						result.EdgesConfirmed++
 					}
 				} else {
