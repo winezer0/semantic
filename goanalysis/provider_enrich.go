@@ -39,10 +39,10 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 		return nil, fmt.Errorf("load packages: %w", err)
 	}
 
-// 缓存已加载的状态，以该仓库根目录为键，以便 LookupTypeAtLine
-// 可以从合约流水线中提供按绑定类型查询的服务，而无需
-// 再次支付 5-10s 的 loadPackages 开销 —— 并且后续仓库的增强流程
-// 在其合约被提取之前不会覆盖此仓库的状态。
+	// 缓存已加载的状态，以该仓库根目录为键，以便 LookupTypeAtLine
+	// 可以从合约流水线中提供按绑定类型查询的服务，而无需
+	// 再次支付 5-10s 的 loadPackages 开销 —— 并且后续仓库的增强流程
+	// 在其合约被提取之前不会覆盖此仓库的状态。
 	p.stateMu.Lock()
 	if p.stashes == nil {
 		p.stashes = make(map[string]*goStash)
@@ -55,11 +55,11 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 		Language: basetypes.LanguageGo,
 	}
 
-// 将以下触及图的操作在后端解析互斥锁上串行化 ——
-// 其他所有边变异过程持有的同一把锁 —— 因此此过程可以
-// 与其他仓库的增强并发运行。loadPackages（昂贵的
-// go/packages 加载）已经在上面的锁外运行完毕，因此它仍然
-// 可以在仓库之间重叠；只有内存中的图构建被串行化。
+	// 将以下触及图的操作在后端解析互斥锁上串行化 ——
+	// 其他所有边变异过程持有的同一把锁 —— 因此此过程可以
+	// 与其他仓库的增强并发运行。loadPackages（昂贵的
+	// go/packages 加载）已经在上面的锁外运行完毕，因此它仍然
+	// 可以在仓库之间重叠；只有内存中的图构建被串行化。
 	rmu := g.ResolveMutex()
 	rmu.Lock()
 	defer rmu.Unlock()
@@ -178,7 +178,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 			targetNodeID, ok := objToNode[obj]
 			external := false
 			// 如果 objToNode 返回 UNRS ID,视为未解析,尝试外部符号解析
-			if !ok || basetypes.IsUnresolvedTarget(targetNodeID) {
+			if !ok || isCanonicalUnresolvedTarget(targetNodeID) {
 				targetNodeID = externals.resolveSymbol(obj)
 				if targetNodeID == "" {
 					continue

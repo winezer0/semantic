@@ -246,7 +246,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	assert.Equal(t, "go-types", realEdge.Meta["semantic_source"])
 
 	// stub edge 的同一指针必须指向真实节点。
-	assert.Same(t, stubEdge, realEdge, "claim should mutate the existing edge struct, not duplicate it")
+	assert.Same(t, stubEdge, realEdge, "canonical stub edge should still be upgraded in place")
 }
 
 func TestExternals_ClaimsFuzzyStubByLineAndName(t *testing.T) {
@@ -287,7 +287,7 @@ func Write() {
 		_ = e
 		stubInBucket = true
 	}
-	assert.False(t, stubInBucket, "fuzzy claim must drain the UNRS::*.Write bucket")
+	assert.True(t, stubInBucket, "legacy unresolved target must remain unclaimed")
 
 	// 真实外部方法节点应持有该调用。
 	realNode := g.GetNode(osFileWriteID)
@@ -304,7 +304,7 @@ func Write() {
 	}
 	require.NotNil(t, realEdge, "expected EdgeCalls Write → os.File.Write")
 	assert.Equal(t, basetypes.OriginLSPResolved, realEdge.Origin)
-	assert.Same(t, stubEdge, realEdge, "fuzzy claim should mutate the existing edge struct")
+	assert.NotSame(t, stubEdge, realEdge, "legacy stub edge must not be reused")
 }
 
 func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
@@ -341,7 +341,141 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 		_ = e
 		stillThere = true
 	}
-	assert.True(t, stillThere, "fuzzy claim must not match across lines")
+	assert.True(t, stillThere, "legacy unresolved target must remain unclaimed across lines")
+}
+
+func TestIsCanonicalUnresolvedTarget(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		want   bool
+	}{
+		{
+			name: "canonical unresolved target is accepted",
+			target: basetypes.ToNode{
+				NodeKind:   basetypes.KindMethod,
+				Language:   basetypes.LanguageGo,
+				Name:       "Write",
+				PkgName:    "os",
+				TypeName:   "File",
+				IsResolved: false,
+			}.ToNodeID(),
+			want: true,
+		},
+		{
+			name:   "legacy unresolved suffix format is rejected",
+			target: "UNRS::*.Write",
+			want:   false,
+		},
+		{
+			name:   "bare trailing name is rejected",
+			target: "*.Write",
+			want:   false,
+		},
+		{
+			name:   "resolved target is rejected",
+			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", PkgName: "os", TypeName: "File", IsResolved: true}.ToNodeID(),
+			want:   false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, isCanonicalUnresolvedTarget(tt.target))
+		})
+	}
+}
+
+func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		source string
+		want   bool
+	}{
+		{
+			name: "canonical unresolved target is accepted",
+			target: basetypes.ToNode{
+				NodeKind:   basetypes.KindMethod,
+				Language:   basetypes.LanguageGo,
+				Name:       "Write",
+				PkgName:    "os",
+				TypeName:   "File",
+				IsResolved: false,
+			}.ToNodeID(),
+			want: true,
+		},
+		{
+			name:   "legacy unresolved suffix format is rejected as stub target",
+			target: "UNRS::*.Write",
+			want:   false,
+		},
+		{
+			name:   "bare trailing name is rejected as stub target",
+			target: "*.Write",
+			want:   false,
+		},
+		{
+			name:   "dep source remains accepted",
+			target: "UNRS::*.Write",
+			source: basetypes.SourceDep,
+			want:   true,
+		},
+		{
+			name:   "stdlib source remains accepted",
+			target: "UNRS::*.Write",
+			source: basetypes.SourceStd,
+			want:   true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, isStubTarget(tt.target, tt.source))
+		})
+	}
+}
+
+func TestStubTargetTrailingNameMatches_CanonicalOnly(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		want   bool
+	}{
+		{
+			name: "canonical unresolved target matches exact name",
+			target: basetypes.ToNode{
+				NodeKind:   basetypes.KindMethod,
+				Language:   basetypes.LanguageGo,
+				Name:       "Write",
+				PkgName:    "os",
+				TypeName:   "File",
+				IsResolved: false,
+			}.ToNodeID(),
+			want: true,
+		},
+		{
+			name:   "legacy unresolved suffix format is rejected",
+			target: "UNRS::*.Write",
+			want:   false,
+		},
+		{
+			name:   "bare trailing name is rejected",
+			target: "*.Write",
+			want:   false,
+		},
+		{
+			name:   "canonical target with different name does not match",
+			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Read", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(),
+			want:   false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, stubTargetTrailingNameMatches(tt.target, "Write"))
+		})
+	}
 }
 
 func TestExternals_SkipsBuiltinsAndUniverseScope(t *testing.T) {

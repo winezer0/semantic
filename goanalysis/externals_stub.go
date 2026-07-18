@@ -2,19 +2,18 @@ package goanalysis
 
 import (
 	"go/types"
-	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
 )
 
-// claimAndUpgradeStub 查找从 callerID 到外部符号 stub 目标边的已有边，将其重写为指向真实外部节点。
+// claimAndUpgradeStub ?????callerID ????????stub ??????????????????????????????????
 //
-// 两轮匹配：
-//  1. 精确 stub 字符串查找（如 std::fmt::Println → ext::go:fmt::Println）
-//  2. 模糊行号和名称匹配（如 UNRS::*.Write → ext::go:os::File.Write）
+// ????????
+//  1. ??? stub ???????????resolver stub ??canonical ?? ToNode??
+//  2. ????????????? canonical unresolved target????????legacy UNRS::*.Write ??????
 //
-// 返回被重写的边，未找到则返回 nil。
+// ????????????????????? nil??
 func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath string, obj types.Object, newTarget string, line int) *basetypes.Edge {
 	if edge := e.claimByExactStub(callerID, importPath, obj, newTarget); edge != nil {
 		return edge
@@ -25,7 +24,7 @@ func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath s
 	return nil
 }
 
-// claimByExactStub 处理标准的 resolver 格式 stub 目标。
+// claimByExactStub ????????resolver ??? canonical stub ?????
 func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) *basetypes.Edge {
 	candidates := stubEdgeTargets(e.repoPrefix, importPath, obj)
 	for _, target := range candidates {
@@ -43,7 +42,7 @@ func (e *externalsAttribution) claimByExactStub(callerID string, importPath stri
 	return nil
 }
 
-// claimByLineAndName 扫描 caller 在指定行号的出边，模糊匹配目标名称。
+// claimByLineAndName ??? caller ????????????????????????????
 func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Object, newTarget string, line int) *basetypes.Edge {
 	if line <= 0 {
 		return nil
@@ -76,7 +75,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 	return nil
 }
 
-// wantedEdgeKind 返回 goanalysis 为 obj 类型生成的 EdgeKind，用于限定模糊匹配范围。
+// wantedEdgeKind ??? goanalysis ??obj ????????EdgeKind???????????????????
 func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 	if obj == nil {
 		return ""
@@ -90,29 +89,33 @@ func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 	return ""
 }
 
-// isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。
-func isStubTarget(to, source string) bool {
-	return basetypes.IsUnresolvedTarget(to) ||
-		basetypes.IsStdlibSource(source) ||
-		basetypes.IsExternalSource(source)
+// isCanonicalUnresolvedTarget ?? unresolved target ??? canonical ToNode ???
+func isCanonicalUnresolvedTarget(target string) bool {
+	if !basetypes.IsUnresolvedTarget(target) {
+		return false
+	}
+	return basetypes.ParseUnifiedNodeID(target).Name != ""
 }
 
-// stubTargetTrailingNameMatches 判断 stub 目标的尾部名称是否等于 name。
-// 统一格式时通过 ParseUnifiedNodeID 提取 Name 字段。
+// isStubTarget ??????ID?????resolver ?????canonical stub ???????
+func isStubTarget(to, source string) bool {
+	if basetypes.IsStdlibSource(source) || basetypes.IsExternalSource(source) {
+		return true
+	}
+	return isCanonicalUnresolvedTarget(to)
+}
+
+// stubTargetTrailingNameMatches ??? stub ?????????????????name??
+// ??????????? ID ????????? canonical unresolved target??
 func stubTargetTrailingNameMatches(to, name string) bool {
 	tn := basetypes.ParseUnifiedNodeID(to)
-	if tn.Name != "" {
-		return strings.TrimPrefix(tn.Name, "*.") == name
+	if tn.Name == "" {
+		return false
 	}
-	// TODO: 优化移除 — 旧版裸格式回退，待全部迁移为统一 ToNode 格式后删除
-	if idx := strings.LastIndex(to, "::"); idx >= 0 {
-		trailing := to[idx+2:]
-		return strings.TrimPrefix(trailing, "*.") == name
-	}
-	return strings.TrimPrefix(to, "*.") == name
+	return tn.Name == name
 }
 
-// stubEdgeTargets 枚举 resolver 可能为外部对象写入的所有 stub 字符串。
+// stubEdgeTargets ??? resolver ???????????????????canonical stub ???????
 func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 	if obj == nil {
 		return nil
