@@ -13,6 +13,7 @@ import (
 // 引擎不得原地变异现有边的 Kind：ReindexEdge 从已翻转的 Kind 重建旧逻辑键，
 // 导致桩的 inEdges 桶永远不会被清理并泄漏过期引用。修复方法删除旧边并添加新类型的边。
 func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"A/Greeter.cs": `namespace A {
     public interface Greeter { void Greet(); }
@@ -71,6 +72,7 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 // 一个驳斥所有仓库内候选项的导入提示意味着真正目标是图中不包含的外部/标准库依赖。
 // 引擎不得回退到唯一的同名仓库类型——那会产生掩盖依赖的错误边。
 func TestJava_ImportHintRefutingAllCandidatesResolvesNothing(t *testing.T) {
+	t.Parallel()
 	// The repo has exactly one type named Logger, in pkg `a`. App imports a
 	// DIFFERENT Logger (an external `org.slf4j.Logger`), so the hint points
 	// at org/slf4j, which the repo-local a/Logger.java does not satisfy.
@@ -112,6 +114,7 @@ public class App {
 // Meta["semantic_source"] 中而 Origin 未设置（遗留的编译器确认边）。
 // 旧的守卫要求 Origin != ""，因此会覆盖这些边的等级和 semantic_source。
 func TestConfirmAST_DoesNotDowngradeLegacyCompilerConfirmedEdge(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;

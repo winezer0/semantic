@@ -74,6 +74,7 @@ func newTestProvider(t *testing.T) *Provider {
 }
 
 func TestGoAnalysis_Available(t *testing.T) {
+	t.Parallel()
 	p := newTestProvider(t)
 	assert.True(t, p.Available(), "go toolchain should be on PATH in tests")
 	assert.Equal(t, "go-types", p.Name())
@@ -81,6 +82,7 @@ func TestGoAnalysis_Available(t *testing.T) {
 }
 
 func TestGoAnalysis_RelativePath(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		absPath string
@@ -101,6 +103,7 @@ func TestGoAnalysis_RelativePath(t *testing.T) {
 }
 
 func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	// Outer function spans lines 10-30.
 	g.AddNode(&basetypes.Node{
@@ -131,6 +134,7 @@ func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
 }
 
 func TestGoAnalysis_InferEdgeKindFromObj(t *testing.T) {
+	t.Parallel()
 	// Construct minimal go/types objects via a real package load so we get
 	// real *types.Func / *types.TypeName / *types.Var / *types.Const values.
 	root := resolvedTempDir(t)
@@ -186,6 +190,7 @@ func Make() *Widget {
 }
 
 func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	twoPackageCallerFixture(t, root)
 
@@ -210,6 +215,7 @@ func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
 }
 
 func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	twoPackageCallerFixture(t, root)
 
@@ -258,6 +264,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 }
 
 func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	twoPackageCallerFixture(t, root)
 
@@ -293,6 +300,7 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 }
 
 func TestGoAnalysis_DetectsInterfaceImplementation(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/iface")
 	writeFile(t, root, "main.go", `package main
@@ -342,6 +350,7 @@ func (e EnglishGreeter) Greet() string {
 }
 
 func TestGoAnalysis_NoFalseImplementsForUnrelatedTypes(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/unrelated")
 	writeFile(t, root, "main.go", `package main
@@ -383,6 +392,7 @@ func (c Counter) Increment() int {
 }
 
 func TestGoAnalysis_EnrichesNodeMeta(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/meta")
 	writeFile(t, root, "main.go", `package main

@@ -9,6 +9,7 @@ import (
 )
 
 func TestKotlinSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := KotlinSpec()
 	if spec.ProviderName != "kotlin-types" {
 		t.Errorf("ProviderName = %q, want kotlin-types", spec.ProviderName)
@@ -22,6 +23,7 @@ func TestKotlinSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestKotlinSupertypes_ClassExtends(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Impl : Svc, IGreeter {
     fun greet() {}
 }`)
@@ -59,6 +61,7 @@ func TestKotlinSupertypes_ClassExtends(t *testing.T) {
 }
 
 func TestKotlinFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     private val name: String = "hello"
     val count = 42
@@ -97,6 +100,7 @@ func TestKotlinFields(t *testing.T) {
 }
 
 func TestKotlinParams(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     fun bar(s: Svc, x: Int) {}
 }`)
@@ -141,6 +145,7 @@ func TestKotlinParams(t *testing.T) {
 }
 
 func TestKotlinCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     fun bar() {
         svc.run()
@@ -190,6 +195,7 @@ func TestKotlinCall(t *testing.T) {
 }
 
 func TestKotlinNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     fun bar() {
         val s = Svc()
@@ -240,6 +246,7 @@ func TestKotlinNewExprType(t *testing.T) {
 }
 
 func TestKotlinImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`import com.example.Svc
 import com.example.Util
 `)
@@ -264,6 +271,7 @@ import com.example.Util
 }
 
 func TestKotlinFieldRef(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     fun bar() {
         this.worker.run()
@@ -313,6 +321,7 @@ func TestKotlinFieldRef(t *testing.T) {
 }
 
 func TestKotlinReturnType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     fun greet(): String { return "hi" }
     fun bar() {}

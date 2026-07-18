@@ -14,6 +14,10 @@ import (
 )
 
 func TestDataPhpTSTypes(t *testing.T) {
+    t.Parallel()
+    if testing.Short() {
+        t.Skip("skipping integration test in short mode")
+    }
     repoRoot := repoRootDir(t)
     logger := zap.NewNop()
 

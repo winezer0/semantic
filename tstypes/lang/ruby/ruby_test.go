@@ -10,6 +10,7 @@ import (
 )
 
 func TestRubySpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := RubySpec()
 	if spec.ProviderName != "ruby-types" {
 		t.Errorf("ProviderName = %q, want ruby-types", spec.ProviderName)
@@ -24,6 +25,7 @@ func TestRubySpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestRubySupertypes_Extends(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Sub < Svc
   def extra; end
 end
@@ -59,6 +61,7 @@ end
 }
 
 func TestRubySupertypes_IncludeModule(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Impl
   include Greeter
   def extra; end
@@ -95,6 +98,7 @@ end
 }
 
 func TestRubyNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`def main
   s = Svc.new
 end
@@ -134,6 +138,7 @@ end
 }
 
 func TestRubyCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`def main
   s.run
 end
@@ -182,6 +187,7 @@ end
 }
 
 func TestRubyCall_NewIsFiltered(t *testing.T) {
+	t.Parallel()
 	src := []byte(`def main
   s = Svc.new
 end
@@ -222,6 +228,7 @@ end
 }
 
 func TestRubyFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class App
   def initialize
     @worker = Svc.new

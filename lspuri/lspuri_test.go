@@ -12,6 +12,7 @@ import (
 // only builds in CI, it does not run the test suite.
 
 func TestSlashAbsToURI(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ in, want string }{
 		{"/repo/Main.java", "file:///repo/Main.java"},          // POSIX
 		{"C:/repo/Main.java", "file:///C:/repo/Main.java"},     // Windows drive (forward-slashed)
@@ -27,6 +28,7 @@ func TestSlashAbsToURI(t *testing.T) {
 }
 
 func TestURIToSlashAbs(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ in, want string }{
 		{"file:///repo/Main.java", "/repo/Main.java"},            // POSIX
 		{"file:///C:/repo/Main.java", "C:/repo/Main.java"},       // Windows: strip leading slash before drive
@@ -45,6 +47,7 @@ func TestURIToSlashAbs(t *testing.T) {
 // TestURIToSlashAbs_WindowsDriveRoundTrip 证明导致 Windows 上 jdtls 崩溃的确切错误现已修复：
 // Windows 文件 URI 映射回仓库相对路径。使用操作系统无关的斜杠形式断言，以便在 Linux CI 上运行。
 func TestURIToSlashAbs_WindowsDriveRoundTrip(t *testing.T) {
+	t.Parallel()
 	uri := slashAbsToURI("C:/repo/pkg/Service.java")
 	if uri != "file:///C:/repo/pkg/Service.java" {
 		t.Fatalf("built URI = %q", uri)
@@ -58,6 +61,7 @@ func TestURIToSlashAbs_WindowsDriveRoundTrip(t *testing.T) {
 // TestPathToURI_RoundTrip_NativeOS 在测试运行的任何操作系统上端到端地执行公开函数，
 // 保护 POSIX 路径不受回归影响（以及在 Windows 上运行时保护完整 Windows 路径）。
 func TestPathToURI_RoundTrip_NativeOS(t *testing.T) {
+	t.Parallel()
 	abs, err := filepath.Abs(filepath.Join("repo", "pkg", "File.java"))
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +74,7 @@ func TestPathToURI_RoundTrip_NativeOS(t *testing.T) {
 }
 
 func TestURIToRepoRel(t *testing.T) {
+	t.Parallel()
 	repo, _ := filepath.Abs("myrepo")
 	inside, _ := filepath.Abs(filepath.Join("myrepo", "src", "Main.java"))
 	if got := URIToRepoRel(PathToURI(inside), repo); got != "src/Main.java" {

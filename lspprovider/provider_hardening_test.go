@@ -111,6 +111,7 @@ func waitInstrumentedCloseCount(t *testing.T, s *instrumentedServer, want int) {
 
 // TestLSPProvider_DocRefCounting 验证文档引用计数：多次 Acquire 只发一次 didOpen，最后一次 Release 才发 didClose。
 func TestLSPProvider_DocRefCounting(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),
@@ -149,6 +150,7 @@ func TestLSPProvider_DocRefCounting(t *testing.T) {
 
 // TestLSPProvider_ReconnectOnServerExit 验证服务退出后 ensureClient 触发重连。
 func TestLSPProvider_ReconnectOnServerExit(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),
@@ -187,6 +189,7 @@ func TestLSPProvider_ReconnectOnServerExit(t *testing.T) {
 
 // TestLSPProvider_ReconnectReopensCachedDocs 验证重连后新服务端收到缓存文档的 didOpen。
 func TestLSPProvider_ReconnectReopensCachedDocs(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),
@@ -245,6 +248,7 @@ func TestLSPProvider_ReconnectReopensCachedDocs(t *testing.T) {
 
 // TestLSPProvider_ConcurrentHoverNoPanic 验证多个 goroutine 同时查询 hover 不出现竞争。
 func TestLSPProvider_ConcurrentHoverNoPanic(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),
@@ -273,6 +277,7 @@ func TestLSPProvider_ConcurrentHoverNoPanic(t *testing.T) {
 
 // TestLSPProvider_ConcurrentAcquireRelease_NoDeadlock 验证并发 acquire/release 无死锁。
 func TestLSPProvider_ConcurrentAcquireRelease_NoDeadlock(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),

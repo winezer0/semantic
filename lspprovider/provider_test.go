@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -163,6 +164,7 @@ func newPipedClient(t *testing.T) (client *lspclient.Client, serverIn *bufio.Rea
 
 // TestLSPProvider_EnrichesNodeMetaFromHover 验证 hover 阶段能正确将 semantic_type 写入节点元数据。
 func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),
@@ -185,7 +187,7 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 	select {
 	case err := <-done:
 		require.NoError(t, err)
-	case <-(make(chan struct{}, 1)):
+	case <-time.After(5 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
 	node := g.GetNode("main.go::F")
@@ -197,6 +199,7 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 
 // TestLSPProvider_FiltersByLanguage 验证不同语言节点被正确过滤。
 func TestLSPProvider_FiltersByLanguage(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.py"),
@@ -221,7 +224,7 @@ func TestLSPProvider_FiltersByLanguage(t *testing.T) {
 	select {
 	case err := <-done:
 		require.NoError(t, err)
-	case <-(make(chan struct{}, 1)):
+	case <-time.After(5 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
 	require.Zero(t, hoverCalls, "非匹配语言不应查询 hover")
@@ -230,6 +233,7 @@ func TestLSPProvider_FiltersByLanguage(t *testing.T) {
 
 // TestLSPProvider_Supports_StaticCaps 验证静态能力检测。
 func TestLSPProvider_Supports_StaticCaps(t *testing.T) {
+	t.Parallel()
 	server := newFakeLSPServer()
 	server.handle("textDocument/hover", func(params json.RawMessage) (any, *lspclient.JSONRPCError) {
 		return map[string]any{"contents": map[string]any{"kind": "plaintext", "value": "func F()"}}, nil
@@ -257,6 +261,7 @@ func TestLSPProvider_Supports_StaticCaps(t *testing.T) {
 
 // TestLSPProvider_Supports_NilCaps 验证空能力检测全部返回 false。
 func TestLSPProvider_Supports_NilCaps(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("nil-lsp", nil, []string{"go"}, 0, zap.NewNop())
 	for _, method := range []string{"textDocument/definition", "textDocument/references", "textDocument/hover", "textDocument/implementation", "textDocument/codeAction", "workspace/executeCommand", "callHierarchy", "typeHierarchy"} {
 		require.False(t, p.Supports(method), "nil caps 时 %s 应为 false", method)
@@ -265,6 +270,7 @@ func TestLSPProvider_Supports_NilCaps(t *testing.T) {
 
 // TestLSPProvider_Supports_IsServerExitError 验证服务端退出错误的识别。
 func TestLSPProvider_IsServerExitError(t *testing.T) {
+	t.Parallel()
 	require.True(t, isServerExitError(fmt.Errorf("LSP server exited")))
 	require.True(t, isServerExitError(fmt.Errorf("write |1: broken pipe")))
 	require.True(t, isServerExitError(fmt.Errorf("read tcp: connection reset by peer")))

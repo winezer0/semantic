@@ -10,6 +10,7 @@ import (
 )
 
 func TestTypeScriptSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := TypeScriptSpec()
 	if spec.ProviderName != "typescript-types" {
 		t.Errorf("ProviderName = %q, want typescript-types", spec.ProviderName)
@@ -20,6 +21,7 @@ func TestTypeScriptSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestTypeScriptSupertypes(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Impl extends Svc implements Greeter {
   greet(): void {}
 }`)
@@ -57,6 +59,7 @@ func TestTypeScriptSupertypes(t *testing.T) {
 }
 
 func TestTypeScriptFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
   name: string;
   count = 0;
@@ -92,6 +95,7 @@ func TestTypeScriptFields(t *testing.T) {
 }
 
 func TestTypeScriptCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`function main() {
   obj.run();
 }`)
@@ -139,6 +143,7 @@ func TestTypeScriptCall(t *testing.T) {
 }
 
 func TestTypeScriptNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`function main() {
   const s = new Svc();
 }`)
@@ -177,6 +182,7 @@ func TestTypeScriptNewExprType(t *testing.T) {
 }
 
 func TestTypeScriptImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`import { Svc } from "./svc";
 import App from "./app";
 `)

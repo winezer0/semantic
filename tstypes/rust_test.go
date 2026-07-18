@@ -19,6 +19,7 @@ impl Svc {
 `
 
 func TestRust_DeclaredParamTypeResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
@@ -57,6 +58,7 @@ pub fn handle(s: &Svc) {
 
 // 两种构造函数形态都确定接收者：结构体表达式和 `T::new()` 约定。
 func TestRust_ConstructorInferenceResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
@@ -90,6 +92,7 @@ pub fn convention() {
 
 // 两个同名结构体：use 路径提示选择匹配的模块文件。
 func TestRust_ImportHintDisambiguates(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/legacy.rs": rustSvc,
@@ -112,6 +115,7 @@ pub fn main() {
 }
 
 func TestRust_ImplTraitImplementsSynthesis(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/greeter.rs": `pub trait Greeter {
     fn greet(&self);
@@ -143,6 +147,7 @@ impl Greeter for Widget {
 
 // self 限定的调用和结构体字段接收者通过 impl 块解析，字段在结构体上声明。
 func TestRust_SelfAndFieldReceivers(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
@@ -179,6 +184,7 @@ impl App {
 
 // 从裸调用初始化的局部变量采用被调用者声明的返回类型。
 func TestRust_FunctionReturnTypePropagates(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
@@ -205,6 +211,7 @@ pub fn main() {
 }
 
 func TestRust_AmbiguousReceiverStaysUntouched(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/alt.rs": `pub struct Alt {

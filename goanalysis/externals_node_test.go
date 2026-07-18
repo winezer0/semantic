@@ -8,6 +8,7 @@ import (
 )
 
 func TestExternals_GoModuleNodeID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path    string
 		version string
@@ -23,6 +24,7 @@ func TestExternals_GoModuleNodeID(t *testing.T) {
 }
 
 func TestExternals_ShortModulePath(t *testing.T) {
+	t.Parallel()
 	tests := map[string]string{
 		"":                       "",
 		"fmt":                    "fmt",
@@ -44,6 +46,7 @@ func TestExternals_ShortModulePath(t *testing.T) {
 }
 
 func TestExternals_IsMajorVersion(t *testing.T) {
+	t.Parallel()
 	cases := map[string]bool{
 		"":         false,
 		"v":        false,

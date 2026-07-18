@@ -9,6 +9,7 @@ import (
 )
 
 func TestSwiftSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := SwiftSpec()
 	if spec.ProviderName != "swift-types" {
 		t.Errorf("ProviderName = %q, want swift-types", spec.ProviderName)
@@ -22,6 +23,7 @@ func TestSwiftSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestSwiftSupertypes(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class App: BaseClass, MyProtocol {
     func run() {}
 }`)
@@ -58,6 +60,7 @@ func TestSwiftSupertypes(t *testing.T) {
 }
 
 func TestSwiftFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     let name: String = "hello"
     var count = 42
@@ -95,6 +98,7 @@ func TestSwiftFields(t *testing.T) {
 }
 
 func TestSwiftParams(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     func bar(s: Svc, x: Int) {}
 }`)
@@ -139,6 +143,7 @@ func TestSwiftParams(t *testing.T) {
 }
 
 func TestSwiftCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     func bar() {
         svc.run()
@@ -188,6 +193,7 @@ func TestSwiftCall(t *testing.T) {
 }
 
 func TestSwiftNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     func bar() {
         let s = Svc()
@@ -237,6 +243,7 @@ func TestSwiftNewExprType(t *testing.T) {
 }
 
 func TestSwiftImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`import Foundation
 import UIKit
 `)

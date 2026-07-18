@@ -4,7 +4,6 @@ import (
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes/lang/csharp"
 	"github.com/winezer0/semantic/tstypes/lang/dart"
-	"github.com/winezer0/semantic/tstypes/lang/golang"
 	"github.com/winezer0/semantic/tstypes/lang/java"
 	"github.com/winezer0/semantic/tstypes/lang/kotlin"
 	"github.com/winezer0/semantic/tstypes/lang/php"
@@ -28,7 +27,6 @@ var nameToSpec = map[string]*langspec.LangSpec{
 	"typescript-types": typescript.TypeScriptSpec(),
 	"csharp-types":     csharp.CSharpSpec(),
 	"dart-types":       dart.DartSpec(),
-	"go-types":         golang.GoSpec(),
 	"kotlin-types":     kotlin.KotlinSpec(),
 	"php-types":        php.PhpSpec(),
 }
@@ -61,7 +59,6 @@ func DefaultProviders(logger *zap.Logger) []*Provider {
 		NewProvider(typescript.TypeScriptSpec(), logger),
 		NewProvider(csharp.CSharpSpec(), logger),
 		NewProvider(dart.DartSpec(), logger),
-		NewProvider(golang.GoSpec(), logger),
 		NewProvider(kotlin.KotlinSpec(), logger),
 		NewProvider(php.PhpSpec(), logger),
 	}

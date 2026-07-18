@@ -127,6 +127,7 @@ func providerWithConcurrentFakeServer(t *testing.T, server *concurrentFakeServer
 // enrichPhaseHover 使用文件级 + hover 级双信号量，均限制为 maxParallel，
 // 因此单文件多节点场景峰值 ≤ maxParallel+1（1 个文件 goroutine + 最多 maxParallel 个 hover goroutine）。
 func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	var sb strings.Builder
 	sb.WriteString("package main\n\n")
@@ -176,6 +177,7 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 // 注意：Enrich 包含多个阶段（hover、call hierarchy 等），每个阶段独立管理文档生命周期，
 // 因此同一文件会在多个阶段中被分别打开/关闭。
 func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	g := graph_memory.New()
 	const nFiles = 4
@@ -229,6 +231,7 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 
 // TestLSPProvider_EnrichDocLifecyclePaired 验证多文件场景下 didOpen/didClose 始终配对。
 func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
+	t.Parallel()
 	repoRoot := t.TempDir()
 	g := graph_memory.New()
 	const nFiles = 8

@@ -74,6 +74,7 @@ func prefixNodesEdges(prefix string, nodes []*basetypes.Node, edges []*basetypes
 // 在多仓库模式下，两个仓库可以共享一个相对路径。languageFiles 必须将文件选择限定在
 // 实际被富化的仓库上——绝不因为相对路径恰好在两个根目录下都存在就为仓库 B 的节点读取仓库 A 的字节。
 func TestEnrich_MultiRepoPathCollisionDoesNotContaminate(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	// Both repos define pkg/Svc.java + pkg/App.java at the SAME relative

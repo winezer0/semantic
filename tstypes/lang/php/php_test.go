@@ -10,6 +10,7 @@ import (
 )
 
 func TestPhpSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := PhpSpec()
 	if spec.ProviderName != "php-types" {
 		t.Errorf("ProviderName = %q, want php-types", spec.ProviderName)
@@ -20,6 +21,7 @@ func TestPhpSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestPhpSupertypes_ExtendsAndImplements(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Impl extends Svc implements Greeter {
     public function greet(): void {}
@@ -59,6 +61,7 @@ class Impl extends Svc implements Greeter {
 }
 
 func TestPhpFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Foo {
     private string $name;
@@ -99,6 +102,7 @@ class Foo {
 }
 
 func TestPhpParams(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Foo {
     public function bar(string $x, int $y): void {}
@@ -145,6 +149,7 @@ class Foo {
 }
 
 func TestPhpCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Foo {
     public function bar(): void {
@@ -196,6 +201,7 @@ class Foo {
 }
 
 func TestPhpNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Foo {
     public function bar(): void {
@@ -238,6 +244,7 @@ class Foo {
 }
 
 func TestPhpImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 use App\Models\User;
 use App\Services\{Foo, Bar};
@@ -261,6 +268,7 @@ use App\Services\{Foo, Bar};
 }
 
 func TestPhpReturnType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Foo {
     public function bar(): string {
@@ -303,6 +311,7 @@ class Foo {
 }
 
 func TestPhpFieldRef(t *testing.T) {
+	t.Parallel()
 	src := []byte(`<?php
 class Foo {
     public function bar(): void {

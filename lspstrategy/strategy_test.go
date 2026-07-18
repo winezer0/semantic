@@ -12,12 +12,14 @@ import (
 // --- Registry ---
 
 func TestResolve_ReturnsDefaultWhenNoSpecificStrategy(t *testing.T) {
+	t.Parallel()
 	s := Resolve("gopls", "go")
 	require.NotNil(t, s)
 	assert.Equal(t, "default", s.Name())
 }
 
 func TestResolve_ProviderExactMatch(t *testing.T) {
+	t.Parallel()
 	custom := &mockStrategy{name: "clangd-cpp", provider: "clangd", language: "cpp"}
 	Register(custom)
 	defer clearRegistry()
@@ -28,6 +30,7 @@ func TestResolve_ProviderExactMatch(t *testing.T) {
 }
 
 func TestResolve_PriorityProviderExactOverDefault(t *testing.T) {
+	t.Parallel()
 	Register(&mockStrategy{name: "clangd-cpp", provider: "clangd", language: "cpp"})
 	defer clearRegistry()
 
@@ -37,6 +40,7 @@ func TestResolve_PriorityProviderExactOverDefault(t *testing.T) {
 }
 
 func TestResolve_ProviderDefaultFallback(t *testing.T) {
+	t.Parallel()
 	lang := &mockStrategy{name: "lang-go", provider: "", language: "go"}
 	Register(lang)
 	defer clearRegistry()
@@ -47,12 +51,14 @@ func TestResolve_ProviderDefaultFallback(t *testing.T) {
 }
 
 func TestResolve_ReturnsNilWhenNoMatch(t *testing.T) {
+	t.Parallel()
 	clearRegistry()
 	s := Resolve("gopls", "go")
 	assert.Nil(t, s)
 }
 
 func TestRegister(t *testing.T) {
+	t.Parallel()
 	clearRegistry()
 	Register(&DefaultStrategy{})
 	assert.NotNil(t, Resolve("", ""))
@@ -61,10 +67,12 @@ func TestRegister(t *testing.T) {
 // --- DefaultStrategy ---
 
 func TestDefaultStrategy_Name(t *testing.T) {
+	t.Parallel()
 	assert.Equal(t, "default", (&DefaultStrategy{}).Name())
 }
 
 func TestDefaultStrategy_Match(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	assert.True(t, s.Match("", ""))
 	assert.False(t, s.Match("gopls", ""))
@@ -73,6 +81,7 @@ func TestDefaultStrategy_Match(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyReference_Import(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{
 		TargetNode: &basetypes.Node{Kind: basetypes.KindImport},
@@ -81,6 +90,7 @@ func TestDefaultStrategy_ClassifyReference_Import(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyReference_Local(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{
 		TargetNode: &basetypes.Node{Kind: basetypes.KindLocal},
@@ -89,6 +99,7 @@ func TestDefaultStrategy_ClassifyReference_Local(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyReference_MemberOf(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{
 		FromNode:   &basetypes.Node{Kind: basetypes.KindMethod, ID: "pkg.Type.Method"},
@@ -98,6 +109,7 @@ func TestDefaultStrategy_ClassifyReference_MemberOf(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyReference_GenericRef(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{
 		FromNode:   &basetypes.Node{Kind: basetypes.KindFunction},
@@ -107,12 +119,14 @@ func TestDefaultStrategy_ClassifyReference_GenericRef(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyReference_NilTarget(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{TargetNode: nil})
 	assert.Equal(t, basetypes.EdgeKind(""), kind)
 }
 
 func TestDefaultStrategy_BuildClaimSpec(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	spec := s.BuildClaimSpec(ClaimContext{
 		FromNode: &basetypes.Node{ID: "a.go::Foo"},
@@ -128,6 +142,7 @@ func TestDefaultStrategy_BuildClaimSpec(t *testing.T) {
 }
 
 func TestDefaultStrategy_BuildClaimSpec_NilToNode(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	spec := s.BuildClaimSpec(ClaimContext{
 		FromNode: &basetypes.Node{ID: "a.go::Foo"},
@@ -139,11 +154,13 @@ func TestDefaultStrategy_BuildClaimSpec_NilToNode(t *testing.T) {
 }
 
 func TestDefaultStrategy_ShouldPromoteReference(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	assert.False(t, s.ShouldPromoteReference(ReferenceContext{}))
 }
 
 func TestDefaultStrategy_ClassifyTypeRelation_Impl(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyTypeRelation(TypeRelationContext{
 		FromNode: &basetypes.Node{Kind: basetypes.KindType, ID: "pkg.Concrete"},
@@ -153,6 +170,7 @@ func TestDefaultStrategy_ClassifyTypeRelation_Impl(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyTypeRelation_Extends(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyTypeRelation(TypeRelationContext{
 		FromNode: &basetypes.Node{Kind: basetypes.KindType, ID: "pkg.Child"},
@@ -162,6 +180,7 @@ func TestDefaultStrategy_ClassifyTypeRelation_Extends(t *testing.T) {
 }
 
 func TestDefaultStrategy_ClassifyTypeRelation_InterfaceToInterface(t *testing.T) {
+	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyTypeRelation(TypeRelationContext{
 		FromNode: &basetypes.Node{Kind: basetypes.KindInterface, ID: "pkg.ChildIface"},

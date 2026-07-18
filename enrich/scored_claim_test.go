@@ -9,6 +9,7 @@ import (
 )
 
 func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID()
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: stubTarget, Kind: basetypes.EdgeCalls, Line: 12})
@@ -37,6 +38,7 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 }
 
 func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Line: 12})
@@ -61,6 +63,7 @@ func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 }
 
 func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 20})
 

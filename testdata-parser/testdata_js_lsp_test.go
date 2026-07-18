@@ -13,6 +13,10 @@ import (
 )
 
 func TestDataJsLSP(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "js")
 	logger := zap.NewNop()

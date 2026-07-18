@@ -7,6 +7,7 @@ import (
 )
 
 func TestExtractSymbolName(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		symbol string
 		want   string
@@ -54,6 +55,7 @@ func TestExtractSymbolName(t *testing.T) {
 }
 
 func TestExtractTypeFromDocs(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		docs []string

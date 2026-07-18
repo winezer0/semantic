@@ -10,6 +10,7 @@ import (
 )
 
 func TestPythonSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := PythonSpec()
 	if spec.ProviderName != "python-types" {
 		t.Errorf("ProviderName = %q, want python-types", spec.ProviderName)
@@ -20,6 +21,7 @@ func TestPythonSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestPythonSupertypes(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Dog(Animal, Pet):
     pass
 `)
@@ -56,6 +58,7 @@ func TestPythonSupertypes(t *testing.T) {
 }
 
 func TestPythonFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo:
     name = "test"
 
@@ -101,6 +104,7 @@ func TestPythonFields(t *testing.T) {
 }
 
 func TestPythonCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`def main():
     obj.run()
 `)
@@ -149,6 +153,7 @@ func TestPythonCall(t *testing.T) {
 }
 
 func TestPythonNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`def main():
     s = Svc()
 `)
@@ -188,6 +193,7 @@ func TestPythonNewExprType(t *testing.T) {
 }
 
 func TestPythonImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`from app.svc import Svc
 from app.util import helper as h
 `)
@@ -212,6 +218,7 @@ from app.util import helper as h
 }
 
 func TestPythonSupertypes_FiltersObject(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo(object):
     pass
 `)

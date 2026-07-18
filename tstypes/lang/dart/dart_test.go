@@ -9,6 +9,7 @@ import (
 )
 
 func TestDartSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := DartSpec()
 	if spec.ProviderName != "dart-types" {
 		t.Errorf("ProviderName = %q, want dart-types", spec.ProviderName)
@@ -19,6 +20,7 @@ func TestDartSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestDartFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
   final String name = "hello";
   final count = 42;
@@ -56,6 +58,7 @@ func TestDartFields(t *testing.T) {
 }
 
 func TestDartParams(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
   void bar(String s, int x) {}
 }`)
@@ -100,6 +103,7 @@ func TestDartParams(t *testing.T) {
 }
 
 func TestDartCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
   void bar() {
     svc.run();
@@ -149,6 +153,7 @@ func TestDartCall(t *testing.T) {
 }
 
 func TestDartNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
   void bar() {
     var s = Svc();
@@ -189,6 +194,7 @@ func TestDartNewExprType(t *testing.T) {
 }
 
 func TestDartSupertypes(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Impl extends Base implements IFace {
   void run() {}
 }`)
@@ -225,6 +231,7 @@ func TestDartSupertypes(t *testing.T) {
 }
 
 func TestDartReturnType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
   String greet() { return "hi"; }
   void bar() {}

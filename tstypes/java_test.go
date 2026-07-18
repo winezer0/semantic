@@ -27,6 +27,7 @@ public interface Greeter {
 `
 
 func TestJava_DeclaredParamTypeResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
@@ -58,6 +59,7 @@ public class App {
 }
 
 func TestJava_ConstructorInferenceResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
@@ -85,6 +87,7 @@ public class App {
 
 // 跨文件解析必须在多个类型共享名称时遵循导入提示。
 func TestJava_ImportHintDisambiguatesCrossFile(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"other/Svc.java": `package other;
@@ -119,6 +122,7 @@ public class App {
 }
 
 func TestJava_ImplementsAndExtendsSynthesis(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java":     javaSvc,
 		"a/Greeter.java": javaIface,
@@ -156,6 +160,7 @@ public class Impl extends Svc implements Greeter {
 
 // 继承的方法通过合成的 extends 链解析。
 func TestJava_InheritedMethodResolvesThroughExtends(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/Sub.java": `package b;
@@ -190,6 +195,7 @@ public class App {
 
 // this 限定的和字段类型的接收者在类内解析。
 func TestJava_SelfAndFieldReceivers(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
@@ -226,6 +232,7 @@ public class App {
 
 // 重新绑定到不同类型上的接收者降级为未知——引擎必须保持其调用不变，而非猜测。
 func TestJava_AmbiguousReceiverStaysUntouched(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"a/Alt.java": `package a;
@@ -259,6 +266,7 @@ public class App {
 }
 
 func TestJava_EnrichFileScopesToOneFile(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;

@@ -10,6 +10,7 @@ import (
 )
 
 func TestJavaSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := JavaSpec()
 	if spec.ProviderName != "java-types" {
 		t.Errorf("ProviderName = %q, want java-types", spec.ProviderName)
@@ -23,6 +24,7 @@ func TestJavaSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestJavaSupertypes_ExtendsAndImplements(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Dog extends Animal implements Pet, Runnable {}`)
 	grammar := java.GetLanguage()
 	tree, err := prequery.ParseFile(src, grammar)
@@ -64,6 +66,7 @@ func TestJavaSupertypes_ExtendsAndImplements(t *testing.T) {
 }
 
 func TestJavaFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
 		private String name;
 		public int count;
@@ -101,6 +104,7 @@ func TestJavaFields(t *testing.T) {
 }
 
 func TestJavaParams(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
 		void bar(String x, int y) {}
 	}`)
@@ -146,6 +150,7 @@ func TestJavaParams(t *testing.T) {
 }
 
 func TestJavaCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
 		void bar() {
 			obj.run();
@@ -196,6 +201,7 @@ func TestJavaCall(t *testing.T) {
 }
 
 func TestJavaImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`import java.util.List;
 import java.util.Map;
 `)
@@ -220,6 +226,7 @@ import java.util.Map;
 }
 
 func TestJavaLocalBinding(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
 		void bar() {
 			String x = "hello";

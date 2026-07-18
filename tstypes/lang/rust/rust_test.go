@@ -10,6 +10,7 @@ import (
 )
 
 func TestRustSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := RustSpec()
 	if spec.ProviderName != "rust-types" {
 		t.Errorf("ProviderName = %q, want rust-types", spec.ProviderName)
@@ -20,6 +21,7 @@ func TestRustSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestRustSupertypes_ImplTrait(t *testing.T) {
+	t.Parallel()
 	src := []byte(`impl Greeter for Widget {
     fn greet(&self) {}
 }`)
@@ -53,6 +55,7 @@ func TestRustSupertypes_ImplTrait(t *testing.T) {
 }
 
 func TestRustTypeDeclName_ImplItem(t *testing.T) {
+	t.Parallel()
 	src := []byte(`impl MyStruct {
     fn new() -> Self { Self {} }
 }`)
@@ -83,6 +86,7 @@ func TestRustTypeDeclName_ImplItem(t *testing.T) {
 }
 
 func TestRustFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`struct Foo {
     name: String,
     count: u32,
@@ -120,6 +124,7 @@ func TestRustFields(t *testing.T) {
 }
 
 func TestRustNewExprType_StructExpression(t *testing.T) {
+	t.Parallel()
 	src := []byte(`fn main() {
     let s = Svc { count: 0 };
 }`)
@@ -158,6 +163,7 @@ func TestRustNewExprType_StructExpression(t *testing.T) {
 }
 
 func TestRustCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`fn main() {
     s.run();
 }`)
@@ -205,6 +211,7 @@ func TestRustCall(t *testing.T) {
 }
 
 func TestRustImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`use crate::engine::Svc;
 use crate::greeter::Greeter;
 `)

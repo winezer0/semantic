@@ -62,6 +62,7 @@ func Greet() {
 }
 
 func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
@@ -134,6 +135,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 }
 
 func TestExternals_DepInModuleCacheGetsModuleNode(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	t.Setenv("GOFLAGS", "-mod=mod")
 
@@ -199,6 +201,7 @@ func Use() *packages.Config {
 }
 
 func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
@@ -250,6 +253,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 }
 
 func TestExternals_ClaimsFuzzyStubByLineAndName(t *testing.T) {
+	t.Parallel()
 	// 解析器对无法分类的外部接收者方法调用（如 os.Stdout.Write）
 	// 会发出 UNRS::*.Method 格式的存根。模糊认领路径通过
 	// (行号, 尾部名称) 匹配，确保存根不会与真实外部节点共存。
@@ -308,6 +312,7 @@ func Write() {
 }
 
 func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
+	t.Parallel()
 	// 保守性检查：如果 stub 边在不同行，模糊认领必须不匹配——
 	// 否则会破坏同名但无关的出边。
 	root := resolvedTempDir(t)
@@ -345,6 +350,7 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 }
 
 func TestIsCanonicalUnresolvedTarget(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		target string
@@ -387,6 +393,7 @@ func TestIsCanonicalUnresolvedTarget(t *testing.T) {
 }
 
 func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		target string
@@ -437,6 +444,7 @@ func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
 }
 
 func TestStubTargetTrailingNameMatches_CanonicalOnly(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		target string
@@ -479,6 +487,7 @@ func TestStubTargetTrailingNameMatches_CanonicalOnly(t *testing.T) {
 }
 
 func TestExternals_SkipsBuiltinsAndUniverseScope(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/builtins")
 	writeFile(t, root, "main.go", `package main
@@ -514,6 +523,7 @@ func Loop(xs []int) int {
 }
 
 func TestExternals_IdempotentOnReEnrich(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 

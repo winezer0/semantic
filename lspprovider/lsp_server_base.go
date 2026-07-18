@@ -58,7 +58,7 @@ var DefaultGoLSPServers = []semtypes.LSPProviderConfig{
 			Enabled:  true,
 		},
 		Command:     "gopls",
-		Args:        []string{"-remote=auto"},
+		Args:        nil,
 		Languages:   []string{"go"},
 		Extensions:  []string{".go"},
 		LanguageIDs: map[string]string{".go": "go"},

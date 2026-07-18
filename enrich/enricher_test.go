@@ -10,6 +10,7 @@ import (
 )
 
 func TestConfirmEdge(t *testing.T) {
+	t.Parallel()
 	e := &basetypes.Edge{
 		From:            "a.go::Foo",
 		To:              "b.go::Bar",
@@ -26,6 +27,7 @@ func TestConfirmEdge(t *testing.T) {
 }
 
 func TestAddSemanticEdge(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
@@ -43,6 +45,7 @@ func TestAddSemanticEdge(t *testing.T) {
 }
 
 func TestRefuteEdge(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
@@ -56,6 +59,7 @@ func TestRefuteEdge(t *testing.T) {
 }
 
 func TestFindMatchingEdge(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
@@ -69,6 +73,7 @@ func TestFindMatchingEdge(t *testing.T) {
 }
 
 func TestEnrichNodeMeta(t *testing.T) {
+	t.Parallel()
 	n := &basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo"}
 
 	EnrichNodeMeta(n, "semantic_type", "func() error", "test")
@@ -78,6 +83,7 @@ func TestEnrichNodeMeta(t *testing.T) {
 }
 
 func TestNodesByLanguage(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", Language: "go"})
 	g.AddNode(&basetypes.Node{ID: "b.ts::Bar", Kind: basetypes.KindFunction, Name: "Bar", Language: "typescript"})

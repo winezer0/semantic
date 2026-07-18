@@ -29,6 +29,7 @@ end
 
 // Ruby 没有注解也没有名称绑定导入——构造函数推断加上仓库唯一名称解析处理跨文件情况。
 func TestRuby_ConstructorInferenceResolvesCrossFile(t *testing.T) {
+	t.Parallel()
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
@@ -59,6 +60,7 @@ end
 
 // self 限定的调用和 `@ivar = Const.new` 接收者在类内解析。
 func TestRuby_SelfAndIvarReceivers(t *testing.T) {
+	t.Parallel()
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
@@ -93,6 +95,7 @@ end
 }
 
 func TestRuby_SuperclassExtendsSynthesis(t *testing.T) {
+	t.Parallel()
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
@@ -117,6 +120,7 @@ end
 
 // `include M` 混入一个模块——模块索引为包节点，引擎仍然基于它建立 implements 边。
 func TestRuby_IncludeModuleImplementsSynthesis(t *testing.T) {
+	t.Parallel()
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/greeter.rb": `module Greeter
@@ -146,6 +150,7 @@ end
 }
 
 func TestRuby_AmbiguousReceiverStaysUntouched(t *testing.T) {
+	t.Parallel()
 	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,

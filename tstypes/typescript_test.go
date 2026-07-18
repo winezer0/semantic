@@ -18,6 +18,7 @@ const tsSvc = `export class Svc {
 `
 
 func TestTypeScript_DeclaredTypeResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
@@ -43,6 +44,7 @@ export class App {
 }
 
 func TestTypeScript_ConstructorInferenceResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
@@ -66,6 +68,7 @@ export function main(): void {
 
 // 两个同名类：相对导入提示必须选择正确的那个。
 func TestTypeScript_ImportHintDisambiguates(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts":   tsSvc,
 		"other/svc.ts": tsSvc,
@@ -88,6 +91,7 @@ export function main(): void {
 }
 
 func TestTypeScript_ImplementsAndExtendsSynthesis(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/iface.ts": `export interface Greeter {
@@ -124,6 +128,7 @@ export class Impl extends Svc implements Greeter {
 
 // this 限定的调用和类型化的类字段在类内解析。
 func TestTypeScript_SelfAndFieldReceivers(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
@@ -158,6 +163,7 @@ export class App {
 
 // JavaScript 文件（无注解）仍然通过 JS 语法确定构造函数推断的接收者。
 func TestTypeScript_JavaScriptConstructorInference(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.js": `export class Svc {
   run() {
@@ -184,6 +190,7 @@ export function main() {
 }
 
 func TestTypeScript_AmbiguousReceiverStaysUntouched(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/alt.ts": `export class Alt {

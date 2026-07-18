@@ -10,6 +10,7 @@ import (
 )
 
 func TestCSharpSpec_ReturnsValidSpec(t *testing.T) {
+	t.Parallel()
 	spec := CSharpSpec()
 	if spec.ProviderName != "csharp-types" {
 		t.Errorf("ProviderName = %q, want csharp-types", spec.ProviderName)
@@ -20,6 +21,7 @@ func TestCSharpSpec_ReturnsValidSpec(t *testing.T) {
 }
 
 func TestCSharpSupertypes_BaseList(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Impl : Svc, IGreeter {
     public void Greet() {}
 }`)
@@ -58,6 +60,7 @@ func TestCSharpSupertypes_BaseList(t *testing.T) {
 }
 
 func TestCSharpSupertypes_InterfaceExtends(t *testing.T) {
+	t.Parallel()
 	src := []byte(`interface IDerived : IBase {
     void Foo();
 }`)
@@ -92,6 +95,7 @@ func TestCSharpSupertypes_InterfaceExtends(t *testing.T) {
 }
 
 func TestCSharpFields(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     private string name;
     public int Count { get; set; }
@@ -130,6 +134,7 @@ func TestCSharpFields(t *testing.T) {
 }
 
 func TestCSharpCall(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     void Bar() {
         obj.Run();
@@ -179,6 +184,7 @@ func TestCSharpCall(t *testing.T) {
 }
 
 func TestCSharpNewExprType(t *testing.T) {
+	t.Parallel()
 	src := []byte(`class Foo {
     void Bar() {
         var s = new Svc();
@@ -219,6 +225,7 @@ func TestCSharpNewExprType(t *testing.T) {
 }
 
 func TestCSharpImports(t *testing.T) {
+	t.Parallel()
 	src := []byte(`using System.Collections.Generic;
 using Alias = System.Collections.List;
 using static System.Math;

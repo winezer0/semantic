@@ -10,6 +10,7 @@ import (
 )
 
 func TestMatchNodeByFileLine(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	// TODO Graph中还有旧的 ID格式
 	g.AddNode(&basetypes.Node{
@@ -62,6 +63,7 @@ func TestMatchNodeByFileLine(t *testing.T) {
 }
 
 func TestMatchNodeByQualName(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
 		ID: "main.go::Foo", Kind: basetypes.KindFunction, Name: "Foo",
@@ -77,6 +79,7 @@ func TestMatchNodeByQualName(t *testing.T) {
 }
 
 func TestMatchNodeByNameInFile(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
 		ID: "main.go::Foo", Kind: basetypes.KindFunction, Name: "Foo",
@@ -92,6 +95,7 @@ func TestMatchNodeByNameInFile(t *testing.T) {
 }
 
 func TestParseGortexID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		id       string
 		wantFile string
@@ -110,6 +114,7 @@ func TestParseGortexID(t *testing.T) {
 }
 
 func TestNormalizeFilePath(t *testing.T) {
+	t.Parallel()
 	result := NormalizeFilePath("/home/user/repo/pkg/foo.go", "/home/user/repo")
 	assert.Equal(t, "pkg/foo.go", result)
 }

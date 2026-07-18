@@ -7,6 +7,7 @@ import (
 )
 
 func TestSymbolMap(t *testing.T) {
+	t.Parallel()
 	m := NewSymbolMap()
 
 	m.Add("scip::Foo", "main.go::Foo")

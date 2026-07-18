@@ -14,6 +14,7 @@ import (
 )
 
 func TestSCIPProtobufRoundTrip(t *testing.T) {
+	t.Parallel()
 	index := &scipclient.SCIPIndex{
 		Documents: []scipclient.SCIPDocument{
 			{
@@ -67,6 +68,7 @@ func TestSCIPProtobufRoundTrip(t *testing.T) {
 }
 
 func TestSCIPJSONParsing(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	jsonFile := filepath.Join(tmpDir, "index.scip")
 
@@ -106,6 +108,7 @@ func TestSCIPJSONParsing(t *testing.T) {
 }
 
 func TestEnrichFromIndex(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, logger)
 
@@ -178,6 +181,7 @@ func TestEnrichFromIndex(t *testing.T) {
 // TestEnrichFromIndex_DefinitionsOnly 验证 C# / .NET 覆盖率辅助快速路径：
 // 定义被映射（覆盖统计），但引用边通道被跳过，因此无边被确认或添加。
 func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-dotnet", nil, []string{"csharp"}, 120, zap.NewNop()).
 		WithDefinitionsOnly()
 
@@ -218,6 +222,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 
 // TestEnrichFromIndex_CallsEdgeConfirmation 验证 SCIP 通过精确行匹配确认 calls 边。
 func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -262,6 +267,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 
 // TestEnrichFromIndex_ImplementsRelationship 验证 SCIP 通过 relationships 生成 implements 边。
 func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -312,6 +318,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 
 // TestEnrichFromIndex_NewCallsEdge 验证 SCIP 在无预存边时新增 calls 边。
 func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -348,6 +355,7 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 
 // TestClaimSCIPEdge_LineMismatch 验证 claimSCIPEdge 在行号不匹配时不确认边。
 func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{
 		From: "from", To: "to", Kind: basetypes.EdgeCalls,
@@ -364,6 +372,7 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 
 // TestClaimSCIPEdge_AmbiguousTopScore 验证同分候选不唯一时不确认边。
 func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{
 		From: "from", To: "UNRS::pkg1::Foo", Kind: basetypes.EdgeCalls,
@@ -385,6 +394,7 @@ func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 
 // TestEnrichFromIndex_CallRoleEdge 验证 SCIP SymbolRoles_Call 生成 calls 边。
 func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -418,6 +428,7 @@ func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 
 // TestEnrichFromIndex_TypeRoleEdge 验证 SCIP SymbolRoles_Type 生成 references 边（类型引用）。
 func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -451,6 +462,7 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 
 // TestEnrichFromIndex_ImplementationRoleEdge 验证 SCIP SymbolRoles_Implementation 生成 implements 边。
 func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -483,6 +495,7 @@ func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 
 // TestEnrichFromIndex_InterfaceMethodDeclarationCall 验证接口方法调用在 Declaration 角色下仍生成 calls 边。
 func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
+	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
 
 	g := graph_memory.New()
@@ -517,6 +530,7 @@ func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 
 // TestInferEdgeKindFromRoles 验证 inferEdgeKindFromRoles 根据 SymbolRoles 返回正确的边类型。
 func TestInferEdgeKindFromRoles(t *testing.T) {
+	t.Parallel()
 	testCases := []struct {
 		name        string
 		symbolRoles int32

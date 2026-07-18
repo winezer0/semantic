@@ -45,6 +45,7 @@ func (m *mockProvider) EnrichFile(g memstore.Store, repoRoot, filePath string) (
 }
 
 func TestManager_EnrichAll(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	cfg := semtypes.Config{
 		Enabled: true,
@@ -72,6 +73,7 @@ func TestManager_EnrichAll(t *testing.T) {
 }
 
 func TestManager_PrioritySelection(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	cfg := semtypes.Config{
 		Enabled: true,
@@ -115,6 +117,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 }
 
 func TestManager_UnavailableProvider(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	cfg := semtypes.Config{
 		Enabled: true,
@@ -138,6 +141,7 @@ func TestManager_UnavailableProvider(t *testing.T) {
 }
 
 func TestManager_Disabled(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	cfg := semtypes.Config{Enabled: false}
 
@@ -156,6 +160,7 @@ func TestManager_Disabled(t *testing.T) {
 }
 
 func TestManager_Close(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	cfg := semtypes.Config{Enabled: true}
 
@@ -169,6 +174,7 @@ func TestManager_Close(t *testing.T) {
 }
 
 func TestManager_Stats(t *testing.T) {
+	t.Parallel()
 	logger := zap.NewNop()
 	cfg := semtypes.Config{
 		Enabled: true,

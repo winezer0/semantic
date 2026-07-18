@@ -14,6 +14,10 @@ import (
 // TestDataGoSCIP 使用 testdata/go 测试 scip-go
 // 将测试数据拷贝到临时目录(原目录已有 go.mod),保持 module 结构完整
 func TestDataGoSCIP(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
 	tmpDir, err := os.MkdirTemp("", "scip-go-test-*")
 	if err != nil {
 		t.Fatal(err)

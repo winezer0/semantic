@@ -30,6 +30,7 @@ func wantModuleNodeID(lang, modulePath string) string {
 }
 
 func TestParseSCIPExternalSymbol(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		symbol     string
@@ -89,6 +90,7 @@ func TestParseSCIPExternalSymbol(t *testing.T) {
 }
 
 func TestExtractModuleFromSCIPSymbol(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		symbol string
@@ -108,6 +110,7 @@ func TestExtractModuleFromSCIPSymbol(t *testing.T) {
 }
 
 func TestExternalNodeID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		lang    string
@@ -136,6 +139,7 @@ func TestExternalNodeID(t *testing.T) {
 }
 
 func TestModuleNodeID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		lang       string
@@ -153,6 +157,7 @@ func TestModuleNodeID(t *testing.T) {
 }
 
 func TestKindForExternalSymbol(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		symName    string
@@ -181,6 +186,7 @@ func TestKindForExternalSymbol(t *testing.T) {
 }
 
 func TestExternalFilePath(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		lang    string
@@ -199,6 +205,7 @@ func TestExternalFilePath(t *testing.T) {
 }
 
 func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	symbol := "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo()."
@@ -240,6 +247,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 }
 
 func TestEnsureExternalNode_Idempotent(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	symbol := "scip-python pypi requests 2.31.0 requests.Session.send()."
@@ -264,6 +272,7 @@ func TestEnsureExternalNode_Idempotent(t *testing.T) {
 }
 
 func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	// Go 外部符号
@@ -292,6 +301,7 @@ func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
 }
 
 func TestEnsureExternalNode_InvalidSymbolReturnsEmpty(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	// 无效符号返回空字符串
@@ -304,6 +314,7 @@ func TestEnsureExternalNode_InvalidSymbolReturnsEmpty(t *testing.T) {
 }
 
 func TestEnsureModuleNode(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	mid := ensureModuleNode(g, "github.com/foo/bar", "go", "scip-go")
@@ -321,6 +332,7 @@ func TestEnsureModuleNode(t *testing.T) {
 }
 
 func TestEnsureModuleNode_Idempotent(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 
 	mid1 := ensureModuleNode(g, "lodash", "typescript", "scip-typescript")
@@ -331,12 +343,14 @@ func TestEnsureModuleNode_Idempotent(t *testing.T) {
 }
 
 func TestEnsureModuleNode_EmptyPathReturnsEmpty(t *testing.T) {
+	t.Parallel()
 	g := graph_memory.New()
 	assert.Empty(t, ensureModuleNode(g, "", "go", "scip-go"))
 	assert.Empty(t, g.AllNodes())
 }
 
 func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
+	t.Parallel()
 	// 验证 JVM 生态语言的外部符号也能正确处理
 	g := graph_memory.New()
 
@@ -358,6 +372,7 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 }
 
 func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {
+	t.Parallel()
 	// Python 类名（如 flask.Flask.）不含 "()."，因此 kindForExternalSymbol
 	// 会走退路返回 KindFunction。这是当前已知的合理限制。
 	g := graph_memory.New()
@@ -373,6 +388,7 @@ func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {
 }
 
 func TestEnsureExternalNode_CSharpFieldHasTypeKind(t *testing.T) {
+	t.Parallel()
 	// C# 属性/字段含 "#" 符号，应推断为 KindType
 	g := graph_memory.New()
 

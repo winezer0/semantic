@@ -17,6 +17,7 @@ const pySvc = `class Svc:
 `
 
 func TestPython_AnnotatedParamResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/main.py": `from app.svc import Svc
@@ -41,6 +42,7 @@ def handle(s: Svc):
 
 // `s = Svc()` 是基于约定的构造函数推断——它必须仅在 Svc 解析为真实类节点时触发。
 func TestPython_ConstructorInferenceResolvesCall(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/main.py": `from app.svc import Svc
@@ -64,6 +66,7 @@ def main():
 
 // 首字母大写的工厂函数（不是类）不得确定接收者类型。
 func TestPython_CapitalizedFactoryDoesNotGround(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/util.py": `def Build():
     return object()
@@ -85,6 +88,7 @@ def main():
 }
 
 func TestPython_ImportHintDisambiguates(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py":   pySvc,
 		"other/svc.py": pySvc,
@@ -108,6 +112,7 @@ def main():
 }
 
 func TestPython_BaseClassExtendsSynthesis(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/sub.py": `from app.svc import Svc
@@ -133,6 +138,7 @@ class Sub(Svc):
 
 // self 限定的调用和 `self.x = Svc()` 字段在类内解析。
 func TestPython_SelfAndFieldReceivers(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/app.py": `from app.svc import Svc
@@ -165,6 +171,7 @@ class App:
 }
 
 func TestPython_AmbiguousReceiverStaysUntouched(t *testing.T) {
+	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/alt.py": `class Alt:
