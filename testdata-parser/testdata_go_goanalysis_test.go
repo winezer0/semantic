@@ -15,7 +15,6 @@ import (
 )
 
 func TestDataGoAnalysis(t *testing.T) {
-	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
 	}
@@ -104,13 +103,13 @@ func TestDataGoAnalysis(t *testing.T) {
 
 	assertEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/interface_impl.go", FromKind: basetypes.KindType,
-		ToName:   "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
-		Kind:     basetypes.EdgeImplements,
+		ToName: "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
+		Kind: basetypes.EdgeImplements,
 	})
 	assertEdge(t, g, edgeMatch{
 		FromName: "VulnChild", FromFile: "common/vuln_child.go", FromKind: basetypes.KindType,
-		ToName:   "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
-		Kind:     basetypes.EdgeImplements,
+		ToName: "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
+		Kind: basetypes.EdgeImplements,
 	})
 
 	// === 问题1+3 修复验证：链式调用外部符号正确解析为 NODE:: 前缀 ===

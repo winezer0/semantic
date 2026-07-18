@@ -2,6 +2,7 @@ package lspprovider
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
@@ -35,56 +36,79 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLoca
 		targets = append(targets, enrichTarget{node: fromNode, edge: e})
 	}
 
-	for _, t := range targets {
-		handle, err := p.AcquireDoc(absRoot, t.edge.SourceFile)
-		if err != nil {
-			continue
-		}
-		src := p.GetSource(absRoot, t.edge.SourceFile)
-
-		// 提取符号名称
-		name := basetypes.UnresolvedName(t.edge.To)
-		if strings.HasPrefix(name, "*.") {
-			name = name[2:]
-		}
-
-		searchName := ExtractSymbolName(name)
-
-		col := identifierColumn(src, t.edge.Line, searchName, 0)
-		defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
-		_ = p.ReleaseDoc(handle)
-
-		if p.logger != nil {
-			p.logger.Sugar().Debugw("Definition fallback", "file", t.edge.SourceFile, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)
-		}
-
-		if err != nil || len(defs) == 0 {
-			continue
-		}
-
-		// 映射定义位置到图节点
-		for _, def := range defs {
-			defNode := loc.matchLocation(absRoot, def)
-			if defNode == nil {
-				continue
-			}
-
-			// 找到目标节点，升级边
-			// 先删除旧的未决边
-			g.RemoveEdge(t.edge.From, t.edge.To, t.edge.Kind)
-
-			// 添加新的精确边
-			existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
-			if existing != nil {
-				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdge(existing, p.Name())
-					result.EdgesConfirmed++
-				}
-			} else {
-				enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name())
-				result.EdgesAdded++
-			}
-			break // 假设第一个定义就是准确的
-		}
+	if len(targets) == 0 {
+		return
 	}
+
+	// 并发执行 LSP 查询，图写入操作串行化
+	maxParallel := p.maxParallel
+	if maxParallel <= 0 {
+		maxParallel = 10
+	}
+	sem := make(chan struct{}, maxParallel)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+
+	for _, t := range targets {
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(t enrichTarget) {
+			defer func() { <-sem; wg.Done() }()
+
+			handle, err := p.AcquireDoc(absRoot, t.edge.SourceFile)
+			if err != nil {
+				return
+			}
+			src := p.GetSource(absRoot, t.edge.SourceFile)
+
+			// 提取符号名称
+			name := basetypes.UnresolvedName(t.edge.To)
+			if strings.HasPrefix(name, "*.") {
+				name = name[2:]
+			}
+
+			searchName := ExtractSymbolName(name)
+
+			col := identifierColumn(src, t.edge.Line, searchName, 0)
+			defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
+			_ = p.ReleaseDoc(handle)
+
+			if p.logger != nil {
+				p.logger.Sugar().Debugw("Definition fallback", "file", t.edge.SourceFile, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)
+			}
+
+			if err != nil || len(defs) == 0 {
+				return
+			}
+
+			// 映射定义位置到图节点（串行化写入）
+			mu.Lock()
+			defer mu.Unlock()
+
+			for _, def := range defs {
+				defNode := loc.matchLocation(absRoot, def)
+				if defNode == nil {
+					continue
+				}
+
+				// 找到目标节点，升级边
+				// 先删除旧的未决边
+				g.RemoveEdge(t.edge.From, t.edge.To, t.edge.Kind)
+
+				// 添加新的精确边
+				existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
+				if existing != nil {
+					if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+						enrich.ConfirmEdge(existing, p.Name())
+						result.EdgesConfirmed++
+					}
+				} else {
+					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name())
+					result.EdgesAdded++
+				}
+				break // 假设第一个定义就是准确的
+			}
+		}(t)
+	}
+	wg.Wait()
 }

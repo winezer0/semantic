@@ -135,7 +135,6 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 }
 
 func TestExternals_DepInModuleCacheGetsModuleNode(t *testing.T) {
-	t.Parallel()
 	root := resolvedTempDir(t)
 	t.Setenv("GOFLAGS", "-mod=mod")
 

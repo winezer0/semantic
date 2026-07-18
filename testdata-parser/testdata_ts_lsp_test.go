@@ -14,10 +14,7 @@ import (
 )
 
 func TestDataTsLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "ts")
 	logger := zap.NewNop()
@@ -27,9 +24,9 @@ func TestDataTsLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-    assertLSPProviderReady(t, mgr, "typescript", absRoot)
+	assertLSPProviderReady(t, mgr, "typescript", absRoot)
 
-    nodes, edges := parseDir(t, repoRoot, "ts")
+	nodes, edges := parseDir(t, repoRoot, "ts")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

@@ -99,11 +99,12 @@ var DefaultJsTsLSPServers = []semtypes.LSPProviderConfig{
 		},
 		Daemon:      true,
 		MaxParallel: 10,
-		//typescript-language-server --version //5.3.0
-		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{
-			Args:         []string{"--version"},
-			ExpectOutput: `regex:\d+\.\d+\.\d+`,
-		}}},
+		// typescript-language-server 通过 LSP 握手（initialize → initialized）验证服务可用性
+		HealthCheck: []semtypes.HealthCheckSpec{{
+			Strategy: semtypes.HealthCheckLSP,
+			CMD:      &semtypes.CMDHealthCheckSpec{Args: []string{"--stdio"}},
+			LSP:      &semtypes.LSPHealthCheckSpec{ProjectConfigFiles: []string{"tsconfig.json", "jsconfig.json"}},
+		}},
 	},
 	{
 		// tsgo：Go原生实现的轻量TS编译器LSP

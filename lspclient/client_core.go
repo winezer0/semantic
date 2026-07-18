@@ -32,6 +32,8 @@ type Client struct {
 	mu          sync.Mutex
 	shutting    bool //客户端关闭中
 	closed      bool //客户端已关闭
+	writeMu     sync.Mutex // 保护 stdin 帧写入的串行化，独立于 mu 避免死锁
+	writeMu     sync.Mutex // 保护 stdin 帧写入的串行化，独立于 mu 避免死锁
 	notifMu     sync.RWMutex
 	notifMap    map[string]NotificationHandler
 	reqMu       sync.RWMutex
@@ -196,9 +198,8 @@ func (c *Client) Shutdown() error {
 	if !c.closed {
 		c.closed = true
 		close(c.done)
-		if sendsShutdown {
-			_ = c.stdin.Close()
-		}
+		// 关闭 stdin 以解除可能阻塞在 Write 的 send 协程
+		_ = c.stdin.Close()
 	}
 	c.mu.Unlock()
 
@@ -209,16 +210,25 @@ func (c *Client) Shutdown() error {
 }
 
 // send 以 LSP Content-Length 帧格式发送消息。
+// 使用独立 writeMu 锁序列化帧写入，不与 closed 检查共享 mu 锁，
+// 避免 tcp/pipe 写阻塞时堵塞其他 goroutine 的 closed 检查。
 func (c *Client) send(msg any) error {
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}
+
+	// 快速检查连接状态
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.closed {
+		c.mu.Unlock()
 		return fmt.Errorf("client is closed")
 	}
+	c.mu.Unlock()
+
+	// 帧写入序列化（独立锁，不在 closed 锁内阻塞）
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	if _, err := io.WriteString(c.stdin, fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))); err != nil {
 		return err
 	}

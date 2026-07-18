@@ -164,7 +164,6 @@ func newPipedClient(t *testing.T) (client *lspclient.Client, serverIn *bufio.Rea
 
 // TestLSPProvider_EnrichesNodeMetaFromHover 验证 hover 阶段能正确将 semantic_type 写入节点元数据。
 func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
-	t.Parallel()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(repoRoot, "main.go"),

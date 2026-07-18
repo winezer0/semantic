@@ -13,10 +13,7 @@ import (
 )
 
 func TestDataJsLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "js")
 	logger := zap.NewNop()
@@ -26,9 +23,9 @@ func TestDataJsLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-    assertLSPProviderReady(t, mgr, "javascript", absRoot)
+	assertLSPProviderReady(t, mgr, "javascript", absRoot)
 
-    nodes, edges := parseDir(t, repoRoot, "js")
+	nodes, edges := parseDir(t, repoRoot, "js")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

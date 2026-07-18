@@ -14,10 +14,7 @@ import (
 )
 
 func TestDataKotlinLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "kotlin")
 	logger := zap.NewNop()
@@ -27,9 +24,9 @@ func TestDataKotlinLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-    assertLSPProviderReady(t, mgr, "kotlin", absRoot)
+	assertLSPProviderReady(t, mgr, "kotlin", absRoot)
 
-    nodes, edges := parseDir(t, repoRoot, "kotlin")
+	nodes, edges := parseDir(t, repoRoot, "kotlin")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

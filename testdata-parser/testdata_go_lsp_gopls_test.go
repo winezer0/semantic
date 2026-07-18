@@ -14,10 +14,7 @@ import (
 )
 
 func TestDataGoLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "go")
 	logger := zap.NewNop()
@@ -96,20 +93,20 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 		fn := basetypes.ParseUnifiedNodeID(e.From)
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		removed = append(removed, map[string]interface{}{
-			"from":        e.From,
-			"to":          e.To,
-			"from_name":   fn.Name,
-			"from_file":   fn.FilePath,
-			"from_kind":   fn.NodeKind,
-			"to_name":     tn.Name,
-			"to_file":     tn.FilePath,
-			"to_kind":     tn.NodeKind,
-			"to_source":   e.Source,
-			"kind":        e.Kind,
-			"file":        e.SourceFile,
-			"line":        e.Line,
-			"origin":      e.Origin,
-			"confidence":  e.Confidence,
+			"from":          e.From,
+			"to":            e.To,
+			"from_name":     fn.Name,
+			"from_file":     fn.FilePath,
+			"from_kind":     fn.NodeKind,
+			"to_name":       tn.Name,
+			"to_file":       tn.FilePath,
+			"to_kind":       tn.NodeKind,
+			"to_source":     e.Source,
+			"kind":          e.Kind,
+			"file":          e.SourceFile,
+			"line":          e.Line,
+			"origin":        e.Origin,
+			"confidence":    e.Confidence,
 			"is_unresolved": basetypes.IsUnresolvedTarget(e.To),
 		})
 	}

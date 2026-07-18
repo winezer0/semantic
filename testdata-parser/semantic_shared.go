@@ -141,6 +141,15 @@ func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absR
 	t.Skipf("no LSP provider registered for language %s", lang)
 }
 
+// skipUnlessLSPEnabled 默认跳过 LSP 集成测试，仅当 TEST_LSP=1 时执行。
+// LSP 测试依赖外部二进制启动，执行缓慢（通常 30s-15min），不适合常规 CI。
+func skipUnlessLSPEnabled(t *testing.T) {
+	t.Helper()
+	if os.Getenv("TEST_LSP") == "" {
+		t.Skip("LSP tests disabled; set TEST_LSP=1 to run")
+	}
+}
+
 // ===================== ID-format-agnostic 匹配 =====================
 
 type edgeMatch struct {

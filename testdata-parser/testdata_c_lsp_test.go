@@ -13,10 +13,7 @@ import (
 )
 
 func TestDataCLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "c")
 	logger := zap.NewNop()
@@ -26,9 +23,9 @@ func TestDataCLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-    assertLSPProviderReady(t, mgr, "c", absRoot)
+	assertLSPProviderReady(t, mgr, "c", absRoot)
 
-    nodes, edges := parseDir(t, repoRoot, "c")
+	nodes, edges := parseDir(t, repoRoot, "c")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

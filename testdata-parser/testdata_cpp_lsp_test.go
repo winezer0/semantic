@@ -13,10 +13,7 @@ import (
 )
 
 func TestDataCppLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "cpp")
 	logger := zap.NewNop()
@@ -26,9 +23,9 @@ func TestDataCppLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-    assertLSPProviderReady(t, mgr, "cpp", absRoot)
+	assertLSPProviderReady(t, mgr, "cpp", absRoot)
 
-    nodes, edges := parseDir(t, repoRoot, "cpp")
+	nodes, edges := parseDir(t, repoRoot, "cpp")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 

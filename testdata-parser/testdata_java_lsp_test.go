@@ -14,10 +14,7 @@ import (
 )
 
 func TestDataJavaLSP(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("skipping integration test in short mode")
-	}
+	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "java")
 	logger := zap.NewNop()
@@ -27,9 +24,9 @@ func TestDataJavaLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-    assertLSPProviderReady(t, mgr, "java", absRoot)
+	assertLSPProviderReady(t, mgr, "java", absRoot)
 
-    nodes, edges := parseDir(t, repoRoot, "java")
+	nodes, edges := parseDir(t, repoRoot, "java")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(g.AllEdges())
 
