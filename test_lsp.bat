@@ -1,0 +1,3 @@
+@echo off
+set TEST_LSP=1
+go test -count=1 -timeout=5m ./testdata-parser/...

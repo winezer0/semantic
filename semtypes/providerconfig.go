@@ -79,6 +79,9 @@ type LSPProviderConfig struct {
 	// HealthCheck 健康检查检测项列表。空时走默认三级级联探测。
 	// 示例：[]{Args: "version", ExpectOutput: "gopls"}
 	HealthCheck []HealthCheckSpec `mapstructure:"health_check" yaml:"health_check,omitempty"`
+	// DependsOn 该 LSP 依赖的其他二进制及其验证参数列表。
+	// HealthCheck 会先逐个执行 exec.Command(dep, args...)，全部 exit 0 才继续后续检查。
+	DependsOn []CMDHealthCheckSpec `mapstructure:"depends_on" yaml:"depends_on,omitempty"`
 	// Preflights 声明该 Provider 启动前需要的预检任务名称列表。
 	// 按照列表顺序依次执行。
 	Preflights []string `mapstructure:"preflights" yaml:"preflights,omitempty"`

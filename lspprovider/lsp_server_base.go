@@ -99,7 +99,8 @@ var DefaultJsTsLSPServers = []semtypes.LSPProviderConfig{
 		},
 		Daemon:      true,
 		MaxParallel: 10,
-		// typescript-language-server 通过 LSP 握手（initialize → initialized）验证服务可用性
+		// typescript-language-server 依赖 tsserver 提供底层 TypeScript 语义分析
+		DependsOn: []semtypes.CMDHealthCheckSpec{{Command: "tsserver", Args: []string{"--version"}}},
 		HealthCheck: []semtypes.HealthCheckSpec{{
 			Strategy: semtypes.HealthCheckLSP,
 			CMD:      &semtypes.CMDHealthCheckSpec{Args: []string{"--stdio"}},

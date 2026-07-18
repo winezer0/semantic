@@ -14,6 +14,9 @@ import (
 )
 
 func TestDataJavaLSP(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "java")

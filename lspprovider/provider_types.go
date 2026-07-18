@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"sync"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/winezer0/semantic/health"
+	"github.com/winezer0/semantic/health/cmdcheck"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
@@ -142,6 +144,16 @@ func (p *Provider) Available() bool {
 func (p *Provider) HealthCheck(absRoot string) error {
 	if _, err := exec.LookPath(p.command); err != nil {
 		return err
+	}
+	// 检查依赖二进制是否真实可用（走 CMDHealthCheckSpec 流程，支持黑白名单关键字匹配）
+	for _, dep := range p.spec.DependsOn {
+		args := dep.Args
+		if len(args) == 0 {
+			args = []string{"--version"}
+		}
+		if err := cmdcheck.TryRunCmd(dep.Command, args, dep.ExpectOutput, dep.UnexpectedOutput, 3*time.Second); err != nil {
+			return fmt.Errorf("dependency %q not functional: %w", dep.Command, err)
+		}
 	}
 	return health.Check(p.command, p.healthChecks, absRoot)
 }

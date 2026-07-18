@@ -33,7 +33,6 @@ type Client struct {
 	shutting    bool //客户端关闭中
 	closed      bool //客户端已关闭
 	writeMu     sync.Mutex // 保护 stdin 帧写入的串行化，独立于 mu 避免死锁
-	writeMu     sync.Mutex // 保护 stdin 帧写入的串行化，独立于 mu 避免死锁
 	notifMu     sync.RWMutex
 	notifMap    map[string]NotificationHandler
 	reqMu       sync.RWMutex
