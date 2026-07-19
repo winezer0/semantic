@@ -228,7 +228,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
 	assert.Equal(t, true, node.Meta[basetypes.MetaIsExternal])
-	assert.Equal(t, "scip", node.Meta[basetypes.MetaOrigin])
+	assert.Equal(t, "scip-go", node.Meta[basetypes.MetaSemanticSource])
 	assert.Equal(t, symbol, node.Meta[basetypes.MetaSCIPSymbol])
 
 	// 验证模块节点

@@ -65,7 +65,7 @@ func RefuteEdge(g memstore.Store, e *basetypes.Edge) bool {
 // 来源标识统一标记为LSP可信等级（详情见 ConfirmEdge 函数）。
 // 如果目标为 UNRS 占位符,拒绝创建边并返回 nil,避免 UNRS 泄漏。
 func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind, filePath string, line int, provider string) *basetypes.Edge {
-	if basetypes.IsUnresolvedTarget(to) {
+	if from == "" || basetypes.IsUnresolvedTarget(to) {
 		return nil
 	}
 	e := &basetypes.Edge{

@@ -38,8 +38,6 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 		p.enrichPhaseHover(g, absRoot, metrics)
 	}()
 	wg.Wait()
-	result.NodesEnriched = metrics.enriched
-	result.SymbolsCovered = metrics.enriched
 
 	// 阶段 2: 实现关系——为 interface 类型节点查询 implementations
 	wg.Add(1)
@@ -92,6 +90,9 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 	}()
 	wg.Wait()
 
+	// Aggregate metrics from all phases
+	result.NodesEnriched = metrics.enriched
+	result.SymbolsCovered = metrics.enriched
 	if result.SymbolsTotal > 0 {
 		result.CoveragePercent = float64(result.SymbolsCovered) / float64(result.SymbolsTotal) * 100
 	}

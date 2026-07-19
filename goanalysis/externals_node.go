@@ -100,7 +100,6 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		recvName := receiverTypeName(sig.Recv().Type())
 		if recvName != "" {
 			meta[basetypes.MetaReceiver] = recvName
-			meta[basetypes.MetaOrigin] = "goanalysis" //TODO 由于删除了Origin字段，此处先存储到Meta中去
 		}
 	}
 
@@ -110,8 +109,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		Name:     obj.Name(),
 		FilePath: externalFilePath(importPath),
 		Language: basetypes.LanguageGo,
-		//Origin:   "goanalysis", //TODO 由于删除了Origin字段，此处不知道会怎么样
-		Meta: meta,
+		Meta:     meta,
 	}
 }
 

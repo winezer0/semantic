@@ -149,6 +149,8 @@ func (c *Client) Call(method string, params any, result any) error {
 	case <-c.done:
 		return fmt.Errorf("LSP server exited")
 	case <-time.After(c.CallTimeout):
+		// Drain the pending channel to prevent goroutine leak if response arrives later
+		go func() { respCh <- nil }()
 		return fmt.Errorf("LSP call %q timed out after %v", method, c.CallTimeout)
 	}
 }
@@ -238,6 +240,9 @@ func (c *Client) send(msg any) error {
 // readResponses 持续读取并分发服务端消息。
 func (c *Client) readResponses() {
 	defer func() {
+		if r := recover(); r != nil {
+			c.logger.Warn("readResponses recovered from panic", zap.Any("recover", r))
+		}
 		select {
 		case <-c.done:
 			return
@@ -249,6 +254,9 @@ func (c *Client) readResponses() {
 			close(c.done)
 		}
 		c.mu.Unlock()
+		// Attempt to restart reading after a short backoff so transient panics don't kill the client permanently
+		time.Sleep(100 * time.Millisecond)
+		go c.readResponses()
 	}()
 	for {
 		contentLength := -1
@@ -261,10 +269,17 @@ func (c *Client) readResponses() {
 			if line == "" {
 				break
 			}
-			if strings.HasPrefix(line, "Content-Length:") {
-				value := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
-				contentLength, _ = strconv.Atoi(value)
+		if strings.HasPrefix(line, "Content-Length:") {
+			value := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
+			n, err := strconv.Atoi(value)
+			if err != nil {
+				c.logger.Warn("invalid Content-Length header, skipping message",
+					zap.String("value", value), zap.Error(err))
+				contentLength = -1
+				break
 			}
+			contentLength = n
+		}
 		}
 		if contentLength < 0 {
 			continue

@@ -81,7 +81,7 @@ const checkTimeout = 8 * time.Second
 // checkLine 执行一次检测并打印实时进度。
 // 格式:  [N/T] name ... (status)
 func checkLine(idx, total int, name string, fn func() (status string, detail string)) providerRow {
-	fmt.Printf("\r\033[K[%d/%d] 检测中: %s ...", idx, total, name)
+	fmt.Printf("\r\033[K[%d/%d] Checking: %s ...", idx, total, name)
 	status, detail := fn()
 	row := providerRow{name: name, status: status}
 	if status == "FAIL" {

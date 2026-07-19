@@ -134,7 +134,7 @@ func (m *Manager) runEnrichForProvider(g memstore2.Store, roots map[string]strin
 	return results
 }
 
-// EnrichFile 针对单个文件变更执行增量语义增强（文件监听自动触发） TODO 可删除
+// EnrichFile 针对单个文件变更执行增量语义增强（文件监听自动触发）
 func (m *Manager) EnrichFile(g memstore2.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	// 全局语义增强总开关关闭 | 未开启监听自动增强，则直接返回不处理
 	if !m.config.Enabled {
@@ -178,6 +178,7 @@ func (m *Manager) EnrichFile(g memstore2.Store, repoRoot, filePath string) (*sem
 			}
 			if primary == nil {
 				primary = res
+				primaryErr = nil
 			}
 			break
 		}

@@ -63,6 +63,11 @@ type Provider struct {
 	progressMu     sync.RWMutex    // 保护 activeProgress 状态的读写锁
 	activeProgress map[string]bool // 记录当前正在运行的后台任务 Token (收到 begin 时添加，收到 end 时删除)
 	readyCond      *sync.Cond      // 条件变量，用于在所有后台任务完成 (activeProgress 为空) 时唤醒等待的协程
+
+	// reconnectDocPath tracks the document path being used by the current request so that
+	// after a reconnect we can ensure this specific document is fully reopened before retrying.
+	// Protected by reconnectMu.
+	reconnectDocPath string
 }
 
 // NewProvider 创建基础 LSP Provider 实例。

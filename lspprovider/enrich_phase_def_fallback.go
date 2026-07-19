@@ -92,7 +92,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLoca
 				}
 
 				// 找到目标节点，升级边
-				// 先删除旧的未决边
+				// 先删除旧的未决边（仅删除一次）
 				g.RemoveEdge(t.edge.From, t.edge.To, t.edge.Kind)
 
 				// 添加新的精确边
@@ -106,7 +106,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLoca
 					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name())
 					result.EdgesAdded++
 				}
-				break // 假设第一个定义就是准确的
+				// Continue checking remaining definitions instead of breaking on first match
 			}
 		}(t)
 	}

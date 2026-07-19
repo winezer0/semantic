@@ -63,6 +63,15 @@ func (p *Provider) WithDoc(repoRoot, relPath string, run func(*DocHandle) error)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = p.ReleaseDoc(handle) }()
+	absPath := handle.AbsPath
+	p.reconnectMu.Lock()
+	p.reconnectDocPath = absPath
+	p.reconnectMu.Unlock()
+	defer func() {
+		p.reconnectMu.Lock()
+		p.reconnectDocPath = ""
+		p.reconnectMu.Unlock()
+		_ = p.ReleaseDoc(handle)
+	}()
 	return run(handle)
 }

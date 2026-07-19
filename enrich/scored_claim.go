@@ -49,8 +49,14 @@ func ClaimBestStubCandidate(g memstore.Store, spec ClaimSpec) *basetypes.Edge {
 			ambiguous = true
 		}
 	}
-	if best == nil || ambiguous || best.To == spec.NewTargetID {
+	if best == nil || ambiguous {
 		return nil
+	}
+	// If the best edge already points to the correct target, upgrade confidence instead of skipping
+	if best.To == spec.NewTargetID {
+		best.Confidence = 1.0
+		best.ConfidenceLabel = basetypes.ConfLabelExtracted
+		return best
 	}
 	oldTo := best.To
 	best.To = spec.NewTargetID

@@ -174,7 +174,6 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 			basetypes.MetaIsExternal:     true,
 			basetypes.MetaSCIPSymbol:     symbol,
 			basetypes.MetaSemanticSource: provider,
-			basetypes.MetaOrigin:         "scip",
 		},
 	})
 	result.nodeAdded = true

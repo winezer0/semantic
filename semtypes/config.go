@@ -6,7 +6,7 @@ type Config struct {
 	Enabled bool `mapstructure:"enabled" yaml:"enabled"`
 	// 接口调用超时时间，单位：秒
 	TimeoutSeconds int `mapstructure:"timeout_seconds" yaml:"timeout_seconds,omitempty"`
-	// 拒绝处理未确认的数据 TODO 实现 拒绝处理未确认的数据
+	// RefuteUnconfirmed 是否拒绝处理未确认的数据（功能开发中，暂未启用）
 	//RefuteUnconfirmed bool `mapstructure:"refute_unconfirmed" yaml:"refute_unconfirmed,omitempty"`
 	// 进程内 AST 类型解析器配置列表
 	TSTypes []TSTypesProviderConfig `mapstructure:"tstypes" yaml:"tstypes,omitempty"`

@@ -25,6 +25,9 @@ func NameField(n *sitter.Node, src []byte) string {
 
 // FirstChildOfType 遍历节点所有命名子节点，返回第一个匹配指定节点类型的子节点，无匹配返回nil
 func FirstChildOfType(n *sitter.Node, t string) *sitter.Node {
+	if n == nil {
+		return nil
+	}
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		if c := n.NamedChild(i); c.Type() == t {
 			return c

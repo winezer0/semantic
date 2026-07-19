@@ -24,6 +24,16 @@ func (p *Provider) request(repoRoot, method string, params any, result any) erro
 	if err := p.ensureClientLocked(repoRoot); err != nil {
 		return err
 	}
+	// After reconnect, ensure the document needed by this request is fully reopened
+	// before retrying, to avoid "document not open" errors from the LSP server.
+	if p.reconnectDocPath != "" {
+		p.docMu.RLock()
+		content, hasContent := p.sourceCache[p.reconnectDocPath]
+		p.docMu.RUnlock()
+		if hasContent {
+			_ = p.enrichOpenDoc(p.client, p.reconnectDocPath, content)
+		}
+	}
 	return p.client.Call(method, params, result)
 }
 

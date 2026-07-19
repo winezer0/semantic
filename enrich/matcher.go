@@ -48,7 +48,11 @@ func MatchNodeByFileLineAndKinds(g memstore.Store, filePath string, line int, ex
 		if !IsExpectedKind(n.Kind, expectedKinds) {
 			continue
 		}
+		// Compute minimum distance to either StartLine or EndLine for accurate fallback matching
 		dist := abs(n.StartLine - line)
+		if d2 := abs(n.EndLine - line); d2 < dist {
+			dist = d2
+		}
 		if dist < bestDist {
 			best = n
 			bestDist = dist

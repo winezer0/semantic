@@ -177,6 +177,8 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 			if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
 				// 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
 				if !basetypes.IsUnresolvedTarget(resolved.ID) {
+					// Remove the original dangling UNRS edge before switching to resolved target
+					g.RemoveEdge(edge.From, edge.To, edge.Kind)
 					target = resolved
 				}
 			} else {

@@ -81,7 +81,7 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.Store, loc *nodeLocator
 				continue
 			}
 
-			// 删除旧的未决边
+			// 删除旧的未决边（仅删除一次）
 			g.RemoveEdge(t.edge.From, t.edge.To, t.edge.Kind)
 
 			// 添加新的精确边
@@ -117,7 +117,7 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.Store, loc *nodeLocator
 					result.EdgesAdded++
 				}
 			}
-			break // 假设第一个定义就是准确的
+			// Continue checking remaining definitions instead of breaking on first match
 		}
 	}
 
