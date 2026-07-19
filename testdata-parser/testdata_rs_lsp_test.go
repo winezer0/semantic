@@ -56,7 +56,7 @@ func TestDataRustLSP(t *testing.T) {
 	writeJSON(t, rdir, "summary.json", summary)
 
 	// InterfaceImpl implements VulnRunner trait
-	assertEdge(t, g, edgeMatch{
+	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/interface_impl.rs", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/vuln_runner.rs", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,

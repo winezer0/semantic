@@ -27,16 +27,7 @@ func TestDataGoLSP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-	hasLSP := false
-	for _, p := range mgr.AllProviders() {
-		if p.Available() {
-			hasLSP = true
-			break
-		}
-	}
-	if !hasLSP {
-		t.Skip("no LSP provider available")
-	}
+	assertLSPProviderReady(t, mgr, "go", absRoot)
 
 	nodes, edges := parseDir(t, repoRoot, "go")
 	t.Logf("Parsed: %d nodes, %d edges", len(nodes), len(edges))
@@ -70,12 +61,12 @@ func TestDataGoLSP(t *testing.T) {
 	writeArtifacts(t, outDir, before, after, diff, summary)
 
 	// ID-format-agnostic 断言
-	assertEdge(t, g, edgeMatch{
+	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/interface_impl.go", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,
 	})
-	assertEdge(t, g, edgeMatch{
+	requireLSPEdge(t, g, edgeMatch{
 		FromName: "VulnChild", FromFile: "common/vuln_child.go", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,

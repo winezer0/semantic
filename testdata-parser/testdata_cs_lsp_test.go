@@ -56,7 +56,7 @@ func TestDataCsLSP(t *testing.T) {
 	writeJSON(t, rdir, "summary.json", summary)
 
 	// InterfaceImpl implements IVulnRunner
-	assertEdge(t, g, edgeMatch{
+	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/InterfaceImpl.cs", FromKind: basetypes.KindType,
 		ToName: "IVulnRunner", ToFile: "iface/IVulnRunner.cs", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,

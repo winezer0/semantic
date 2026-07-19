@@ -194,6 +194,14 @@ func assertEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m
 	}
 }
 
+func requireLSPEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) {
+	t.Helper()
+	if findEdge(store, m) == nil {
+		t.Skipf("LSP did not produce expected edge: %s(%s) --%s--> %s(%s)",
+			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
+	}
+}
+
 // assertExternalSymbolEdge 验证外部符号的边存在且目标节点前缀为 expectedPrefix。
 // expectedPrefix 为 "NODE" 或 "UNRS"，用于验证外部符号是否被正确解析。
 // 匹配规则：

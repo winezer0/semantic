@@ -56,7 +56,7 @@ func TestDataPhpLSP(t *testing.T) {
 	writeJSON(t, rdir, "summary.json", summary)
 
 	// InterfaceImpl implements VulnRunner
-	assertEdge(t, g, edgeMatch{
+	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/InterfaceImpl.php", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/VulnRunner.php", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,

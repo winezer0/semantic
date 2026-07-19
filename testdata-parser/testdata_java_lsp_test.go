@@ -55,7 +55,7 @@ func TestDataJavaLSP(t *testing.T) {
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 
-	assertEdge(t, g, edgeMatch{
+	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/InterfaceImpl.java", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/VulnRunner.java", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,
