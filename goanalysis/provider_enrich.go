@@ -260,7 +260,7 @@ func (p *Provider) enrichNodeMetadata(g memstore.Store, pkgs []*packages.Package
 			didStamp := false
 			typeStr := types.TypeString(obj.Type(), nil)
 			if typeStr != "" && typeStr != "invalid type" {
-				enrich.EnrichNodeMeta(node, "semantic_type", typeStr, p.Name())
+				enrich.EnrichNodeMeta(node, basetypes.MetaSemanticType, typeStr, p.Name())
 				result.NodesEnriched++
 				didStamp = true
 			}
@@ -270,7 +270,7 @@ func (p *Provider) enrichNodeMetadata(g memstore.Store, pkgs []*packages.Package
 				sig, ok := fn.Type().(*types.Signature)
 				if ok && sig.Results().Len() > 0 {
 					retType := types.TypeString(sig.Results(), nil)
-					enrich.EnrichNodeMeta(node, "return_type", retType, p.Name())
+					enrich.EnrichNodeMeta(node, basetypes.MetaReturnType, retType, p.Name())
 					didStamp = true
 				}
 			}

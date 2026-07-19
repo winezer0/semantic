@@ -91,18 +91,18 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, "Println", println.Name)
 	assert.Equal(t, "go", println.Language)
 	require.NotNil(t, println.Meta)
-	assert.True(t, println.Meta["is_external"].(bool))
-	assert.Equal(t, "stdlib", println.Meta["module_kind"])
-	assert.Equal(t, "fmt", println.Meta["import_path"])
+	assert.True(t, println.Meta[basetypes.MetaIsExternal].(bool))
+	assert.Equal(t, "stdlib", println.Meta[basetypes.MetaModuleKind])
+	assert.Equal(t, "fmt", println.Meta[basetypes.MetaImportPath])
 	assert.Equal(t, "go-types", println.Meta[basetypes.MetaSemanticSource])
-	sig, _ := println.Meta["signature"].(string)
+	sig, _ := println.Meta[basetypes.MetaSignature].(string)
 	assert.Contains(t, sig, "Println")
 
 	// 标准库模块节点仅物化一次。
 	stdlib := g.GetNode(stdlibModuleID)
 	require.NotNil(t, stdlib, "expected synthetic stdlib module node")
 	assert.Equal(t, basetypes.KindModule, stdlib.Kind)
-	assert.Equal(t, "stdlib", stdlib.Meta["module_kind"])
+	assert.Equal(t, "stdlib", stdlib.Meta[basetypes.MetaModuleKind])
 
 	// Greet → fmt.Println 通过 EdgeCalls 以 lsp_resolved 连接。
 	var callEdge *basetypes.Edge
@@ -184,7 +184,7 @@ func Use() *packages.Config {
 		}
 	}
 	require.NotNil(t, foundModule, "expected x/tools module node with module metadata")
-	assert.Equal(t, "module_cache", foundModule.Meta["module_kind"])
+	assert.Equal(t, "module_cache", foundModule.Meta[basetypes.MetaModuleKind])
 	assert.Equal(t, "go", foundModule.Language)
 
 	var edge *basetypes.Edge

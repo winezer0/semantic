@@ -292,7 +292,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 			if len(sym.Documentation) > 0 {
 				typeInfo := extractTypeFromDocs(sym.Documentation)
 				if typeInfo != "" {
-					enrich.EnrichNodeMeta(node, "semantic_type", typeInfo, p.Name())
+					enrich.EnrichNodeMeta(node, basetypes.MetaSemanticType, typeInfo, p.Name())
 					result.NodesEnriched++
 					stampedNodes = append(stampedNodes, node)
 				}
@@ -330,7 +330,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 		if n.Kind != basetypes.KindType {
 			continue
 		}
-		methods, _ := n.Meta["methods"].([]any)
+		methods, _ := n.Meta[basetypes.MetaMethods].([]any)
 		for _, m := range methods {
 			if ms, ok := m.(string); ok {
 				typeMethods[n.ID] = append(typeMethods[n.ID], ms)
@@ -359,7 +359,7 @@ func extractInterfaceMethods(n *basetypes.Node) []string {
 	if n.Meta == nil {
 		return nil
 	}
-	methods, _ := n.Meta["methods"].([]any)
+	methods, _ := n.Meta[basetypes.MetaMethods].([]any)
 	var result []string
 	for _, m := range methods {
 		if ms, ok := m.(string); ok {

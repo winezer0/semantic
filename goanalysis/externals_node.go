@@ -90,8 +90,8 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		basetypes.MetaSemanticSource: provider,
 	}
 	if obj != nil {
-		meta["stdimport"] = pkg.PkgPath
-		meta["signature"] = obj.String()
+		meta[basetypes.MetaStdImport] = pkg.PkgPath
+		meta[basetypes.MetaSignature] = obj.String()
 	}
 
 	// 方法绑定的接收者类型信息
@@ -100,7 +100,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		recvName := receiverTypeName(sig.Recv().Type())
 		if recvName != "" {
 			meta[basetypes.MetaReceiver] = recvName
-			meta["origin"] = "goanalysis" //TODO 由于删除了Origin字段，此处先存储到Meta中去
+			meta[basetypes.MetaOrigin] = "goanalysis" //TODO 由于删除了Origin字段，此处先存储到Meta中去
 		}
 	}
 
@@ -210,10 +210,10 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 					FilePath: externalFilePath(basetypes.ModulePathStdlib),
 					Language: basetypes.LanguageGo,
 					Meta: map[string]any{
-						"ecosystem":                  basetypes.LanguageGo,
-						"path":                       basetypes.ModulePathStdlib,
-						"version":                    "",
-						"module_kind":                basetypes.ModuleKindStdlib,
+						basetypes.MetaEcosystem:      basetypes.LanguageGo,
+						basetypes.MetaPath:           basetypes.ModulePathStdlib,
+						basetypes.MetaVersion:        "",
+						basetypes.MetaModuleKind:     basetypes.ModuleKindStdlib,
 						basetypes.MetaSemanticSource: e.provider,
 					},
 				})
@@ -245,8 +245,8 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 			basetypes.MetaSemanticSource: e.provider,
 		}
 		if pkg.Module.Replace != nil {
-			meta["replace"] = mod.Path + "@" + mod.Version
-			meta["replaced_path"] = pkg.Module.Path
+			meta[basetypes.MetaReplace] = mod.Path + "@" + mod.Version
+			meta[basetypes.MetaReplacedPath] = pkg.Module.Path
 		}
 		e.g.AddNode(&basetypes.Node{
 			ID:       moduleID,

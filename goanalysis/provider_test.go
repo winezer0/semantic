@@ -416,11 +416,11 @@ func F() (int, error) {
 	node := g.GetNode("main.go::F")
 	require.NotNil(t, node)
 	require.NotNil(t, node.Meta)
-	semType, ok := node.Meta["semantic_type"].(string)
+	semType, ok := node.Meta[basetypes.MetaSemanticType].(string)
 	require.True(t, ok, "semantic_type should be populated as a string")
 	assert.Contains(t, semType, "func", "semantic_type should describe a function type")
 
-	retType, ok := node.Meta["return_type"].(string)
+	retType, ok := node.Meta[basetypes.MetaReturnType].(string)
 	require.True(t, ok, "return_type should be populated for funcs")
 	assert.Contains(t, retType, "int")
 	assert.Contains(t, retType, "error")

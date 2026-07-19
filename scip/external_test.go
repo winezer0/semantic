@@ -227,9 +227,9 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, "go", node.Language)
 	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
-	assert.Equal(t, true, node.Meta["is_external"])
-	assert.Equal(t, "scip", node.Meta["origin"])
-	assert.Equal(t, symbol, node.Meta["scip_symbol"])
+	assert.Equal(t, true, node.Meta[basetypes.MetaIsExternal])
+	assert.Equal(t, "scip", node.Meta[basetypes.MetaOrigin])
+	assert.Equal(t, symbol, node.Meta[basetypes.MetaSCIPSymbol])
 
 	// 验证模块节点
 	moduleNode := g.GetNode(wantModuleNodeID("go", "github.com/foo/bar"))
@@ -327,8 +327,8 @@ func TestEnsureModuleNode(t *testing.T) {
 	assert.Equal(t, "go", node.Language)
 	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
-	assert.Equal(t, "go", node.Meta["ecosystem"])
-	assert.Equal(t, "github.com/foo/bar", node.Meta["path"])
+	assert.Equal(t, "go", node.Meta[basetypes.MetaEcosystem])
+	assert.Equal(t, "github.com/foo/bar", node.Meta[basetypes.MetaPath])
 }
 
 func TestEnsureModuleNode_Idempotent(t *testing.T) {
@@ -368,7 +368,7 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 	node := g.GetNode(javaID)
 	require.NotNil(t, node)
 	require.NotNil(t, node.Meta)
-	assert.Equal(t, true, node.Meta["is_external"])
+	assert.Equal(t, true, node.Meta[basetypes.MetaIsExternal])
 }
 
 func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {

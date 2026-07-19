@@ -92,7 +92,7 @@ func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *e
 						diagMu.Unlock()
 						return
 					}
-					enrich.EnrichNodeMeta(n, "semantic_type", typeInfo, p.Name())
+					enrich.EnrichNodeMeta(n, basetypes.MetaSemanticType, typeInfo, p.Name())
 					diagMu.Lock()
 					metrics.enriched++
 					stampedNodes = append(stampedNodes, n)

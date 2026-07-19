@@ -224,6 +224,6 @@ func (a *applier) callableReturnType(idx *fileIndex, callee string) string {
 	if match == nil || match.Meta == nil {
 		return ""
 	}
-	rt, _ := match.Meta["return_type"].(string)
+	rt, _ := match.Meta[basetypes.MetaReturnType].(string)
 	return a.spec.Normalize(rt)
 }

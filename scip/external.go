@@ -171,10 +171,10 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 		FilePath: externalFilePath(lang, pkgPath),
 		Language: lang,
 		Meta: map[string]any{
-			"is_external":                true,
-			"scip_symbol":                symbol,
+			basetypes.MetaIsExternal:     true,
+			basetypes.MetaSCIPSymbol:     symbol,
 			basetypes.MetaSemanticSource: provider,
-			"origin":                     "scip",
+			basetypes.MetaOrigin:         "scip",
 		},
 	})
 	result.nodeAdded = true
@@ -243,8 +243,8 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 		FilePath: externalFilePath(lang, modulePath),
 		Language: lang,
 		Meta: map[string]any{
-			"ecosystem":                  lang,
-			"path":                       modulePath,
+			basetypes.MetaEcosystem:      lang,
+			basetypes.MetaPath:           modulePath,
 			basetypes.MetaSemanticSource: provider,
 		},
 	})

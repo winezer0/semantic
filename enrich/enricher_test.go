@@ -76,9 +76,9 @@ func TestEnrichNodeMeta(t *testing.T) {
 	t.Parallel()
 	n := &basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo"}
 
-	EnrichNodeMeta(n, "semantic_type", "func() error", "test")
+	EnrichNodeMeta(n, basetypes.MetaSemanticType, "func() error", "test")
 
-	assert.Equal(t, "func() error", n.Meta["semantic_type"])
+	assert.Equal(t, "func() error", n.Meta[basetypes.MetaSemanticType])
 	assert.Equal(t, "test", n.Meta[basetypes.MetaSemanticSource])
 }
 
