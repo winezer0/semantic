@@ -38,7 +38,7 @@ func buildFixture(t *testing.T, files map[string]string) (*graph_memory.Graph, s
 		if !ok {
 			t.Fatalf("no extractor for %s", lang)
 		}
-		res, err := ext.Extract(rel, []byte(content))
+		res, err := ext.Extract(rel, []byte(content), nil)
 		if err != nil {
 			t.Fatalf("extract %s: %v", rel, err)
 		}

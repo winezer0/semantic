@@ -38,7 +38,7 @@ func indexRepoInto(t *testing.T, g *graph_memory.Graph, prefix string, files map
 		if !ok {
 			t.Fatalf("no extractor for %s", lang)
 		}
-		res, err := ext.Extract(rel, []byte(content))
+		res, err := ext.Extract(rel, []byte(content), nil)
 		if err != nil {
 			t.Fatalf("extract %s: %v", rel, err)
 		}

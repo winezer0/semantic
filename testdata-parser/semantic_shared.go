@@ -67,7 +67,7 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 		if err != nil {
 			continue
 		}
-		result, err := ext.Extract(rel, src)
+		result, err := ext.Extract(rel, src, nil)
 		if err != nil || result == nil {
 			continue
 		}
@@ -390,7 +390,7 @@ func parseGoModDir(t *testing.T, root, srcDirName string) ([]*basetypes.Node, []
 		if !ok {
 			continue
 		}
-		result, err := ext.Extract(rel, src)
+		result, err := ext.Extract(rel, src, nil)
 		if err != nil || result == nil {
 			continue
 		}
