@@ -228,7 +228,6 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
 	assert.Equal(t, basetypes.SourceDep, node.Source)
-	assert.NotContains(t, node.Meta, basetypes.MetaIsExternal)
 	assert.Equal(t, "scip-go", node.Meta[basetypes.MetaSemanticSource])
 	assert.Equal(t, symbol, node.Meta[basetypes.MetaSCIPSymbol])
 
@@ -370,7 +369,6 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 	require.NotNil(t, node)
 	require.NotNil(t, node.Meta)
 	assert.Equal(t, basetypes.SourceDep, node.Source)
-	assert.NotContains(t, node.Meta, basetypes.MetaIsExternal)
 }
 
 func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {

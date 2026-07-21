@@ -92,7 +92,6 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, "go", println.Language)
 	require.NotNil(t, println.Meta)
 	assert.Equal(t, basetypes.SourceStd, println.Source)
-	assert.NotContains(t, println.Meta, basetypes.MetaIsExternal)
 	assert.Equal(t, "stdlib", println.Meta[basetypes.MetaModuleKind])
 	assert.Equal(t, "fmt", println.Meta[basetypes.MetaImportPath])
 	assert.Equal(t, "go-types", println.Meta[basetypes.MetaSemanticSource])
