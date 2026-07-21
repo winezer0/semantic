@@ -84,7 +84,6 @@ func externalFilePath(importPath string) string {
 // 这些 Meta 字段被 enrich 流程和测试断言依赖，不可随意移除。
 func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, moduleID string, pkg *packages.Package, obj types.Object, provider string) *basetypes.Node {
 	meta := map[string]any{
-		"is_external":                true,
 		"module_kind":                classifyPackage(pkg),
 		"import_path":                importPath,
 		basetypes.MetaSemanticSource: provider,
@@ -109,8 +108,17 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		Name:     obj.Name(),
 		FilePath: externalFilePath(importPath),
 		Language: basetypes.LanguageGo,
+		Source:   packageSource(pkg),
 		Meta:     meta,
 	}
+}
+
+// packageSource 返回 Go 包的结构化来源。
+func packageSource(pkg *packages.Package) string {
+	if pkg != nil && pkg.Module == nil {
+		return basetypes.SourceStd
+	}
+	return basetypes.SourceDep
 }
 
 // classifyPackage 将 go/packages.Package 按其在项目中的角色分类。
@@ -207,6 +215,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 					Name:     basetypes.ModulePathStdlib,
 					FilePath: externalFilePath(basetypes.ModulePathStdlib),
 					Language: basetypes.LanguageGo,
+					Source:   basetypes.SourceStd,
 					Meta: map[string]any{
 						basetypes.MetaEcosystem:      basetypes.LanguageGo,
 						basetypes.MetaPath:           basetypes.ModulePathStdlib,
@@ -252,6 +261,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 			Name:     shortModulePath(mod.Path),
 			FilePath: externalFilePath(mod.Path),
 			Language: basetypes.LanguageGo,
+			Source:   basetypes.SourceDep,
 			Meta:     meta,
 		})
 		e.nodesAdded++

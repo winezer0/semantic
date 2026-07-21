@@ -164,14 +164,15 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 	if existing := g.GetNode(nodeID); existing != nil {
 		return result
 	}
+	source := externalSource(lang, pkgPath)
 	g.AddNode(&basetypes.Node{
 		ID:       nodeID,
 		Kind:     kind,
 		Name:     symName,
 		FilePath: externalFilePath(lang, pkgPath),
 		Language: lang,
+		Source:   source,
 		Meta: map[string]any{
-			basetypes.MetaIsExternal:     true,
 			basetypes.MetaSCIPSymbol:     symbol,
 			basetypes.MetaSemanticSource: provider,
 		},
@@ -188,6 +189,7 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 		From:            nodeID,
 		To:              moduleID,
 		Kind:            basetypes.EdgeDependsOnModule,
+		Source:          source,
 		SourceFile:      externalFilePath(lang, pkgPath),
 		Line:            0,
 		Confidence:      1.0,
@@ -241,6 +243,7 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 		Name:     nodeName,
 		FilePath: externalFilePath(lang, modulePath),
 		Language: lang,
+		Source:   externalSource(lang, modulePath),
 		Meta: map[string]any{
 			basetypes.MetaEcosystem:      lang,
 			basetypes.MetaPath:           modulePath,
@@ -249,6 +252,14 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 	})
 
 	return moduleID
+}
+
+// externalSource 返回 SCIP 外部包的结构化来源。
+func externalSource(lang, modulePath string) string {
+	if stdlib.IsStdLib(lang, modulePath) {
+		return basetypes.SourceStd
+	}
+	return basetypes.SourceDep
 }
 
 // externalFilePath 为外部符号/模块构建虚拟文件路径。

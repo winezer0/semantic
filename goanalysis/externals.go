@@ -129,6 +129,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 			From:            nodeID,
 			To:              moduleID,
 			Kind:            basetypes.EdgeDependsOnModule,
+			Source:          packageSource(pkg),
 			SourceFile:      externalFilePath(importPath),
 			Line:            0,
 			Confidence:      1.0,

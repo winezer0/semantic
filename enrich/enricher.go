@@ -31,6 +31,7 @@ func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider,
 	}
 	if g != nil {
 		g.SetEdgeProvenance(e, origin)
+		applyStructuredTargetSource(g, e)
 	}
 	applyEdgeConfirmation(e, provider, origin)
 	if g == nil {
@@ -81,8 +82,20 @@ func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind,
 			basetypes.MetaSemanticSource: provider,
 		},
 	}
+	applyStructuredTargetSource(g, e)
 	g.AddEdge(e)
 	return e
+}
+
+// applyStructuredTargetSource 将目标节点来源复制到边的结构化来源字段。
+func applyStructuredTargetSource(g memstore.Store, edge *basetypes.Edge) {
+	if g == nil || edge == nil {
+		return
+	}
+	target := g.GetNode(edge.To)
+	if target != nil {
+		edge.Source = target.Source
+	}
 }
 
 // originForSemanticKind 根据关联关系类型映射对应的LSP可信层级标识
