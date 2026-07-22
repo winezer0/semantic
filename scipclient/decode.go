@@ -6,19 +6,20 @@ import (
 	"os"
 )
 
-// protoReader 极简 protobuf 二进制解码器
-// 仅实现 SCIP 协议所需的 Protobuf 子集逻辑，无需引入完整的 protobuf 第三方依赖
+// protoReader is a minimal protobuf binary decoder.
+// It implements only the Protobuf subset required by the SCIP protocol,
+// avoiding a full protobuf third-party dependency.
 type protoReader struct {
-	data []byte // 待解析的二进制数据
-	pos  int    // 当前读取偏移位置
+	data []byte // Binary data to parse.
+	pos  int    // Current read offset.
 }
 
-// hasMore 判断是否还有未读取的字节
+// hasMore reports whether there are unread bytes remaining.
 func (r *protoReader) hasMore() bool {
 	return r.pos < len(r.data)
 }
 
-// readVarint 读取 protobuf 变长整数（uvarint）
+// readVarint reads a protobuf varint (uvarint).
 func (r *protoReader) readVarint() (uint64, error) {
 	if r.pos >= len(r.data) {
 		return 0, fmt.Errorf("unexpected EOF")
@@ -44,7 +45,7 @@ func (r *protoReader) readVarint() (uint64, error) {
 	return val, nil
 }
 
-// readTag 读取字段标识：解析出字段编号 fieldNum + 编码类型 wireType
+// readTag reads a field tag, returning the field number and wire type.
 func (r *protoReader) readTag() (fieldNum int, wireType int, err error) {
 	v, err := r.readVarint()
 	if err != nil {
@@ -55,7 +56,7 @@ func (r *protoReader) readTag() (fieldNum int, wireType int, err error) {
 	return fieldNum, wireType, nil
 }
 
-// readBytes 读取长度前缀类型（wire type 2）的二进制数据块
+// readBytes reads a length-delimited (wire type 2) binary data block.
 func (r *protoReader) readBytes(wireType int) ([]byte, error) {
 	if wireType != 2 {
 		return nil, fmt.Errorf("expected wire type 2 (length-delimited), got %d", wireType)
@@ -72,7 +73,7 @@ func (r *protoReader) readBytes(wireType int) ([]byte, error) {
 	return data, nil
 }
 
-// readString 读取长度前缀类型并转为字符串
+// readString reads a length-delimited field and returns it as a string.
 func (r *protoReader) readString(wireType int) (string, error) {
 	data, err := r.readBytes(wireType)
 	if err != nil {
@@ -81,7 +82,7 @@ func (r *protoReader) readString(wireType int) (string, error) {
 	return string(data), nil
 }
 
-// skipField 根据wireType跳过整个字段，用于忽略不关心的字段
+// skipField skips an entire field by its wire type, used to ignore uninteresting fields.
 func (r *protoReader) skipField(wireType int) error {
 	switch wireType {
 	case 0: // varint
@@ -114,24 +115,25 @@ func (r *protoReader) skipField(wireType int) error {
 	}
 }
 
-// ParseSCIPFile 读取并解析SCIP索引文件，
-// 兼容两种格式：JSON测试格式、标准Protobuf二进制SCIP
+// ParseSCIPFile reads and parses a SCIP index file.
+// It supports two formats: JSON test format and standard Protobuf binary SCIP.
 //
-// 为简化单元测试，额外支持JSON序列化格式；生产标准SCIP为Protobuf二进制。
-// 生产环境标准方案：基于官方scip proto schema生成代码解析二进制文件。
+// The JSON serialization format is supported for simplified unit testing;
+// production SCIP uses Protobuf binary.
+// The production approach uses code generated from the official SCIP proto schema.
 func ParseSCIPFile(path string) (*SCIPIndex, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 
-	// 优先尝试 JSON 格式（兼容测试与开发场景）。
+	// Try JSON first (compatible with test and dev scenarios).
 	var index SCIPIndex
 	if err := json.Unmarshal(data, &index); err == nil && len(index.Documents) > 0 {
 		return &index, nil
 	}
 
-	// 回退到 protobuf 二进制解码。
+	// Fall back to protobuf binary decoding.
 	idx, err := DecodeSCIPProtobuf(data)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse SCIP file (tried JSON and protobuf): %w", err)
@@ -139,15 +141,16 @@ func ParseSCIPFile(path string) (*SCIPIndex, error) {
 	return idx, nil
 }
 
-// DecodeSCIPProtobuf 将SCIP二进制字节解析为内部SCIPIndex结构体。
+// DecodeSCIPProtobuf parses SCIP binary bytes into the internal SCIPIndex struct.
 //
-// SCIP底层Protobuf Schema拓扑（仅列本实现关注的字段，按新版 SCIP 协议）：
+// SCIP Protobuf schema topology (only fields relevant to this implementation,
+// following the latest SCIP protocol):
 //
-//	顶层 Index 消息：field 1 = Metadata（跳过），field 2 = Document[]，field 3 = ExternalSymbol[]
-//	Document 消息：field 1 = relative_path，field 2 = Occurrence[]，field 3 = SymbolInformation[]
-//	Occurrence 消息：field 1 = range（packed repeated int32），field 2 = symbol，field 3 = symbol_roles
-//	SymbolInformation 消息：field 1 = symbol，field 3 = documentation[]，field 4 = Relationship[]
-//	Relationship 消息：field 1 = symbol，field 2 = is_implementation，field 3 = is_reference，field 4 = is_type_definition
+//	Top-level Index message: field 1 = Metadata (skipped), field 2 = Document[], field 3 = ExternalSymbol[]
+//	Document message: field 1 = relative_path, field 2 = Occurrence[], field 3 = SymbolInformation[]
+//	Occurrence message: field 1 = range (packed repeated int32), field 2 = symbol, field 3 = symbol_roles
+//	SymbolInformation message: field 1 = symbol, field 3 = documentation[], field 4 = Relationship[]
+//	Relationship message: field 1 = symbol, field 2 = is_implementation, field 3 = is_reference, field 4 = is_type_definition
 func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 	index := &SCIPIndex{}
 
@@ -159,7 +162,7 @@ func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 		}
 
 		switch fieldNum {
-		case 1: // Metadata — 跳过
+		case 1: // Metadata — skip
 			if err := reader.skipField(wireType); err != nil {
 				return nil, err
 			}
@@ -193,14 +196,14 @@ func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 	return index, nil
 }
 
-// decodeSCIPDocument 解析单个Document嵌套消息二进制
+// decodeSCIPDocument parses a single Document nested message from binary.
 //
-// SCIP Document protobuf schema：
+// SCIP Document protobuf schema:
 //
 //	field 1 = relative_path (string)
 //	field 2 = occurrence[] (repeated message)
 //	field 3 = symbol_information[] (repeated message)
-//	field 4 = language (string) — 非路径！
+//	field 4 = language (string) — NOT a path!
 func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 	doc := &SCIPDocument{}
 	reader := &protoReader{data: data}
@@ -212,13 +215,13 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 		}
 
 		switch fieldNum {
-		case 1: // relative_path（string）— 注意：SCIP 新版本使用 field 1
+		case 1: // relative_path (string) — note: newer SCIP versions use field 1
 			s, err := reader.readString(wireType)
 			if err != nil {
 				return nil, err
 			}
 			doc.RelativePath = s
-		case 2: // occurrence（message）
+		case 2: // occurrence (message)
 			occData, err := reader.readBytes(wireType)
 			if err != nil {
 				return nil, err
@@ -228,7 +231,7 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 				return nil, err
 			}
 			doc.Occurrences = append(doc.Occurrences, *occ)
-		case 3: // symbol（SymbolInformation message）
+		case 3: // symbol (SymbolInformation message)
 			symData, err := reader.readBytes(wireType)
 			if err != nil {
 				return nil, err
@@ -248,7 +251,7 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 	return doc, nil
 }
 
-// decodeSCIPOccurrence 解析单个符号出现位点Occurrence二进制
+// decodeSCIPOccurrence parses a single Occurrence nested message from binary.
 func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 	occ := &SCIPOccurrence{}
 	reader := &protoReader{data: data}
@@ -260,8 +263,8 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 		}
 
 		switch fieldNum {
-		case 1: // range（repeated int32, packed）
-			if wireType == 2 { // length-delimited（packed 编码）
+		case 1: // range (repeated int32, packed)
+			if wireType == 2 { // length-delimited (packed encoding)
 				rangeData, err := reader.readBytes(wireType)
 				if err != nil {
 					return nil, err
@@ -274,20 +277,20 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 					}
 					occ.Range = append(occ.Range, int32(v))
 				}
-			} else { // varint（non-packed, repeated）
+			} else { // varint (non-packed, repeated)
 				v, err := reader.readVarint()
 				if err != nil {
 					return nil, err
 				}
 				occ.Range = append(occ.Range, int32(v))
 			}
-		case 2: // symbol（string）
+		case 2: // symbol (string)
 			s, err := reader.readString(wireType)
 			if err != nil {
 				return nil, err
 			}
 			occ.Symbol = s
-		case 3: // symbol_roles（int32）
+		case 3: // symbol_roles (int32)
 			v, err := reader.readVarint()
 			if err != nil {
 				return nil, err
@@ -303,7 +306,7 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 	return occ, nil
 }
 
-// decodeSCIPSymbolInfo 解析符号元数据SymbolInformation二进制
+// decodeSCIPSymbolInfo parses a SymbolInformation nested message from binary.
 func decodeSCIPSymbolInfo(data []byte) (*SCIPSymbolInfo, error) {
 	sym := &SCIPSymbolInfo{}
 	reader := &protoReader{data: data}
@@ -315,19 +318,19 @@ func decodeSCIPSymbolInfo(data []byte) (*SCIPSymbolInfo, error) {
 		}
 
 		switch fieldNum {
-		case 1: // symbol（string）
+		case 1: // symbol (string)
 			s, err := reader.readString(wireType)
 			if err != nil {
 				return nil, err
 			}
 			sym.Symbol = s
-		case 3: // documentation（repeated string）
+		case 3: // documentation (repeated string)
 			s, err := reader.readString(wireType)
 			if err != nil {
 				return nil, err
 			}
 			sym.Documentation = append(sym.Documentation, s)
-		case 4: // relationship（message）
+		case 4: // relationship (message)
 			relData, err := reader.readBytes(wireType)
 			if err != nil {
 				return nil, err
@@ -347,7 +350,7 @@ func decodeSCIPSymbolInfo(data []byte) (*SCIPSymbolInfo, error) {
 	return sym, nil
 }
 
-// decodeSCIPRelationship 解析符号关联关系Relationship二进制
+// decodeSCIPRelationship parses a Relationship nested message from binary.
 func decodeSCIPRelationship(data []byte) (*SCIPRelationship, error) {
 	rel := &SCIPRelationship{}
 	reader := &protoReader{data: data}
@@ -359,25 +362,25 @@ func decodeSCIPRelationship(data []byte) (*SCIPRelationship, error) {
 		}
 
 		switch fieldNum {
-		case 1: // symbol（string）
+		case 1: // symbol (string)
 			s, err := reader.readString(wireType)
 			if err != nil {
 				return nil, err
 			}
 			rel.Symbol = s
-		case 2: // is_implementation（bool）
+		case 2: // is_implementation (bool)
 			v, err := reader.readVarint()
 			if err != nil {
 				return nil, err
 			}
 			rel.IsImplementation = v != 0
-		case 3: // is_reference（bool）
+		case 3: // is_reference (bool)
 			v, err := reader.readVarint()
 			if err != nil {
 				return nil, err
 			}
 			rel.IsReference = v != 0
-		case 4: // is_type_definition（bool）
+		case 4: // is_type_definition (bool)
 			v, err := reader.readVarint()
 			if err != nil {
 				return nil, err
@@ -393,8 +396,9 @@ func decodeSCIPRelationship(data []byte) (*SCIPRelationship, error) {
 	return rel, nil
 }
 
-// ParseSCIPIndexFromReader 从 io.Reader 解析 SCIP 索引数据。
-// 相比 ParseSCIPFile（基于文件路径），此函数适合从 HTTP 响应、管道等来源解析。
+// ParseSCIPIndexFromReader parses SCIP index data from a byte slice.
+// Unlike ParseSCIPFile (which takes a file path), this function is suitable
+// for parsing from HTTP responses, pipes, and other sources.
 func ParseSCIPIndexFromReader(data []byte) (*SCIPIndex, error) {
 	var index SCIPIndex
 	if err := json.Unmarshal(data, &index); err == nil && len(index.Documents) > 0 {

@@ -13,13 +13,13 @@ import (
 	"go.uber.org/zap"
 )
 
-// DefaultMaxLSPTimeout LSP 健康检查最大允许耗时，超时说明环境异常。
+// DefaultMaxLSPTimeout is the maximum allowed time for LSP health checks; exceeding this indicates abnormal environment.
 const DefaultMaxLSPTimeout = 10 * time.Second
 
-// TransportFactory 用于创建 LSP 传输。
+// TransportFactory is used to create an LSP transport.
 type TransportFactory func(command string, args, env []string, workspaceRoot string) (lspclient.Transport, error)
 
-// CheckTimeout 使用超时控制执行 LSP 健康检查。
+// CheckTimeout performs LSP health check with timeout control.
 func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration) error {
 	if timeout <= 0 || timeout > DefaultMaxLSPTimeout {
 		timeout = DefaultMaxLSPTimeout
@@ -27,18 +27,18 @@ func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCh
 	return CheckTimeoutWithTransport(command, args, env, spec, logger, timeout, nil)
 }
 
-// CheckTimeoutWithTransport 使用自定义传输执行 LSP 健康检查。
-// 执行流程：
-//  1. 项目配置文件验证（可选）：当 spec.ProjectConfigFiles 非空时，检查 workspace 是否存在匹配的文件
-//  2. LSP 连接建立：启动客户端并完成 initialize/initialized 握手
-//     整个检查过程受顶层 context 超时控制。超时时强制 kill 子进程，确保不泄露。
+// CheckTimeoutWithTransport performs LSP health check with a custom transport.
+// Execution flow:
+//  1. Project config file validation (optional): when spec.ProjectConfigFiles is non-empty, check if workspace has matching files
+//  2. LSP connection establishment: start client and complete initialize/initialized handshake
+//     The entire check is controlled by the top-level context timeout. On timeout, the child process is forcefully killed to ensure no leaks.
 func CheckTimeoutWithTransport(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration, factory TransportFactory) error {
 	workspace := workspaceRoot(spec)
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout+2*time.Second)
 	defer cancel()
 
-	// 共享 client 引用，供超时路径强制 kill
+	// Share client reference for forced kill on timeout.
 	var (
 		clientMu sync.Mutex
 		client   *lspclient.Client
@@ -69,7 +69,7 @@ func CheckTimeoutWithTransport(command string, args, env []string, spec *semtype
 			return
 		}
 
-		// 注册给外层，超时时可强制 kill
+		// Register for the outer scope so it can force kill on timeout.
 		clientMu.Lock()
 		client = c
 		clientMu.Unlock()
@@ -100,7 +100,7 @@ func CheckTimeoutWithTransport(command string, args, env []string, spec *semtype
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		// 超时 → 强制 kill 子进程
+		// Timeout → force kill child process.
 		clientMu.Lock()
 		if client != nil {
 			_ = killClient(client)
@@ -110,7 +110,7 @@ func CheckTimeoutWithTransport(command string, args, env []string, spec *semtype
 	}
 }
 
-// killClient 发送 shutdown 并关闭客户端，最大等待 2 秒。
+// killClient sends shutdown and closes the client, waiting at most 2 seconds.
 func killClient(client *lspclient.Client) error {
 	if client == nil {
 		return nil
@@ -169,10 +169,10 @@ func pathToURI(path string) string {
 	return "file:///" + filepath.ToSlash(filepath.Clean(path))
 }
 
-// CheckProjectConfigFiles 检查 workspace 是否存在 LSP 正常工作所需的项目配置文件。
-// 以下情况跳过检查（不返回错误）：
-//   - spec 为 nil 或未声明 ProjectConfigFiles（表示该 LSP 不需要特定项目文件）
-//   - workspace 为空（未提供项目路径，无法做有意义的检查，避免在 CWD 误查）
+// CheckProjectConfigFiles checks whether the workspace has the project config files required for LSP to function properly.
+// The check is skipped (no error returned) in the following cases:
+//   - spec is nil or ProjectConfigFiles is not declared (meaning the LSP does not require specific project files)
+//   - workspace is empty (no project path provided, cannot perform meaningful check, avoids false lookup in CWD)
 func CheckProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string) error {
 	if spec == nil || len(spec.ProjectConfigFiles) == 0 {
 		return nil
@@ -195,7 +195,7 @@ func CheckProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string
 		spec.ProjectConfigFiles, workspace)
 }
 
-// checkProjectConfigFiles 是 CheckProjectConfigFiles 的内部别名，供包内使用。
+// checkProjectConfigFiles is an internal alias for CheckProjectConfigFiles, for use within the package.
 func checkProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string) error {
 	return CheckProjectConfigFiles(spec, workspace)
 }

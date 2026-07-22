@@ -1,5 +1,5 @@
-// Package cmdcheck 提供基于命令行执行的健康检测子功能。
-// 被 health 包调用，负责执行命令、校验输出、匹配模式等底层操作。
+// Package cmdcheck provides health check sub-functionality based on command-line execution.
+// Called by the health package, responsible for executing commands, validating output, matching patterns, and other low-level operations.
 package cmdcheck
 
 import (
@@ -15,10 +15,10 @@ import (
 	"time"
 )
 
-// ErrUnsupported 哨兵值：表示二进制启动了但不支持该参数，调用方应尝试下一策略。
+// ErrUnsupported sentinel value: indicates the binary started but does not support this argument, caller should try next strategy.
 var ErrUnsupported = errors.New("HEALTHCHECK_UNSUPPORTED_ARG")
 
-// unsupportedArgPatterns 匹配"二进制启动了但不支持该参数"的输出模式。
+// unsupportedArgPatterns matches output patterns indicating "binary started but does not support this argument".
 var unsupportedArgPatterns = []string{
 	"flag provided but not defined",
 	"Connection input stream is not set",
@@ -27,7 +27,7 @@ var unsupportedArgPatterns = []string{
 	"unrecognized option",
 }
 
-// isUnsupportedArgError 判断错误是否仅因工具不支持该参数格式。
+// isUnsupportedArgError determines whether the error is solely due to the tool not supporting the argument format.
 func isUnsupportedArgError(err error) bool {
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) {
@@ -45,13 +45,13 @@ func isUnsupportedArgError(err error) bool {
 	return false
 }
 
-// MatchPattern 根据前缀语法选择匹配方式。
+// MatchPattern selects the matching method based on prefix syntax.
 //
 //	"regex:<expr>" → regexp.MatchString
-//	"string:<sub>" → strings.Contains（显式子串）
-//	"<anything>"   → strings.Contains（默认子串，向后兼容）
+//	"string:<sub>" → strings.Contains (explicit substring)
+//	"<anything>"   → strings.Contains (default substring, backward compatible)
 //
-// ok 表示模式是否匹配；err 仅在正则编译失败时非 nil。
+// ok indicates whether the pattern matches; err is non-nil only when regex compilation fails.
 func MatchPattern(output, pattern string) (bool, error) {
 	if after, found := strings.CutPrefix(pattern, "regex:"); found {
 		re, err := regexp.Compile(after)
@@ -67,33 +67,33 @@ func MatchPattern(output, pattern string) (bool, error) {
 	return strings.Contains(output, p), nil
 }
 
-// killProcess 强制终止 cmd 启动的进程及其所有子进程。
-// 在 Windows 上，Process.Kill() 只终止直接进程，Java 等孙进程会存活并继续持有管道，
-// 因此需要额外调用 taskkill /T 杀进程树。
+// killProcess forcefully terminates a process started by cmd and all its child processes.
+// On Windows, Process.Kill() only terminates the direct process; Java and other grandchild
+// processes survive and continue holding pipes, requiring an additional taskkill /T to kill the process tree.
 func killProcess(cmd *exec.Cmd) {
 	if cmd == nil || cmd.Process == nil {
 		return
 	}
 	pid := cmd.Process.Pid
 	if runtime.GOOS == "windows" && pid > 0 {
-		// /T = 进程树, /F = 强制
+		// /T = process tree, /F = force.
 		_ = exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(pid)).Run()
 	}
 	_ = cmd.Process.Kill()
 }
 
-// TryRunCmd 执行一次命令检测，校验 exit code 和黑白名单。
-// 若进程在超时后未退出，会主动 kill 进程并用已捕获的输出做检测。
-// Windows 上 kill 后 Wait() 可能无限阻塞（子进程持有管道），
-// 因此超时路径直接使用缓冲区输出而不等待 Wait()。
+// TryRunCmd runs a command check, validating exit code and allow/deny patterns.
+// If the process does not exit after timeout, it is killed and the already-captured output is used for validation.
+// On Windows, Wait() may block indefinitely after kill (child processes holding pipes),
+// so the timeout path uses buffered output directly without waiting for Wait().
 func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput string, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, command, args...)
 
-	// 将 stdout 和 stderr 合并写入同一 buffer，避免 Windows .cmd 包装器
-	// 的 pipe 重定向问题（cmd.Stderr = cmd.Stdout 无法穿透到孙进程 node.exe）。
+	// Merge stdout and stderr into the same buffer to avoid Windows .cmd wrapper
+	// pipe redirection issues (cmd.Stderr = cmd.Stdout cannot penetrate to child process node.exe).
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
@@ -105,8 +105,8 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 		return err
 	}
 
-	// 取消 Wait() 的阻塞：在 Windows 上，平台层可能在 WaitForSingleObject 前
-	// 等待管道关闭；仅用 goroutine + select 避免 Wait 阻塞主流程。
+	// Unblock Wait(): on Windows, the platform layer may wait for pipe closure before
+	// WaitForSingleObject; use goroutine + select to avoid blocking the main flow.
 	waitDone := make(chan error, 1)
 	go func() {
 		waitDone <- cmd.Wait()
@@ -116,13 +116,13 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 	var timedOut bool
 	select {
 	case waitErr = <-waitDone:
-		// 正常退出
+		// Normal exit.
 	case <-ctx.Done():
-		// 超时 → 异步杀进程树，不等待 Wait() 返回
+		// Timeout → async kill process tree, don't wait for Wait() return.
 		timedOut = true
 		go func() {
 			killProcess(cmd)
-			// 为 Wait goroutine 提供退出路径，避免永久泄露
+			// Provide exit path for Wait goroutine to prevent permanent leak.
 			select {
 			case <-waitDone:
 			case <-time.After(5 * time.Second):
@@ -133,11 +133,11 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 	output := buf.String()
 	argStr := strings.Join(args, " ")
 
-	// 若配置了 ExpectOutput / UnexpectedOutput，优先匹配关键字（不管 exit code）。
-	// 很多 LSP 二进制在无 stdio 时 --version 会以非零码退出但输出仍含有效信息。
+	// If ExpectOutput / UnexpectedOutput is configured, match keywords first (regardless of exit code).
+	// Many LSP binaries exit with non-zero code when --version is used without stdio, but the output still contains valid information.
 	hasKeyword := expectOutput != "" || unexpectedOutput != ""
 
-	// ExpectOutput: 支持前缀 regex: / string: / 默认子串
+	// ExpectOutput: supports prefix regex: / string: / default substring.
 	if expectOutput != "" {
 		ok, err := MatchPattern(output, expectOutput)
 		if err != nil {
@@ -149,7 +149,7 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 		}
 	}
 
-	// UnexpectedOutput: 支持前缀 regex: / string: / 默认子串
+	// UnexpectedOutput: supports prefix regex: / string: / default substring.
 	if unexpectedOutput != "" {
 		ok, err := MatchPattern(output, unexpectedOutput)
 		if err != nil {
@@ -161,12 +161,12 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 		}
 	}
 
-	// 关键字已匹配成功（或成功通过黑名单检测），即使 exit code 非 0 也视为健康
+	// Keyword matched successfully (or passed blacklist check), considered healthy even if exit code is non-zero.
 	if hasKeyword {
 		return nil
 	}
 
-	// 没有配置关键字 → exit code 决定成败
+	// No keyword configured → exit code determines success/failure.
 	if waitErr != nil && !timedOut {
 		if isUnsupportedArgError(waitErr) {
 			return ErrUnsupported
@@ -177,7 +177,7 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 	return nil
 }
 
-// QuickStart 短时启动二进制（关闭 stdin），若进程在 grace 时间内不退出则视为健康。
+// QuickStart starts the binary briefly (stdin closed); if the process doesn't exit within the grace period, it's considered healthy.
 func QuickStart(command string, execTimeout, grace time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
 	defer cancel()

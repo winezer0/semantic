@@ -23,7 +23,7 @@ type HoverResult struct {
 
 type HoverContents struct{ Value string }
 
-// UnmarshalJSON 兼容 LSP hover 的多种返回形态并提取文本内容。
+// UnmarshalJSON handles multiple LSP hover response formats and extracts text content.
 func (hc *HoverContents) UnmarshalJSON(data []byte) error {
 	var mc MarkupContent
 	if err := json.Unmarshal(data, &mc); err == nil && mc.Value != "" {

@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/semantic/scipclient"
 )
 
-// 以下测试用 Protobuf 编码辅助函数仅在测试中使用。
+// The following Protobuf encoding helper functions are used only in tests.
 
 func encodeSCIPForTesting(index *scipclient.SCIPIndex) []byte {
 	var buf []byte

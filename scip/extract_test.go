@@ -11,7 +11,7 @@ func TestExtractSymbolName(t *testing.T) {
 	tests := []struct {
 		symbol string
 		want   string
-		lang   string // 仅用于标识
+		lang   string // For identification only.
 	}{
 		// Go — scip-go 格式
 		{lang: "Go", symbol: "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", want: "Foo"},
@@ -121,7 +121,7 @@ func TestExtractTypeFromDocs(t *testing.T) {
 			want: "public static string SerializeObject(object value, Formatting formatting)",
 		},
 
-		// 单行简单类型（退路匹配）
+		// Single-line simple types (fallback matching).
 		{
 			name: "simple type - string",
 			docs: []string{"string"},
@@ -135,10 +135,10 @@ func TestExtractTypeFromDocs(t *testing.T) {
 		{
 			name: "simple type without spaces",
 			docs: []string{"map[string]interface{}"},
-			want: "map[string]interface{}", // 不含空格，命中退路匹配规则
+			want: "map[string]interface{}", // No spaces, hits fallback matching rule.
 		},
 
-		// 多行注释 — 取第一行
+		// Multi-line docs — take the first line.
 		{
 			name: "multi-line doc, first line matched",
 			docs: []string{"func Foo() error\n// Foo does something\n// Deprecated: use Bar instead"},
@@ -147,10 +147,10 @@ func TestExtractTypeFromDocs(t *testing.T) {
 		{
 			name: "multi-line doc, first line unmatched",
 			docs: []string{"DoSomething does something useful\n// It handles edge cases"},
-			want: "", // 第一行不是 func/type/var/const
+			want: "", // First line is not func/type/var/const.
 		},
 
-		// 空/边界
+		// Empty/edge cases.
 		{
 			name: "empty docs",
 			docs: []string{},

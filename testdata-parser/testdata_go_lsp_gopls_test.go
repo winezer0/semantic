@@ -46,7 +46,7 @@ func TestDataGoLSP(t *testing.T) {
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 
-	// 打印 SemanticUpgrades
+	// Print SemanticUpgrades.
 	for _, r := range results {
 		t.Logf("PROVIDER: %s semantic_upgrades=%d confirmed=%d added=%d",
 			r.Provider, r.SemanticUpgrades, r.EdgesConfirmed, r.EdgesAdded)
@@ -55,12 +55,12 @@ func TestDataGoLSP(t *testing.T) {
 	t.Logf("gopls: added=%d removed=%d upgraded=%d",
 		len(diff.Added), len(diff.Removed), len(diff.Updated))
 
-	// 输出详细边信息
+	// Output detailed edge info.
 	outDir := filepath.Join(repoRoot, "testdata-parser", "reports", "go", "lsp")
 	os.MkdirAll(outDir, 0755)
 	writeArtifacts(t, outDir, before, after, diff, summary)
 
-	// ID-format-agnostic 断言
+	// ID-format-agnostic assertions.
 	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/interface_impl.go", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/vuln_runner.go", ToKind: basetypes.KindInterface,
@@ -81,7 +81,7 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 	writeJSON(t, outDir, "go-lsp-upgraded.edges.json", diff.Updated)
 	writeJSON(t, outDir, "go-lsp-summary.json", summary)
 
-	// 输出 removed edges 详情
+	// Output removed edges details.
 	var removed []map[string]interface{}
 	for _, e := range diff.Removed {
 		fn := basetypes.ParseUnifiedNodeID(e.From)

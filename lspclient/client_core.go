@@ -14,13 +14,13 @@ import (
 	"go.uber.org/zap"
 )
 
-// NotificationHandler 定义服务端通知的处理函数。
+// NotificationHandler defines a handler for server notifications.
 type NotificationHandler func(method string, params json.RawMessage)
 
-// RequestHandler 定义服务端反向请求的处理函数。
+// RequestHandler defines a handler for server reverse requests.
 type RequestHandler func(method string, params json.RawMessage) (result any, err *JSONRPCError)
 
-// Client 表示一个 JSON-RPC over LSP 的客户端实例。
+// Client represents a JSON-RPC over LSP client instance.
 type Client struct {
 	transport   Transport
 	stdin       io.WriteCloser
@@ -30,14 +30,14 @@ type Client struct {
 	logger      *zap.Logger
 	done        chan struct{}
 	mu          sync.Mutex
-	shutting    bool       //客户端关闭中
-	closed      bool       //客户端已关闭
-	writeMu     sync.Mutex // 保护 stdin 帧写入的串行化，独立于 mu 避免死锁
+	shutting    bool       // Client is shutting down.
+	closed      bool       // Client is closed.
+	writeMu     sync.Mutex // Serializes stdin frame writes, independent of mu to avoid deadlocks.
 	notifMu     sync.RWMutex
 	notifMap    map[string]NotificationHandler
 	reqMu       sync.RWMutex
 	reqMap      map[string]RequestHandler
-	CallTimeout time.Duration // 每次 Call 的超时时间，0 表示不超时（默认 30s）
+	CallTimeout time.Duration // Timeout per Call; 0 means no timeout (default 30s).
 }
 
 type jsonRPCRequest struct {
@@ -65,17 +65,17 @@ type JSONRPCError struct {
 	Message string `json:"message"`
 }
 
-// Error 返回标准 JSON-RPC 错误描述。
+// Error returns a standard JSON-RPC error description.
 func (e *JSONRPCError) Error() string {
 	return fmt.Sprintf("LSP error %d: %s", e.Code, e.Message)
 }
 
-// NewClient 基于子进程方式创建 LSP 客户端。
+// NewClient creates an LSP client via subprocess.
 func NewClient(command string, args, env []string, workspaceRoot string, logger *zap.Logger) (*Client, error) {
 	return NewClientWithTransport(&SpawnTransport{Command: command, Args: args, Env: env, WorkspaceRoot: workspaceRoot}, logger)
 }
 
-// NewClientWithTransport 基于指定传输层创建客户端实例。
+// NewClientWithTransport creates a client instance with the specified transport layer.
 func NewClientWithTransport(t Transport, logger *zap.Logger) (*Client, error) {
 	stdin, stdout, err := t.Start()
 	if err != nil {
@@ -87,12 +87,12 @@ func NewClientWithTransport(t Transport, logger *zap.Logger) (*Client, error) {
 	return newClient(t, stdin, bufio.NewReader(stdout), logger), nil
 }
 
-// NewClientFromPipes 基于给定的 stdin writer 和 stdout reader 创建客户端实例，用于测试。
+// NewClientFromPipes creates a client instance from given stdin writer and stdout reader, used for testing.
 func NewClientFromPipes(stdin io.WriteCloser, stdout *bufio.Reader, logger *zap.Logger) *Client {
 	return newClient(nil, stdin, stdout, logger)
 }
 
-// newClient 创建并启动 Client 的通用构造函数。
+// newClient is the common constructor for creating and starting a Client.
 func newClient(t Transport, stdin io.WriteCloser, stdout *bufio.Reader, logger *zap.Logger) *Client {
 	if logger == nil {
 		logger = zap.NewNop()
@@ -111,24 +111,24 @@ func newClient(t Transport, stdin io.WriteCloser, stdout *bufio.Reader, logger *
 	return c
 }
 
-// OnNotification 注册指定方法的通知处理器。
+// OnNotification registers a notification handler for the specified method.
 func (c *Client) OnNotification(method string, handler NotificationHandler) {
 	c.notifMu.Lock()
 	defer c.notifMu.Unlock()
 	c.notifMap[method] = handler
 }
 
-// OnRequest 注册指定方法的反向请求处理器。
+// OnRequest registers a reverse request handler for the specified method.
 func (c *Client) OnRequest(method string, handler RequestHandler) {
 	c.reqMu.Lock()
 	defer c.reqMu.Unlock()
 	c.reqMap[method] = handler
 }
 
-// Done 返回客户端生命周期完成通道。
+// Done returns the client lifecycle completion channel.
 func (c *Client) Done() <-chan struct{} { return c.done }
 
-// Call 发送请求并等待响应结果。
+// Call sends a request and waits for the response.
 func (c *Client) Call(method string, params any, result any) error {
 	id := c.reqID.Add(1)
 	respCh := make(chan *jsonRPCResponse, 1)
@@ -155,12 +155,12 @@ func (c *Client) Call(method string, params any, result any) error {
 	}
 }
 
-// Notify 发送无需响应的通知消息。
+// Notify sends a notification without waiting for a response.
 func (c *Client) Notify(method string, params any) error {
 	return c.send(jsonRPCNotification{JSONRPC: "2.0", Method: method, Params: params})
 }
 
-// Shutdown 关闭客户端并释放传输资源。
+// Shutdown closes the client and releases transport resources.
 func (c *Client) Shutdown() error {
 	c.mu.Lock()
 	if c.closed {
@@ -179,19 +179,19 @@ func (c *Client) Shutdown() error {
 	c.mu.Unlock()
 
 	if sendsShutdown {
-		// 1. 发送 shutdown 请求并等待响应
-		// 注意：这里我们使用 Call，它会阻塞等待服务端的响应
-		// 如果服务端在处理 shutdown 时崩溃，Call 可能会返回错误，但我们仍然继续发送 exit
+		// 1. Send shutdown request and wait for response.
+		// Note: We use Call here, which blocks waiting for the server's response.
+		// If the server crashes while handling shutdown, Call may return an error, but we still proceed to send exit.
 		err := c.Call("shutdown", nil, nil)
 		if err != nil {
 			c.logger.Warn("LSP shutdown request failed", zap.Error(err))
 		}
 
-		// 2. 发送 exit 通知
+		// 2. Send exit notification.
 		_ = c.Notify("exit", nil)
 
-		// 3. 给予进程一小段缓冲时间让其自行清理并退出
-		// 很多 LSP (如 pyright) 在收到 exit 后需要一点时间来清理资源
+		// 3. Give the process a short buffer time to clean up and exit on its own.
+		// Many LSP servers (e.g. pyright) need some time to release resources after receiving exit.
 		time.Sleep(100 * time.Millisecond)
 	}
 
@@ -199,7 +199,7 @@ func (c *Client) Shutdown() error {
 	if !c.closed {
 		c.closed = true
 		close(c.done)
-		// 关闭 stdin 以解除可能阻塞在 Write 的 send 协程
+		// Close stdin to unblock any send goroutine that may be blocked on Write.
 		_ = c.stdin.Close()
 	}
 	c.mu.Unlock()
@@ -210,16 +210,16 @@ func (c *Client) Shutdown() error {
 	return c.transport.Stop()
 }
 
-// send 以 LSP Content-Length 帧格式发送消息。
-// 使用独立 writeMu 锁序列化帧写入，不与 closed 检查共享 mu 锁，
-// 避免 tcp/pipe 写阻塞时堵塞其他 goroutine 的 closed 检查。
+// send sends a message in LSP Content-Length frame format.
+// Uses an independent writeMu lock to serialize frame writes, not sharing the mu lock with closed checks,
+// to avoid tcp/pipe write blocking from stalling other goroutines' closed checks.
 func (c *Client) send(msg any) error {
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}
 
-	// 快速检查连接状态
+	// Quick connection state check.
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
@@ -227,7 +227,7 @@ func (c *Client) send(msg any) error {
 	}
 	c.mu.Unlock()
 
-	// 帧写入序列化（独立锁，不在 closed 锁内阻塞）
+	// Frame write serialization (independent lock, not blocked inside the closed lock).
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	if _, err := io.WriteString(c.stdin, fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))); err != nil {
@@ -237,7 +237,7 @@ func (c *Client) send(msg any) error {
 	return err
 }
 
-// readResponses 持续读取并分发服务端消息。
+// readResponses continuously reads and dispatches server messages.
 func (c *Client) readResponses() {
 	defer func() {
 		if r := recover(); r != nil {
@@ -292,8 +292,8 @@ func (c *Client) readResponses() {
 	}
 }
 
-// SimulateServerExit 模拟语言服务器突然退出，用于测试重连场景。
-// 会标记客户端已关闭并取消所有等待中的请求。
+// SimulateServerExit simulates an unexpected language server exit, used for testing reconnection scenarios.
+// Marks the client as closed and cancels all pending requests.
 func (c *Client) SimulateServerExit() {
 	c.mu.Lock()
 	if !c.closed {

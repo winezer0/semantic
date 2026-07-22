@@ -7,10 +7,10 @@ import (
 	"github.com/winezer0/semantic/scipclient"
 )
 
-// GoStrategy scip-go 索引器特定策略。
-// 在 DefaultStrategy 基础上补充：
-// - 外部符号格式识别（scip-go gomod <module> <version> <package>/<symbol>）
-// - 函数调用后缀推断（() 结尾符号 → EdgeCalls）
+// GoStrategy is the scip-go indexer-specific strategy.
+// It extends DefaultStrategy with:
+// - External symbol format recognition (scip-go gomod <module> <version> <package>/<symbol>)
+// - Function call suffix inference (() suffix symbol → EdgeCalls)
 type GoStrategy struct{}
 
 func (s *GoStrategy) Name() string { return "scip-go" }
@@ -19,7 +19,7 @@ func (s *GoStrategy) Match(indexerName, language string) bool {
 	return indexerName == "scip-go" || language == "go"
 }
 
-// InferEdgeKind 优先按 SCIP roles 推断，回退到符号后缀启发式。
+// InferEdgeKind prefers inference from SCIP roles, falling back to symbol suffix heuristics.
 func (s *GoStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKind basetypes.NodeKind) basetypes.EdgeKind {
 	if roles&scipclient.SymbolRole_Call != 0 {
 		return basetypes.EdgeCalls
@@ -44,14 +44,14 @@ func (s *GoStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKind ba
 	if roles&scipclient.SymbolRole_Reference != 0 {
 		return basetypes.EdgeReferences
 	}
-	// scip-go 以 () 结尾表示函数调用
+	// scip-go uses () suffix to indicate function calls.
 	if strings.HasSuffix(symbol, "().") {
 		return basetypes.EdgeCalls
 	}
 	return ""
 }
 
-// ExpectedDefinitionKinds 与 DefaultStrategy 相同。
+// ExpectedDefinitionKinds is identical to DefaultStrategy.
 func (s *GoStrategy) ExpectedDefinitionKinds(symbol string) []basetypes.NodeKind {
 	trimmed := strings.TrimSpace(symbol)
 	if trimmed == "" {
@@ -69,7 +69,7 @@ func (s *GoStrategy) ExpectedDefinitionKinds(symbol string) []basetypes.NodeKind
 	return []basetypes.NodeKind{basetypes.KindType, basetypes.KindInterface, basetypes.KindVariable, basetypes.KindConstant, basetypes.KindField}
 }
 
-// ExtractSymbolName 与 DefaultStrategy 相同。
+// ExtractSymbolName is identical to DefaultStrategy.
 func (s *GoStrategy) ExtractSymbolName(symbol string) string {
 	parts := strings.Fields(symbol)
 	if len(parts) == 0 {

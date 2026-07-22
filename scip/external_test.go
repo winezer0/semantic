@@ -37,46 +37,46 @@ func TestParseSCIPExternalSymbol(t *testing.T) {
 		wantPkg    string
 		wantSymbol string
 	}{
-		// Go — gomod 模块
+		// Go — gomod module.
 		{name: "Go function", symbol: "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", wantPkg: "github.com/foo/bar", wantSymbol: "Foo"},
 		{name: "Go method", symbol: "scip-go gomod github.com/foo/bar v1.0.0 internal/graph/Graph.AddNode().", wantPkg: "github.com/foo/bar", wantSymbol: "AddNode"},
 		{name: "Go field", symbol: "scip-go gomod github.com/foo/bar v1.0.0 internal/graph/Node#Kind.", wantPkg: "github.com/foo/bar", wantSymbol: "Kind"},
 
-		// Python — PyPI
+		// Python — PyPI.
 		{name: "Python function", symbol: "scip-python pypi requests 2.31.0 requests.Session.send().", wantPkg: "requests", wantSymbol: "send"},
 		{name: "Python class", symbol: "scip-python pypi flask 2.3.0 flask.Flask.", wantPkg: "flask", wantSymbol: "Flask"},
 		{name: "Python top-level", symbol: "scip-python pypi numpy 1.24.0 numpy.ndarray.reshape().", wantPkg: "numpy", wantSymbol: "reshape"},
 
-		// TypeScript — npm
+		// TypeScript — npm.
 		{name: "TS function", symbol: "scip-typescript npm lodash 4.17.0 _.debounce().", wantPkg: "lodash", wantSymbol: "debounce"},
 		{name: "TS component", symbol: "scip-typescript npm react 18.0.0 React.Component.setState().", wantPkg: "react", wantSymbol: "setState"},
 		{name: "TS scoped package", symbol: "scip-typescript npm @angular/core 18.0.0 Component/ngOnInit().", wantPkg: "@angular/core", wantSymbol: "ngOnInit"},
 
-		// Java — Maven
+		// Java — Maven.
 		{name: "Java static method", symbol: "scip-java maven com.google.guava/guava 31.0.0 com.google.common.collect.ImmutableList.of().", wantPkg: "com.google.guava/guava", wantSymbol: "of"},
 		{name: "Java method", symbol: "scip-java maven org.springframework/spring-core 6.0.0 org.springframework.web.HttpRequestHandler#handleRequest.", wantPkg: "org.springframework/spring-core", wantSymbol: "handleRequest"},
 
-		// C# — NuGet
+		// C# — NuGet.
 		{name: "C# static method", symbol: "scip-dotnet nuget Newtonsoft.Json 13.0.0 Newtonsoft.Json.JsonConvert.SerializeObject().", wantPkg: "Newtonsoft.Json", wantSymbol: "SerializeObject"},
 		{name: "C# generic method", symbol: "scip-dotnet nuget System.Text.Json 8.0.0 System.Text.Json.JsonSerializer.Deserialize().", wantPkg: "System.Text.Json", wantSymbol: "Deserialize"},
 
-		// Rust — crates.io
+		// Rust — crates.io.
 		{name: "Rust trait method", symbol: "scip-rust crate serde 1.0.0 serde.Serialize.serialize().", wantPkg: "serde", wantSymbol: "serialize"},
 		{name: "Rust function", symbol: "scip-rust crate tokio 1.30.0 tokio::runtime::Runtime.block_on().", wantPkg: "tokio", wantSymbol: "block_on"},
 
-		// Ruby — RubyGems
+		// Ruby — RubyGems.
 		{name: "Ruby method", symbol: "scip-ruby gem rails 7.1.0 Rails::Application.routes().", wantPkg: "rails", wantSymbol: "routes"},
 
-		// C/C++ — scip-clang
+		// C/C++ — scip-clang.
 		{name: "C++ function", symbol: "scip-clang conan boost 1.84.0 boost::filesystem::path.extension().", wantPkg: "boost", wantSymbol: "extension"},
 
-		// Dart — pub
+		// Dart — pub.
 		{name: "Dart function", symbol: "scip-dart pub flutter 3.16.0 flutter/material/Widget.build().", wantPkg: "flutter", wantSymbol: "build"},
 
-		// PHP — Composer
+		// PHP — Composer.
 		{name: "PHP method", symbol: "scip-php composer symfony/http-kernel 6.4.0 Symfony\\Component\\HttpKernel\\HttpKernel.handle().", wantPkg: "symfony/http-kernel", wantSymbol: "handle"},
 
-		// 边界
+		// Edge cases.
 		{name: "empty symbol", symbol: "", wantPkg: "", wantSymbol: ""},
 		{name: "too few parts", symbol: "scip-go gomod pkg", wantPkg: "", wantSymbol: ""},
 		{name: "no symbol path", symbol: "scip-go gomod github.com/foo/bar v1.0.0", wantPkg: "", wantSymbol: ""},
@@ -161,21 +161,21 @@ func TestKindForExternalSymbol(t *testing.T) {
 	tests := []struct {
 		name       string
 		symName    string
-		fullSymbol string // 完整 SCIP 符号标识（空格分隔）
+		fullSymbol string // Full SCIP symbol identifier (space-delimited).
 		wantKind   basetypes.NodeKind
 	}{
-		// 函数/方法（含 "()." 后缀）
+		// Functions/methods (with "()." suffix).
 		{name: "Go function", symName: "Foo", fullSymbol: "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", wantKind: basetypes.KindFunction},
 		{name: "Python method", symName: "send", fullSymbol: "scip-python pypi requests 2.31.0 requests.Session.send().", wantKind: basetypes.KindFunction},
 		{name: "JS function", symName: "debounce", fullSymbol: "scip-typescript npm lodash 4.17.0 _.debounce().", wantKind: basetypes.KindFunction},
 		{name: "C# static method", symName: "SerializeObject", fullSymbol: "scip-dotnet nuget Newtonsoft.Json 13.0.0 Newtonsoft.Json.JsonConvert.SerializeObject().", wantKind: basetypes.KindFunction},
 		{name: "Rust trait method", symName: "serialize", fullSymbol: "scip-rust crate serde 1.0.0 serde.Serialize.serialize().", wantKind: basetypes.KindFunction},
 
-		// 类型/字段（含 "#"）
+		// Types/fields (with "#").
 		{name: "Go field", symName: "Kind", fullSymbol: "scip-go gomod github.com/foo/bar v1.0.0 Node#Kind.", wantKind: basetypes.KindType},
 		{name: "C# property", symName: "Settings", fullSymbol: "scip-dotnet nuget Newtonsoft.Json 13.0.0 JsonSerializer#Settings.", wantKind: basetypes.KindType},
 
-		// 无调用后缀 — 退路为 KindFunction
+		// No call suffix — fallback to KindFunction.
 		{name: "Python class", symName: "Flask", fullSymbol: "scip-python pypi flask 2.3.0 flask.Flask.", wantKind: basetypes.KindFunction},
 		{name: "Go type name via dot", symName: "HandlerFunc", fullSymbol: "scip-go gomod net/http v1.0.0 http.HandlerFunc.", wantKind: basetypes.KindFunction},
 	}
@@ -211,7 +211,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	symbol := "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo()."
 	nodeID := ensureExternalNode(g, symbol, "go", "scip-go")
 
-	// 应返回非空节点 ID（统一 ToNode 格式）
+	// Should return a non-empty node ID (unified ToNode format).
 	require.NotEmpty(t, nodeID, "external node ID must not be empty")
 	expectedID := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "github.com/foo/bar",
@@ -219,7 +219,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	}.ToNodeID()
 	assert.Equal(t, expectedID, nodeID)
 
-	// 验证外部符号节点
+	// Verify the external symbol node.
 	node := g.GetNode(nodeID)
 	require.NotNil(t, node)
 	assert.Equal(t, basetypes.KindFunction, node.Kind)
@@ -231,13 +231,13 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, "scip-go", node.Meta[basetypes.MetaSemanticSource])
 	assert.Equal(t, symbol, node.Meta[basetypes.MetaSCIPSymbol])
 
-	// 验证模块节点
+	// Verify the module node.
 	moduleNode := g.GetNode(wantModuleNodeID("go", "github.com/foo/bar"))
 	require.NotNil(t, moduleNode)
 	assert.Equal(t, basetypes.KindModule, moduleNode.Kind)
 	assert.Equal(t, "github.com/foo/bar", moduleNode.Name)
 
-	// 验证 EdgeDependsOnModule 边
+	// Verify the EdgeDependsOnModule edge.
 	edges := g.GetOutEdges(nodeID)
 	require.Len(t, edges, 1, "must have exactly one edge: DependsOnModule")
 	assert.Equal(t, basetypes.EdgeDependsOnModule, edges[0].Kind)
@@ -254,19 +254,19 @@ func TestEnsureExternalNode_Idempotent(t *testing.T) {
 	id1 := ensureExternalNode(g, symbol, "python", "scip-python")
 	id2 := ensureExternalNode(g, symbol, "python", "scip-python")
 
-	// 同一符号返回相同的 ID
+	// Same symbol returns the same ID.
 	assert.Equal(t, id1, id2)
 
-	// 节点只创建一次
+	// Node is created only once.
 	node := g.GetNode(id1)
 	require.NotNil(t, node)
 	assert.Equal(t, "send", node.Name)
 
-	// 模块节点也只创建一次
+	// Module node is also created only once.
 	moduleNode := g.GetNode(wantModuleNodeID("python", "requests"))
 	require.NotNil(t, moduleNode)
 
-	// 边也只一条
+	// Only one edge as well.
 	edges := g.GetOutEdges(id1)
 	assert.Len(t, edges, 1)
 }
@@ -275,14 +275,14 @@ func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 
-	// Go 外部符号
+	// Go external symbol.
 	goID := ensureExternalNode(g, "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", "go", "scip-go")
-	// Python 外部符号
+	// Python external symbol.
 	pyID := ensureExternalNode(g, "scip-python pypi requests 2.31.0 requests.get().", "python", "scip-python")
-	// TypeScript 外部符号
+	// TypeScript external symbol.
 	tsID := ensureExternalNode(g, "scip-typescript npm lodash 4.17.0 _.debounce().", "typescript", "scip-typescript")
 
-	// 各自的节点 ID 互不冲突（使用 ToNode 统一格式）
+	// Their node IDs do not conflict with each other (using ToNode unified format).
 	goExpected := wantExternalNodeID(basetypes.KindFunction, "Foo", "github.com/foo/bar", "go")
 	pyExpected := wantExternalNodeID(basetypes.KindFunction, "get", "requests", "python")
 	tsExpected := wantExternalNodeID(basetypes.KindFunction, "debounce", "lodash", "typescript")
@@ -290,12 +290,12 @@ func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
 	assert.Equal(t, pyExpected, pyID)
 	assert.Equal(t, tsExpected, tsID)
 
-	// 各自模块节点也互不冲突
+	// Their module nodes also do not conflict with each other.
 	assert.NotNil(t, g.GetNode(wantModuleNodeID("go", "github.com/foo/bar")))
 	assert.NotNil(t, g.GetNode(wantModuleNodeID("python", "requests")))
 	assert.NotNil(t, g.GetNode(wantModuleNodeID("typescript", "lodash")))
 
-	// 总节点数：3 个外部符号 + 3 个模块 = 6
+	// Total nodes: 3 external symbols + 3 modules = 6.
 	all := g.AllNodes()
 	assert.Len(t, all, 6)
 }
@@ -304,12 +304,12 @@ func TestEnsureExternalNode_InvalidSymbolReturnsEmpty(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 
-	// 无效符号返回空字符串
+	// Invalid symbol returns empty string.
 	assert.Empty(t, ensureExternalNode(g, "", "go", "scip-go"))
 	assert.Empty(t, ensureExternalNode(g, "scip-go gomod", "go", "scip-go"))
 	assert.Empty(t, ensureExternalNode(g, "scip-go gomod pkg v1.0.0", "go", "scip-go"))
 
-	// 无任何节点被创建
+	// No nodes were created.
 	assert.Empty(t, g.AllNodes())
 }
 
@@ -351,20 +351,20 @@ func TestEnsureModuleNode_EmptyPathReturnsEmpty(t *testing.T) {
 
 func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 	t.Parallel()
-	// 验证 JVM 生态语言的外部符号也能正确处理
+	// Verify that external symbols from JVM languages are also handled correctly.
 	g := graph_memory.New()
 
-	// Java (Maven)
+	// Java (Maven).
 	javaID := ensureExternalNode(g, "scip-java maven com.google.guava/guava 31.0.0 com.google.common.collect.ImmutableList.of().", "java", "scip-java")
 	javaExpected := wantExternalNodeID(basetypes.KindFunction, "of", "com.google.guava/guava", "java")
 	assert.Equal(t, javaExpected, javaID)
 
-	// 验证模块节点
+	// Verify module node.
 	mod := g.GetNode(wantModuleNodeID("java", "com.google.guava/guava"))
 	require.NotNil(t, mod)
 	assert.Equal(t, "com.google.guava/guava", mod.Name)
 
-	// 验证外部符号节点
+	// Verify external symbol node.
 	node := g.GetNode(javaID)
 	require.NotNil(t, node)
 	require.NotNil(t, node.Meta)
@@ -373,8 +373,8 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 
 func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {
 	t.Parallel()
-	// Python 类名（如 flask.Flask.）不含 "()."，因此 kindForExternalSymbol
-	// 会走退路返回 KindFunction。这是当前已知的合理限制。
+	// Python class names (e.g., flask.Flask.) don't contain "().", so
+	// kindForExternalSymbol falls back to KindFunction. This is a known limitation.
 	g := graph_memory.New()
 
 	nodeID := ensureExternalNode(g, "scip-python pypi flask 2.3.0 flask.Flask.", "python", "scip-python")
@@ -383,13 +383,13 @@ func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {
 
 	node := g.GetNode(nodeID)
 	require.NotNil(t, node)
-	// 退路为 KindFunction，因 SCIP 不区分 type/function
+	// Fallback to KindFunction, as SCIP does not distinguish between type and function.
 	assert.Equal(t, basetypes.KindFunction, node.Kind)
 }
 
 func TestEnsureExternalNode_CSharpFieldHasTypeKind(t *testing.T) {
 	t.Parallel()
-	// C# 属性/字段含 "#" 符号，应推断为 KindType
+	// C# properties/fields contain "#" symbols, should be inferred as KindType.
 	g := graph_memory.New()
 
 	nodeID := ensureExternalNode(g, "scip-dotnet nuget Newtonsoft.Json 13.0.0 Newtonsoft.Json.JsonSerializer#Settings.", "csharp", "scip-dotnet")

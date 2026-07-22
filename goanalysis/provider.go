@@ -16,44 +16,44 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// LoadMode 控制 go/types provider 的分析深度。
+// LoadMode controls the analysis depth of the go/types provider.
 type LoadMode int
 
 const (
-	// ModeTypeCheck 仅加载类型信息（约 5-10 秒）。
-	// 解析所有类型信息和接口实现，但不构建调用图。
+	// ModeTypeCheck loads type information only (~5-10 seconds).
+	// Resolves all type information and interface implementation, but does not build a call graph.
 	ModeTypeCheck LoadMode = iota
 
-	// ModeCallGraph 加载 SSA 并构建 VTA 调用图（约 15-30 秒）。
-	// 精度最高，但需要更多时间和内存。
+	// ModeCallGraph loads SSA and builds a VTA call graph (~15-30 seconds).
+	// Maximum precision, but requires more time and memory.
 	ModeCallGraph
 )
 
-// Provider 使用 Go 原生工具链（go/packages, go/types）实现编译器级别的代码分析精度。
+// Provider implements compiler-level code analysis precision using the Go native toolchain (go/packages, go/types).
 type Provider struct {
 	mode        LoadMode
 	includeTest bool
 	logger      *zap.Logger
 
-	// healthCheck 健康检查检测项列表。空时走默认三级级联探测。
+	// healthCheck specifies the health check items. When empty, uses the default three-level cascade probe.
 	healthCheck []semtypes.HealthCheckSpec
 
-	// stateMu 保护 stashes。stashes 按仓库绝对路径索引，由 EnrichRepo 填充，
-	// 供 LookupTypeAtLine 在合约流水线中回答每个绑定的类型查询，无需重新加载包。
-	// 当多个仓库在合约提取前（按任意顺序、可能并发地）完成 enrich 时，
-	// 每个仓库的合约通道仍能找到自己的已加载包，而非最后一个写入者的。
+	// stateMu protects stashes. Stashes are indexed by repo absolute path, populated by EnrichRepo,
+	// used by LookupTypeAtLine to answer per-binding type queries in the contract pipeline without reloading packages.
+	// When multiple repos complete enrich before contract extraction (in any order, possibly concurrently),
+	// each repo's contract channel still finds its own loaded packages, not the last writer's.
 	stateMu sync.RWMutex
 	stashes map[string]*goStash // absRoot → 已加载的包状态
 }
 
-// goStash 是单个仓库的已加载 go/packages 状态，EnrichRepo 返回后保留供 LookupTypeAtLine 使用。
+// goStash holds the loaded go/packages state for a single repo, preserved after EnrichRepo returns for LookupTypeAtLine.
 type goStash struct {
 	pkgs    []*packages.Package
 	fset    *token.FileSet
 	absRoot string
 }
 
-// NewProvider 创建一个 go/types provider。
+// NewProvider creates a go/types provider.
 func NewProvider(mode LoadMode, includeTest bool, logger *zap.Logger) *Provider {
 	return &Provider{
 		mode:        mode,
@@ -72,8 +72,8 @@ func (p *Provider) Available() bool {
 	return true
 }
 
-// HealthCheck 执行 go version 验证 Go 工具链真实可用。
-// absRoot 被忽略（goanalysis 不需要项目上下文文件验证）。
+// HealthCheck verifies the Go toolchain is actually available via go version.
+// absRoot is ignored (goanalysis does not need project-context file verification).
 func (p *Provider) HealthCheck(absRoot string) error {
 	if _, err := exec.LookPath("go"); err != nil {
 		return fmt.Errorf("go toolchain not found: %w", err)
@@ -81,16 +81,16 @@ func (p *Provider) HealthCheck(absRoot string) error {
 	return health.Check("go", p.healthCheck, "")
 }
 
-// LookupTypeAtLine 返回文件 filePath 中第 line 行第一个短变量声明/变量声明/类型声明的
-// 解析后类型名称。在以下情况返回 ("", false)：
-//   - Enrich 尚未调用（无缓存状态）
-//   - filePath 不在任何已加载的包中
-//   - 在 line 行未找到类型声明
-//   - 类型无法通过 go/types 解析
+// LookupTypeAtLine returns the resolved type name of the first short var declaration / variable declaration / type
+// declaration at line `line` in file `filePath`. Returns ("", false) when:
+//   - Enrich has not been called (no cached state)
+//   - filePath is not inside any loaded package
+//   - No type declaration is found at line
+//   - The type cannot be resolved via go/types
 //
-// 这是 spec-contract-extraction.md §4.5 中描述的 lsp_resolved 升级层级：
-// 当 goanalysis provider 已运行后，合约流水线可以在索引源码的任意行
-// 请求编译器级别的类型解析。
+// This is the lsp_resolved promotion tier described in spec-contract-extraction.md §4.5:
+// after goanalysis provider has run, the contract pipeline can request compiler-level
+// type resolution on any line of the indexed source.
 func (p *Provider) LookupTypeAtLine(filePath string, line int) (string, bool) {
 	p.stateMu.RLock()
 	stashes := make([]*goStash, 0, len(p.stashes))
@@ -266,8 +266,8 @@ func unwrapTypeName(t types.Type) string {
 	}
 }
 
-// normalizeRelPath 将 a/./b 简化为 a/b，并使用正斜杠，
-// 避免操作系统路径分隔符导致比较失败。
+// normalizeRelPath simplifies a/./b to a/b and uses forward slashes,
+// avoiding OS path separator mismatches in comparisons.
 func normalizeRelPath(p string) string {
 	if p == "" {
 		return ""
@@ -275,5 +275,5 @@ func normalizeRelPath(p string) string {
 	return filepath.ToSlash(filepath.Clean(p))
 }
 
-// 确保 ast 包被编译引用（避免 import 被优化掉）。
+// Ensure the ast package is referenced at compile time (prevent import from being optimized away).
 var _ = (*ast.File)(nil)

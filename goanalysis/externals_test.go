@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// 外部符号 ID 生成器 — 统一使用 ToNode.EncodeToNode() 生成，避免硬编码格式字符串
+// External symbol ID generator — uses ToNode.EncodeToNode() uniformly, avoiding hardcoded format strings
 var (
 	fmtPrintlnID = basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
@@ -27,7 +27,7 @@ var (
 	}.ToNodeID()
 )
 
-// externalNodeIDByToNode 根据符号信息生成统一格式外部符号 ID
+// externalNodeIDByToNode generates a uniform external symbol ID from symbol information
 func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string) string {
 	return basetypes.ToNode{
 		NodeKind: kind, Name: name, PkgName: pkg, TypeName: typeName,
@@ -35,14 +35,14 @@ func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string)
 	}.ToNodeID()
 }
 
-// hasExternalPrefix 判断节点 ID 是否为外部符号（统一格式兼容）
+// hasExternalPrefix checks if a node ID is an external symbol (uniform format compatible)
 func hasExternalPrefix(id string) bool {
 	tn := basetypes.ParseUnifiedNodeID(id)
 	return tn.PkgName != "" && tn.FilePath == ""
 }
 
-// stdlibCallerFixture 写入一个调用 fmt.Println（标准库顶层函数）并使用
-// fmt.Stringer（标准库接口）的单包模块。用于驱动 externals attribution 测试。
+// stdlibCallerFixture writes a single-package module that calls fmt.Println (stdlib top-level function) and uses
+// fmt.Stringer (stdlib interface). Used to drive externals attribution tests.
 func stdlibCallerFixture(t *testing.T, root string) {
 	t.Helper()
 	writeGoMod(t, root, "example.com/stdlib")
@@ -84,7 +84,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	_, err := p.Enrich(g, root)
 	require.NoError(t, err)
 
-	// fmt.Println 应落地为统一格式外部函数节点
+	// fmt.Println materialises as a uniform-format external function node
 	println := g.GetNode(fmtPrintlnID)
 	require.NotNil(t, println, "expected synthetic node for fmt.Println")
 	assert.Equal(t, basetypes.KindFunction, println.Kind)
@@ -98,13 +98,13 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	sig, _ := println.Meta[basetypes.MetaSignature].(string)
 	assert.Contains(t, sig, "Println")
 
-	// 标准库模块节点仅物化一次。
+	// Standard library module node materialises only once.
 	stdlib := g.GetNode(stdlibModuleID)
 	require.NotNil(t, stdlib, "expected synthetic stdlib module node")
 	assert.Equal(t, basetypes.KindModule, stdlib.Kind)
 	assert.Equal(t, "stdlib", stdlib.Meta[basetypes.MetaModuleKind])
 
-	// Greet → fmt.Println 通过 EdgeCalls 以 lsp_resolved 连接。
+	// Greet → fmt.Println connects via EdgeCalls with lsp_resolved provenance.
 	var callEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
@@ -117,7 +117,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, callEdge.Origin)
 	assert.Equal(t, "go-types", callEdge.Meta[basetypes.MetaSemanticSource])
 
-	// 外部符号 → 模块，通过 EdgeDependsOnModule 连接。
+	// External symbol → module connects via EdgeDependsOnModule.
 	var modEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges(fmtPrintlnID) {
 		if e.To == stdlibModuleID && e.Kind == basetypes.EdgeDependsOnModule {
@@ -128,7 +128,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	require.NotNil(t, modEdge, "external symbol must link to its module via EdgeDependsOnModule")
 	assert.Equal(t, basetypes.OriginLSPResolved, modEdge.Origin)
 
-	// fmt.Stringer 应落地为 KindInterface 类型的外部节点。
+	// fmt.Stringer materialises as a KindInterface external node.
 	stringer := g.GetNode(fmtStringerID)
 	require.NotNil(t, stringer, "expected synthetic node for fmt.Stringer")
 	assert.Equal(t, basetypes.KindInterface, stringer.Kind)
@@ -231,8 +231,8 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	_, err := p.Enrich(g, root)
 	require.NoError(t, err)
 
-	// 原始 stub 边经 enrichment 升级后仍指向同一节点，
-	// 验证边的 Origin/Confidence 已升级即可。
+	// The original stub edge still points to the same node after enrichment upgrades,
+	// verify that Origin/Confidence have been upgraded.
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {
@@ -247,15 +247,14 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	require.NotNil(t, realEdge.Meta)
 	assert.Equal(t, "go-types", realEdge.Meta[basetypes.MetaSemanticSource])
 
-	// stub edge 的同一指针必须指向真实节点。
+	// The same stub edge pointer must point to the real node.
 	assert.Same(t, stubEdge, realEdge, "canonical stub edge should still be upgraded in place")
 }
 
 func TestExternals_ClaimsFuzzyStubByLineAndName(t *testing.T) {
 	t.Parallel()
-	// 解析器对无法分类的外部接收者方法调用（如 os.Stdout.Write）
-	// 会发出 UNRS::*.Method 格式的存根。模糊认领路径通过
-	// (行号, 尾部名称) 匹配，确保存根不会与真实外部节点共存。
+	// The parser emits UNRS::*.Method stubs for unclassified external receiver method calls (e.g. os.Stdout.Write).
+	// The fuzzy claim path matches by (line number, trailing name), ensuring stubs don't coexist with real external nodes.
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/methodcall")
 	writeFile(t, root, "main.go", `package main
@@ -284,7 +283,7 @@ func Write() {
 	_, err := p.Enrich(g, root)
 	require.NoError(t, err)
 
-	// stub bucket 必须清空——模糊认领应已重写该边。
+	// Stub bucket must be cleared — fuzzy claiming should have rewritten the edge.
 	stubInBucket := false
 	for _, e := range g.GetInEdges("UNRS::*.Write") {
 		_ = e
@@ -292,7 +291,7 @@ func Write() {
 	}
 	assert.True(t, stubInBucket, "legacy unresolved target must remain unclaimed")
 
-	// 真实外部方法节点应持有该调用。
+	// The real external method node should hold the call.
 	realNode := g.GetNode(osFileWriteID)
 	require.NotNil(t, realNode, "expected os.File.Write external node to be created")
 	assert.Equal(t, basetypes.KindMethod, realNode.Kind)
@@ -312,8 +311,8 @@ func Write() {
 
 func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 	t.Parallel()
-	// 保守性检查：如果 stub 边在不同行，模糊认领必须不匹配——
-	// 否则会破坏同名但无关的出边。
+	// Conservative check: if the stub edge is on a different line, fuzzy claiming must not match —
+	// otherwise it would corrupt same-named but unrelated out-edges.
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
@@ -546,7 +545,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	_, err = p.Enrich(g, root)
 	require.NoError(t, err)
 
-	// 统计 Greet → fmt.Println 边。重复 Enrich 不得产生重复。
+	// Count Greet → fmt.Println edges. Re-enrichment must not produce duplicates.
 	matchingEdges := 0
 	for _, e := range g.GetOutEdges("main.go::Greet") {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
@@ -555,7 +554,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	}
 	assert.Equal(t, 1, matchingEdges, "re-enrichment must not duplicate the external call edge")
 
-	// 标准库模块节点仅一个。
+	// Standard library module node count should be exactly one.
 	count := 0
 	for _, n := range g.AllNodes() {
 		if n.ID == stdlibModuleID {

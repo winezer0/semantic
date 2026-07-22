@@ -6,14 +6,14 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// ConfirmEdge 将一条关联边的置信度提升至已提取等级，并记录生成该边的语义数据源。
-// 来源标记会设为LSP级别（接口实现类关联标记为 lsp_dispatch，其余关联统一标记 lsp_resolved）。
-// 只有编译器/类型系统类语义服务才会调用 ConfirmEdge。
+// ConfirmEdge upgrades the confidence of an edge to extracted level and records the semantic data source.
+// The origin is set to LSP level (interface implementation edges are marked as lsp_dispatch, others as lsp_resolved).
+// Only compiler/type-system semantic services call ConfirmEdge.
 func ConfirmEdge(e *basetypes.Edge, provider string) {
 	applyEdgeConfirmation(e, provider, originForSemanticKind(e.Kind))
 }
 
-// ConfirmEdgeInStore 将关联边升级为高可信语义边，并通过存储后端持久化可变属性。
+// ConfirmEdgeInStore upgrades an edge to high-confidence semantic level and persists mutable attributes through the storage backend.
 func ConfirmEdgeInStore(g memstore.Store, e *basetypes.Edge, provider string) {
 	if e == nil {
 		return
@@ -21,7 +21,7 @@ func ConfirmEdgeInStore(g memstore.Store, e *basetypes.Edge, provider string) {
 	ConfirmEdgeInStoreWithOrigin(g, e, provider, originForSemanticKind(e.Kind))
 }
 
-// ConfirmEdgeInStoreWithOrigin 将关联边升级为指定来源的高可信语义边，并持久化可变属性。
+// ConfirmEdgeInStoreWithOrigin upgrades an edge to high-confidence semantic level with the specified origin and persists mutable attributes.
 func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider, origin string) {
 	if e == nil {
 		return
@@ -42,7 +42,7 @@ func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider,
 	}
 }
 
-// applyEdgeConfirmation 设置边确认属性；调用方负责按需持久化存储后端。
+// applyEdgeConfirmation sets edge confirmation attributes; the caller is responsible for persisting the storage backend as needed.
 func applyEdgeConfirmation(e *basetypes.Edge, provider, origin string) {
 	if e == nil {
 		return
@@ -56,15 +56,15 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider, origin string) {
 	e.Meta[basetypes.MetaSemanticSource] = provider
 }
 
-// RefuteEdge 从代码关系图中移除一条误判的关联边
-// 若边成功移除则返回 true
+// RefuteEdge removes a misclassified edge from the code relationship graph.
+// Returns true if the edge was successfully removed.
 func RefuteEdge(g memstore.Store, e *basetypes.Edge) bool {
 	return g.RemoveEdge(e.From, e.To, e.Kind)
 }
 
-// AddSemanticEdge 新增一条经语义分析识别出的代码关联边。
-// 来源标识统一标记为LSP可信等级（详情见 ConfirmEdge 函数）。
-// 如果目标为 UNRS 占位符,拒绝创建边并返回 nil,避免 UNRS 泄漏。
+// AddSemanticEdge adds a new code relationship edge identified through semantic analysis.
+// The origin is uniformly marked at LSP trust level (see ConfirmEdge for details).
+// If the target is an UNRS placeholder, the edge is rejected and nil is returned to prevent UNRS leakage.
 func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind, filePath string, line int, provider string) *basetypes.Edge {
 	if from == "" || basetypes.IsUnresolvedTarget(to) {
 		return nil
@@ -75,9 +75,9 @@ func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind,
 		Kind:            kind,
 		SourceFile:      filePath,
 		Line:            line,
-		Confidence:      1.0,                          // 置信度满分，代表完全可信
-		ConfidenceLabel: basetypes.ConfLabelExtracted, // 置信标签：由语义工具精准提取
-		Origin:          originForSemanticKind(kind),  // 根据关系类型分配LSP来源标识
+		Confidence:      1.0,                          // Full confidence, representing complete trust.
+		ConfidenceLabel: basetypes.ConfLabelExtracted, // Confidence label: precisely extracted by semantic tool.
+		Origin:          originForSemanticKind(kind),  // Assign LSP origin based on relationship type.
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,
 		},
@@ -87,7 +87,7 @@ func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind,
 	return e
 }
 
-// applyStructuredTargetSource 将目标节点来源复制到边的结构化来源字段。
+// applyStructuredTargetSource copies the target node's source to the edge's structured source field.
 func applyStructuredTargetSource(g memstore.Store, edge *basetypes.Edge) {
 	if g == nil || edge == nil {
 		return
@@ -98,10 +98,11 @@ func applyStructuredTargetSource(g memstore.Store, edge *basetypes.Edge) {
 	}
 }
 
-// originForSemanticKind 根据关联关系类型映射对应的LSP可信层级标识
-// 接口与实现的匹配属于分发解析关系（相比普通直接引用多一层间接寻址），标记为 lsp_dispatch；
-// 普通直接符号引用标记为 lsp_resolved。
-// 方法重写属于方法级分发，与接口实现归为同一层级。
+// originForSemanticKind maps the relationship type to the corresponding LSP trust-level origin.
+// Interface-to-implementation matching is a dispatch relationship (one more level of indirection
+// compared to direct references), marked as lsp_dispatch.
+// Regular direct symbol references are marked as lsp_resolved.
+// Method overrides are method-level dispatch, grouped with interface implementations.
 func originForSemanticKind(kind basetypes.EdgeKind) string {
 	if kind == basetypes.EdgeImplements || kind == basetypes.EdgeOverrides {
 		return basetypes.OriginLSPDispatch
@@ -109,7 +110,7 @@ func originForSemanticKind(kind basetypes.EdgeKind) string {
 	return basetypes.OriginLSPResolved
 }
 
-// EnrichNodeMeta 为代码节点补充语义类型元数据
+// EnrichNodeMeta adds semantic type metadata to a code node.
 func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 	if n.Meta == nil {
 		n.Meta = make(map[string]any)
@@ -118,7 +119,7 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 	n.Meta[basetypes.MetaSemanticSource] = provider
 }
 
-// FindMatchingEdge 查找两个节点之间指定关系类型的已存在关联边
+// FindMatchingEdge finds an existing edge between two nodes with the specified relationship type.
 func FindMatchingEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	edges := g.GetOutEdges(from)
 	for _, e := range edges {
@@ -129,7 +130,7 @@ func FindMatchingEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind
 	return nil
 }
 
-// FindEdgeByTarget 查找从指定起点指向目标节点的任意类型关联边（不区分关系类型）
+// FindEdgeByTarget finds any edge from the specified source to the target node (regardless of relationship type).
 func FindEdgeByTarget(g memstore.Store, from, to string) *basetypes.Edge {
 	edges := g.GetOutEdges(from)
 	for _, e := range edges {
@@ -140,7 +141,7 @@ func FindEdgeByTarget(g memstore.Store, from, to string) *basetypes.Edge {
 	return nil
 }
 
-// NodesByLanguage 筛选并返回代码图中所有属于指定编程语言的节点
+// NodesByLanguage filters and returns all nodes in the code graph belonging to the specified language.
 func NodesByLanguage(g memstore.Store, language string) []*basetypes.Node {
 	var result []*basetypes.Node
 	for _, n := range g.AllNodes() {
@@ -151,7 +152,7 @@ func NodesByLanguage(g memstore.Store, language string) []*basetypes.Node {
 	return result
 }
 
-// EdgesByLanguage 返回所有起点节点属于指定编程语言的关联边
+// EdgesByLanguage returns all edges whose source node belongs to the specified language.
 func EdgesByLanguage(g memstore.Store, language string) []*basetypes.Edge {
 	var result []*basetypes.Edge
 	for _, e := range g.AllEdges() {

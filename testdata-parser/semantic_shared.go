@@ -15,7 +15,7 @@ import (
 	"github.com/winezer0/semantic/semmgr"
 )
 
-// ===================== 路径 =====================
+// ===================== Paths =====================
 
 func repoRootDir(t *testing.T) string {
 	t.Helper()
@@ -26,8 +26,8 @@ func repoRootDir(t *testing.T) string {
 	return filepath.Dir(wd)
 }
 
-// parseDir 解析目录下所有文件到 nodes/edges
-// 仅处理匹配 extractor Extensions() 的文件，跳过二进制/构建产物
+// parseDir parses all files in a directory into nodes/edges.
+// Only processes files matching the extractor's Extensions(), skipping binaries/build artifacts.
 func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetypes.Edge) {
 	t.Helper()
 	reg := tsmgr.NewRegistry()
@@ -38,7 +38,7 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 		return nil, nil
 	}
 
-	// 构建扩展名集合用于快速过滤
+	// Build extension set for fast filtering.
 	extSet := make(map[string]bool, len(ext.Extensions()))
 	for _, e := range ext.Extensions() {
 		extSet[e] = true
@@ -50,7 +50,7 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 		if err != nil || info.IsDir() {
 			return nil
 		}
-		// 跳过不匹配注册扩展名的文件
+		// Skip files not matching registered extensions.
 		if !extSet[filepath.Ext(path)] {
 			return nil
 		}
@@ -105,17 +105,17 @@ func langDirToExt(langDir string) string {
 	return langDir
 }
 
-// newStore 创建 MemoryStore
+// newStore creates a MemoryStore.
 func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.Store {
 	return memstore.NewMemoryStore(nodes, edges)
 }
 
-// ===================== LSP 可用性检查 =====================
+// ===================== LSP Availability Check =====================
 
-// assertLSPProviderReady 检查指定语言的 LSP Provider 是否真正可用。
-// 检查流程在 lspcheck 内部完成：
-//  1. 项目配置文件验证：当 spec.ProjectConfigFiles 非空时检查 absRoot 下是否存在必要文件
-//  2. LSP 启动握手验证：initialize/initialized 完整流程
+// assertLSPProviderReady checks whether the LSP Provider for the given language is actually available.
+// The check flow is done inside lspcheck:
+//  1. Project config file validation: when spec.ProjectConfigFiles is non-empty, check for required files under absRoot
+//  2. LSP startup handshake: initialize/initialized full flow
 func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absRoot string) {
 	t.Helper()
 	for _, p := range mgr.AllProviders() {
@@ -141,8 +141,8 @@ func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absR
 	t.Skipf("no LSP provider registered for language %s", lang)
 }
 
-// skipUnlessLSPEnabled 默认跳过 LSP 集成测试，仅当 TEST_LSP=1 时执行。
-// LSP 测试依赖外部二进制启动，执行缓慢（通常 30s-15min），不适合常规 CI。
+// skipUnlessLSPEnabled skips LSP integration tests by default; only runs when TEST_LSP=1.
+// LSP tests depend on external binary startup and are slow (typically 30s-15min), unsuitable for regular CI.
 func skipUnlessLSPEnabled(t *testing.T) {
 	t.Helper()
 	if os.Getenv("TEST_LSP") == "" {
@@ -150,7 +150,7 @@ func skipUnlessLSPEnabled(t *testing.T) {
 	}
 }
 
-// ===================== ID-format-agnostic 匹配 =====================
+// ===================== ID-format-agnostic Matching =====================
 
 type edgeMatch struct {
 	FromKind basetypes.NodeKind
@@ -202,11 +202,12 @@ func requireLSPEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge 
 	}
 }
 
-// assertExternalSymbolEdge 验证外部符号的边存在且目标节点前缀为 expectedPrefix。
-// expectedPrefix 为 "NODE" 或 "UNRS"，用于验证外部符号是否被正确解析。
-// 匹配规则：
-//   - typeName != "" → 方法调用（KindMethod），按 TypeName+Method 匹配
-//   - typeName == "" → 函数调用（KindFunction），按 Name 匹配（method 参数用作函数名）
+// assertExternalSymbolEdge verifies that an edge to an external symbol exists and its target
+// node prefix matches expectedPrefix. expectedPrefix is "NODE" or "UNRS", used to verify
+// whether external symbols are correctly resolved.
+// Matching rules:
+//   - typeName != "" → method call (KindMethod), match by TypeName+Method
+//   - typeName == "" → function call (KindFunction), match by Name (method param used as function name)
 func assertExternalSymbolEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge },
 	fromName, fromFile, kind string,
 	pkgName, typeName, method, expectedPrefix string) {
@@ -224,18 +225,18 @@ func assertExternalSymbolEdge(t *testing.T, store interface{ AllEdges() []*baset
 		if tn.PkgName != pkgName {
 			continue
 		}
-		// typeName 非空 → 方法调用；typeName 为空 → 函数调用
+		// typeName non-empty → method call; typeName empty → function call
 		if typeName != "" {
 			if tn.TypeName != typeName || tn.Method != method {
 				continue
 			}
 		} else {
-			// 函数调用的名称在 Name 字段而非 Method 字段
+			// Function call names go in the Name field, not the Method field.
 			if tn.Name != method {
 				continue
 			}
 		}
-		// 验证前缀
+		// Verify prefix.
 		prefix := basetypes.UnresolvedNodePrefix
 		if expectedPrefix == "NODE" {
 			prefix = basetypes.ResolvedNodePrefix
@@ -250,7 +251,7 @@ func assertExternalSymbolEdge(t *testing.T, store interface{ AllEdges() []*baset
 		fromName, fromFile, kind, pkgName, typeName, method)
 }
 
-// ===================== 边 diff =====================
+// ===================== Edge Diff =====================
 
 type EdgeKey struct {
 	From, To string
@@ -361,7 +362,7 @@ func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 
 func itoa(n int) string { return fmt.Sprintf("%d", n) }
 
-// 返回 nodes / edges。root 是临时目录，srcDirName 是子目录名（通常是"src"）
+// Returns nodes / edges. root is the temp directory, srcDirName is the subdirectory name (usually "src").
 func parseGoModDir(t *testing.T, root, srcDirName string) ([]*basetypes.Node, []*basetypes.Edge) {
 	t.Helper()
 	reg := tsmgr.NewRegistry()
@@ -400,7 +401,7 @@ func parseGoModDir(t *testing.T, root, srcDirName string) ([]*basetypes.Node, []
 	return allNodes, allEdges
 }
 
-// copyTestdata 将 src 目录下的所有文件递归复制到 dst 目录
+// copyTestdata recursively copies all files from src to dst.
 func copyTestdata(t *testing.T, src, dst string) {
 	t.Helper()
 	filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
@@ -415,7 +416,7 @@ func copyTestdata(t *testing.T, src, dst string) {
 	})
 }
 
-// writeJSON 输出 JSON 文件到指定目录
+// writeJSON writes a JSON file to the specified directory.
 func writeJSON(t *testing.T, dir, name string, data interface{}) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0755); err != nil {

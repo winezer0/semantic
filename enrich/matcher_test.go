@@ -12,7 +12,7 @@ import (
 func TestMatchNodeByFileLine(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
-	// TODO Graph中还有旧的 ID格式
+	// TODO Graph still has old ID format.
 	g.AddNode(&basetypes.Node{
 		ID: "main.go::main", Kind: basetypes.KindFunction, Name: "main",
 		FilePath: "main.go", StartLine: 10, EndLine: 20,

@@ -7,16 +7,16 @@ import (
 	"go.uber.org/zap"
 )
 
-// DefaultConfigs 返回 go/types 编译器级 Go Provider 的默认配置条目。
-// 调用方可通过 enabled:false 关闭，通过 mode 切换 typecheck / callgraph 模式。
+// DefaultConfigs returns default configuration entries for the go/types compiler-level Go Provider.
+// Callers can disable via enabled:false or switch between typecheck / callgraph modes via mode.
 func DefaultConfigs() []semtypes.GoAnalysisProviderConfig {
 	return []semtypes.GoAnalysisProviderConfig{
 		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "go-types", Priority: 1, Enabled: true}, Languages: []string{"go"}, Mode: "typecheck", HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:go\d+\.\d+\.\d+`}}}},
 	}
 }
 
-// NewProviderFromConfig 根据配置项创建 go/types 编译器级 Provider。
-// 若配置 disabled 或 go 二进制不可用，返回 nil。
+// NewProviderFromConfig creates a go/types compiler-level Provider from a config entry.
+// Returns nil if disabled or the go binary is unavailable.
 func NewProviderFromConfig(cfg *semtypes.GoAnalysisProviderConfig, logger *zap.Logger) *Provider {
 	if !cfg.Enabled || cfg.Mode == "" {
 		return nil

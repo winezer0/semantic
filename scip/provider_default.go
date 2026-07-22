@@ -5,9 +5,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// DefaultConfigs 返回 SCIP 离线索引 Provider 的默认配置条目列表。
-// 覆盖常见编程语言的官方 Sourcegraph SCIP 索引器及社区维护的索引器。
-// 调用方可通过 enabled:false 关闭指定语言的 SCIP 索引器。
+// DefaultConfigs returns the default configuration entries for SCIP offline index providers.
+// Covers official Sourcegraph SCIP indexers and community-maintained indexers for common languages.
+// Callers can disable specific language SCIP indexers by setting enabled: false.
 func DefaultConfigs() []semtypes.SCIPProviderConfig {
 	return []semtypes.SCIPProviderConfig{
 		// --- 官方 Sourcegraph 维护的索引器 ---
@@ -79,8 +79,8 @@ func DefaultConfigs() []semtypes.SCIPProviderConfig {
 	}
 }
 
-// NewProviderFromConfig 根据配置项创建 SCIP Provider。
-// 若配置 disabled 或无 Languages，返回 nil。
+// NewProviderFromConfig creates a SCIP Provider from a config entry.
+// Returns nil if the config is disabled or has no Languages.
 func NewProviderFromConfig(cfg *semtypes.SCIPProviderConfig, timeoutSec int, logger *zap.Logger) *Provider {
 	if !cfg.Enabled || len(cfg.Languages) == 0 {
 		return nil

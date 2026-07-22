@@ -19,7 +19,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// Enrich 全量处理仓库：执行SCIP索引生成、解析索引文件、将语义数据写入代码图存储
+// Enrich fully processes a repository: runs SCIP index generation, parses the index file, and writes semantic data to the graph store.
 func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
@@ -42,12 +42,12 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 	return result, nil
 }
 
-// EnrichFile 单文件增量语义增强（当前SCIP不支持高效增量索引）
+// EnrichFile performs single-file incremental semantic enrichment (SCIP currently does not support efficient incremental indexing).
 func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
-// runIndexer 执行SCIP索引命令，生成index.scip临时文件，返回临时文件完整路径
+// runIndexer runs the SCIP index command, generates an index.scip temp file, and returns its full path.
 func (p *Provider) runIndexer(repoRoot string) (string, error) {
 	tmpDir, err := os.MkdirTemp("", "gortex-scip-*")
 	if err != nil {
@@ -98,19 +98,19 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 	return outputPath, nil
 }
 
-// enrichFromIndex 将 SCIP 数据映射到 Gortex 图。
-// 四阶段流水线：符号映射 → 引用边 → 接口实现 → 类型元数据。
+// enrichFromIndex maps SCIP data to the Gortex graph.
+// Four-stage pipeline: symbol mapping → reference edges → interface implementations → type metadata.
 func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
 	result := &semtypes.EnrichResult{}
 	symMap := symbolmap.NewSymbolMap()
 	scipPathPrefix := computeSCIPPathPrefix(repoRoot)
-	// 解析策略层：根据索引器名和语言选择对应策略
-	// Provider.Name() 返回格式如 "scip-go"，可用作索引器名
+	// Resolve strategy layer: select the appropriate strategy based on indexer name and language.
+	// Provider.Name() returns a format like "scip-go", usable as the indexer name.
 	indexerName := p.Name()
 	lang := p.languages[0]
 	st := scipstrategy.Resolve(indexerName, lang)
 
-	// 阶段1：遍历所有定义符号（内部 + 外部），构建【SCIP符号标识 → 图节点ID】映射表
+	// Phase 1: Iterate over all definition symbols (internal + external), build a [SCIP symbol → graph node ID] mapping table.
 	for _, doc := range index.Documents {
 		relPath := normalizeSCIPPath(doc.RelativePath, scipPathPrefix)
 		if relPath == "" {
@@ -169,18 +169,18 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 		return result
 	}
 
-	// 阶段2：处理所有符号引用，生成/确认代码引用关系边
+	// Phase 2: Process all symbol references, create/confirm code reference relationship edges.
 	for _, doc := range index.Documents {
 		relPath := normalizeSCIPPath(doc.RelativePath, scipPathPrefix)
 		if relPath == "" {
 			continue
 		}
 		for _, occ := range doc.Occurrences {
-			// 跳过纯定义位点：只有 Definition 角色，没有 Call/Reference/Implementation 角色。
-			// SCIP 中定义和引用可以共存于同一个 occurrence（如方法调用位点同时是 Definition），
-			// 因此需要保留那些同时具有 Call/Reference/Implementation 角色的定义位点。
-			// 例如：scip-go 对 fmt.Println 的 occurrence 可能标记为 Definition+Declaration，
-			// 如果不加 !occ.IsCall() 判断，这类外部调用会被错误跳过。
+			// Skip pure definition occurrences: those with only the Definition role and no Call/Reference/Implementation roles.
+			// In SCIP, definitions and references can coexist in the same occurrence (e.g., a method call site is also a Definition),
+			// so we must keep definition occurrences that also carry Call/Reference/Implementation roles.
+			// For example, scip-go may mark an occurrence of fmt.Println as Definition+Declaration;
+			// without the !occ.IsCall() check, such external calls would be incorrectly skipped.
 			if occ.IsDefinition() && !occ.IsCall() && !occ.IsReference() && !occ.IsImplementation() {
 				continue
 			}
@@ -192,10 +192,10 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 			}
 			defNodeID, ok := symMap.GortexID(occ.Symbol)
 			if !ok {
-				// 符号不在映射表中，检查是否像外部符号（scip-go 格式）
-				// 外部符号格式：scip-go gomod <module> <version> <package>/<symbol>(). 或 <package>/
+				// Symbol not in the mapping table; check if it looks like an external symbol (scip-go format).
+				// External symbol format: scip-go gomod <module> <version> <package>/<symbol>(). or <package>/
 				if strings.HasPrefix(occ.Symbol, "scip-go ") {
-					// 调用 ensureExternalNodeWithStats 创建/获取外部节点
+					// Call ensureExternalNodeWithStats to create/get an external node.
 					extResult := ensureExternalNodeWithStats(g, occ.Symbol, p.languages[0], p.Name())
 					if extResult.nodeID != "" {
 						symMap.Add(occ.Symbol, extResult.nodeID)
@@ -214,7 +214,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 				result.EdgesConfirmed++
 				continue
 			}
-			// 通过策略层根据 SCIP SymbolRoles 和符号特征推断边类型
+			// Infer edge type via strategy layer based on SCIP SymbolRoles and symbol characteristics.
 			targetNode := g.GetNode(defNodeID)
 			targetKind := basetypes.KindFunction
 			if targetNode != nil {
@@ -224,7 +224,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 			if kind == "" {
 				continue
 			}
-			// 避免重复新增相同类型的边
+			// Avoid adding duplicate edges of the same type.
 			if enrich.FindMatchingEdge(g, refNode.ID, defNodeID, kind) != nil {
 				continue
 			}
@@ -233,8 +233,8 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 		}
 	}
 
-	// 阶段3：处理SCIP中的接口实现关系，生成 implements 实现边
-	// 遍历内部符号 + 外部符号的 relationship
+	// Phase 3: Process SCIP interface implementation relationships, generate implements edges.
+	// Iterate over relationships of both internal and external symbols.
 	processRelationships := func(symbol string, rels []scipclient.SCIPRelationship) {
 		for _, rel := range rels {
 			if !rel.IsImplementation {
@@ -276,8 +276,8 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 
 	p.detectImplementsFallback(g, result)
 
-	// 阶段4：从SCIP符号注释中提取类型信息，补充节点元数据
-	// 统一收集修改后的节点，最后批量写入存储
+	// Phase 4: Extract type information from SCIP symbol documentation, enrich node metadata.
+	// Collect all modified nodes and batch-write them to storage at the end.
 	var stampedNodes []*basetypes.Node
 	for _, doc := range index.Documents {
 		for _, sym := range doc.Symbols {
@@ -306,10 +306,10 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 	return result
 }
 
-// detectImplementsFallback 通过分析图中类型节点的方法签名,补充 SCIP 未能提供的 implements 边。
-// SCIP 索引可能不包含完整的接口实现关系,此作为兜底机制检测未显示的实现关系。
+// detectImplementsFallback supplements SCIP with implements edges by analyzing type node method signatures in the graph.
+// SCIP indexes may not contain complete interface implementation relationships; this serves as a fallback mechanism.
 func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.EnrichResult) {
-	// 收集所有接口及其方法签名
+	// Collect all interfaces and their method signatures.
 	interfaceMethods := make(map[string][]string)
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindInterface {
@@ -324,7 +324,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 		return
 	}
 
-	// 收集类型已实现的方法
+	// Collect methods implemented by each type.
 	typeMethods := make(map[string][]string)
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindType {
@@ -338,7 +338,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 		}
 	}
 
-	// 检测实现关系:类型方法覆盖接口所有方法
+	// Detect implementation relationships: type methods cover all interface methods.
 	for ifaceID, ifaceMethods := range interfaceMethods {
 		for typeID, tMethods := range typeMethods {
 			if implementsAll(tMethods, ifaceMethods) {
@@ -354,7 +354,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 	}
 }
 
-// extractInterfaceMethods 从接口节点的 methods 元数据中提取方法签名列表。
+// extractInterfaceMethods extracts method signature list from an interface node's methods metadata.
 func extractInterfaceMethods(n *basetypes.Node) []string {
 	if n.Meta == nil {
 		return nil
@@ -369,7 +369,7 @@ func extractInterfaceMethods(n *basetypes.Node) []string {
 	return result
 }
 
-// implementsAll 检查 typeMethods 是否包含 interfaceMethods 中的所有方法。
+// implementsAll checks whether typeMethods contains all methods in interfaceMethods.
 func implementsAll(typeMethods, ifaceMethods []string) bool {
 	if len(typeMethods) < len(ifaceMethods) {
 		return false

@@ -44,8 +44,9 @@ func TestURIToSlashAbs(t *testing.T) {
 	}
 }
 
-// TestURIToSlashAbs_WindowsDriveRoundTrip 证明导致 Windows 上 jdtls 崩溃的确切错误现已修复：
-// Windows 文件 URI 映射回仓库相对路径。使用操作系统无关的斜杠形式断言，以便在 Linux CI 上运行。
+// TestURIToSlashAbs_WindowsDriveRoundTrip proves the exact bug that caused jdtls to
+// crash on Windows is now fixed: mapping Windows file URIs back to repo-relative paths.
+// Uses OS-agnostic slash-form assertions so it runs on Linux CI.
 func TestURIToSlashAbs_WindowsDriveRoundTrip(t *testing.T) {
 	t.Parallel()
 	uri := slashAbsToURI("C:/repo/pkg/Service.java")
@@ -58,8 +59,9 @@ func TestURIToSlashAbs_WindowsDriveRoundTrip(t *testing.T) {
 	}
 }
 
-// TestPathToURI_RoundTrip_NativeOS 在测试运行的任何操作系统上端到端地执行公开函数，
-// 保护 POSIX 路径不受回归影响（以及在 Windows 上运行时保护完整 Windows 路径）。
+// TestPathToURI_RoundTrip_NativeOS exercises the public functions end-to-end on whatever OS
+// the test runs on, protecting POSIX paths from regressions (and full Windows paths when
+// running on Windows).
 func TestPathToURI_RoundTrip_NativeOS(t *testing.T) {
 	t.Parallel()
 	abs, err := filepath.Abs(filepath.Join("repo", "pkg", "File.java"))

@@ -7,8 +7,8 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// externalNodeID ????????????ID??? ToNode ???????
-// pkg ????????????????????? ID ???
+// externalNodeID generates a canonical graph node ID via ToNode for an external symbol.
+// pkg is accepted for future use; the ID is derived solely from the object's properties.
 func externalNodeID(importPath string, obj types.Object, _ *packages.Package) string {
 	if obj == nil || importPath == "" {
 		return ""
@@ -32,15 +32,15 @@ func externalNodeID(importPath string, obj types.Object, _ *packages.Package) st
 	return tn.ToNodeID()
 }
 
-// externalNodeKind 将 types.Object 映射到 basetypes.NodeKind。
-// 区分规则：
-//   - TypeName 指向 types.Interface → KindInterface
-//   - TypeName 指向其他类型 → KindType
-//   - Func 带有接收者 → KindMethod
-//   - Func 无接收者 → KindFunction
+// externalNodeKind maps a types.Object to a basetypes.NodeKind.
+// Distinction rules:
+//   - TypeName pointing to types.Interface → KindInterface
+//   - TypeName pointing to other types → KindType
+//   - Func with receiver → KindMethod
+//   - Func without receiver → KindFunction
 //   - Var → KindVariable
 //   - Const → KindConstant
-//   - 其他（含 local/ universe scope）→ 空字符串
+//   - Others (including local/universe scope) → empty string
 func externalNodeKind(obj types.Object) basetypes.NodeKind {
 	if obj == nil {
 		return ""
@@ -65,8 +65,8 @@ func externalNodeKind(obj types.Object) basetypes.NodeKind {
 	return ""
 }
 
-// externalFilePath 为外部符号构建其在模块缓存中的虚拟文件路径。
-// ???? ToNode ?????????????? canonical ?????
+// externalFilePath builds the virtual file path for an external symbol in the module cache.
+// Uses ToNode to produce the canonical file node ID.
 func externalFilePath(importPath string) string {
 	if importPath == "" {
 		return ""
@@ -79,9 +79,9 @@ func externalFilePath(importPath string) string {
 	}.ToNodeID()
 }
 
-// buildExternalNode 创建外部符号节点，使用 types.Object 的元数据填充。
-// 节点 Meta 中包含完整的外部符号可追溯信息：来源、包路径、模块种类、签名等。
-// 这些 Meta 字段被 enrich 流程和测试断言依赖，不可随意移除。
+// buildExternalNode creates an external symbol node populated with types.Object metadata.
+// The node Meta contains full external symbol traceability info: source, package path, module kind, signature, etc.
+// These Meta fields are relied upon by the enrich pipeline and test assertions and must not be removed arbitrarily.
 func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, moduleID string, pkg *packages.Package, obj types.Object, provider string) *basetypes.Node {
 	meta := map[string]any{
 		"module_kind":                classifyPackage(pkg),
@@ -93,7 +93,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		meta[basetypes.MetaSignature] = obj.String()
 	}
 
-	// 方法绑定的接收者类型信息
+	// Receiver type information for method bindings
 	sig, isFunc := obj.Type().(*types.Signature)
 	if isFunc && sig.Recv() != nil {
 		recvName := receiverTypeName(sig.Recv().Type())
@@ -113,7 +113,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 	}
 }
 
-// packageSource 返回 Go 包的结构化来源。
+// packageSource returns the structured source of a Go package.
 func packageSource(pkg *packages.Package) string {
 	if pkg != nil && pkg.Module == nil {
 		return basetypes.SourceStd
@@ -121,13 +121,13 @@ func packageSource(pkg *packages.Package) string {
 	return basetypes.SourceDep
 }
 
-// classifyPackage 将 go/packages.Package 按其在项目中的角色分类。
-// 返回值：module_cache（模块缓存依赖）、stdlib（标准库）、main（主模块自身）、unknown
+// classifyPackage classifies a go/packages.Package by its role in the project.
+// Returns: module_cache (module-cache dependency), stdlib (standard library), main (main module itself), unknown
 //
-// 分类规则：
+// Classification rules:
 //   - Module == nil → stdlib
 //   - Module.Main == true → main
-//   - 其他 → module_cache
+//   - Others → module_cache
 func classifyPackage(pkg *packages.Package) string {
 	if pkg == nil {
 		return basetypes.ModuleKindUnknown
@@ -141,8 +141,8 @@ func classifyPackage(pkg *packages.Package) string {
 	return basetypes.ModuleKindModuleCache
 }
 
-// modulePathOf 返回包 pkg 所属的 go.mod 模块标识路径。
-// 标准库返回 "stdlib"；主模块返回模块路径；外部缓存返回去重后的模块路径。
+// modulePathOf returns the go.mod module identity path for package pkg.
+// Returns "stdlib" for standard library; the module path for the main module; deduplicated module path for external cache.
 func modulePathOf(pkg *packages.Package) string {
 	if pkg == nil || pkg.Module == nil {
 		return basetypes.ModulePathStdlib
@@ -154,7 +154,7 @@ func modulePathOf(pkg *packages.Package) string {
 	return mod.Path
 }
 
-// receiverTypeName 从方法接收者类型中提取类型名称，剥离指针和包前缀。
+// receiverTypeName extracts the type name from a method receiver type, stripping pointers and package prefixes.
 func receiverTypeName(typ types.Type) string {
 	t := typ
 	for {
@@ -171,8 +171,8 @@ func receiverTypeName(typ types.Type) string {
 	return named.Obj().Name()
 }
 
-// goModuleNodeID 返回 KindModule 的规范图节点ID。
-// 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
+// goModuleNodeID returns the canonical graph node ID for a KindModule.
+// Delegates to basetypes.MakeEcoModuleNodeID, using ToNode for uniform encoding.
 func goModuleNodeID(path, version string) string {
 	return basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
@@ -184,19 +184,19 @@ func goModuleNodeID(path, version string) string {
 	}.ToNodeID()
 }
 
-// shortModulePath 返回模块路径的最后有效分段。
-// 移除 Go modules 的 /vN 大版本后缀，使 github.com/foo/bar/v2 返回 bar 而非 v2。
+// shortModulePath returns the last meaningful segment of the module path.
+// Strips Go modules /vN major version suffixes so github.com/foo/bar/v2 returns bar instead of v2.
 func shortModulePath(path string) string {
 	return basetypes.ShortModuleName(path)
 }
 
-// isMajorVersion 判断字符串是否为 Go modules 大版本后缀（v2、v3 等）。
+// isMajorVersion checks whether a string is a Go modules major version suffix (v2, v3, etc.).
 func isMajorVersion(s string) bool {
 	return basetypes.IsMajorVersionSegment(s)
 }
 
-// ensureModuleNode 为包 pkg 创建 KindModule 节点，返回模块节点 ID。
-// 标准库共享一个 module::go:stdlib 节点；模块缓存包创建独立节点；主模块包返回 ""。
+// ensureModuleNode creates a KindModule node for package pkg, returning the module node ID.
+// Standard library shares one module::go:stdlib node; module-cache packages get individual nodes; main module packages return "".
 func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 	if pkg == nil {
 		return ""

@@ -68,10 +68,10 @@ func TestCheck_OS_Unsupported(t *testing.T) {
 	}
 }
 
-// ── 前缀语法测试 ──
+// ── Prefix syntax tests ──
 
 func TestCheck_ExpectOutput_RegexPrefix(t *testing.T) {
-	// go version 输出如 "go version go1.22.0 windows/amd64"，版本号是数字
+	// go version outputs something like "go version go1.22.0 windows/amd64", version is numeric.
 	specs := []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:go\d+\.\d+`}}}
 	err := Check("go", specs, "")
 	if err != nil {
@@ -80,7 +80,7 @@ func TestCheck_ExpectOutput_RegexPrefix(t *testing.T) {
 }
 
 func TestCheck_ExpectOutput_RegexMismatch(t *testing.T) {
-	// go version 不含 "GOPLS" → 正则不应匹配
+	// go version does not contain "GOPLS" → regex should not match.
 	specs := []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:GOPLS`}}}
 	err := Check("go", specs, "")
 	if err == nil {
@@ -89,7 +89,7 @@ func TestCheck_ExpectOutput_RegexMismatch(t *testing.T) {
 }
 
 func TestCheck_UnexpectedOutput_RegexPrefix(t *testing.T) {
-	// 黑名单正则：go 输出总含 "go" → 应命中
+	// Blacklist regex: go output always contains "go" → should match.
 	specs := []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, UnexpectedOutput: `regex:go`}}}
 	err := Check("go", specs, "")
 	if err == nil {
@@ -113,7 +113,7 @@ func TestCheck_ExpectOutput_BadRegex(t *testing.T) {
 	}
 }
 
-// ── 策略分发测试 ──
+// ── Strategy dispatch tests ──
 
 func TestCheck_CommandStrategyStillWorks(t *testing.T) {
 	specs := []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: "go"}, Strategy: semtypes.HealthCheckCMD}}

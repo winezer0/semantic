@@ -57,12 +57,12 @@ type CodeActionOrCommand struct {
 	Data        any             `json:"data,omitempty"`
 }
 
-// IsCommand 判断当前联合体是否为旧式 Command 形态。
+// IsCommand checks whether this union type is the legacy Command form.
 func (a *CodeActionOrCommand) IsCommand() bool {
 	return a != nil && a.Command != "" && a.Edit == nil
 }
 
-// AsCodeAction 将联合体投影为统一的 CodeAction 结构。
+// AsCodeAction projects the union type into a unified CodeAction structure.
 func (a *CodeActionOrCommand) AsCodeAction() *CodeAction {
 	if a == nil {
 		return nil

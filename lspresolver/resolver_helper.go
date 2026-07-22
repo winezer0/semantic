@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// ResolverHelper 表示面向 resolver 的 LSP 定义查询辅助器。
+// ResolverHelper is an LSP definition query helper for the resolver.
 type ResolverHelper struct {
 	spawnOnce     sync.Once
 	spawnErr      error
@@ -25,7 +25,7 @@ type ResolverHelper struct {
 	logger        *zap.Logger
 }
 
-// NewResolverHelper 基于单个 Provider 创建解析辅助器。
+// NewResolverHelper creates a resolver helper based on a single Provider.
 func NewResolverHelper(provider *lspprovider.Provider, workspaceRoot string, timeout time.Duration, logger *zap.Logger) *ResolverHelper {
 	if logger == nil {
 		logger = zap.NewNop()
@@ -48,12 +48,12 @@ func NewResolverHelper(provider *lspprovider.Provider, workspaceRoot string, tim
 	return helper
 }
 
-// NewLazyResolverHelper 基于延迟工厂创建解析辅助器。
+// NewLazyResolverHelper creates a resolver helper from a lazy factory.
 func NewLazyResolverHelper(lookup func() (*lspprovider.Provider, error), workspaceRoot string, extensions []string, timeout time.Duration, logger *zap.Logger) *ResolverHelper {
 	return NewPooledResolverHelper(lookup, workspaceRoot, extensions, timeout, 1, logger)
 }
 
-// NewPooledResolverHelper 创建具备 Provider 池的解析辅助器。
+// NewPooledResolverHelper creates a resolver helper with a Provider pool.
 func NewPooledResolverHelper(spawn func() (*lspprovider.Provider, error), workspaceRoot string, extensions []string, timeout time.Duration, poolSize int, logger *zap.Logger) *ResolverHelper {
 	if logger == nil {
 		logger = zap.NewNop()
@@ -77,7 +77,7 @@ func NewPooledResolverHelper(spawn func() (*lspprovider.Provider, error), worksp
 	return &ResolverHelper{spawnFn: spawn, poolSize: poolSize, workspaceRoot: workspaceRoot, extensions: exts, timeout: timeout, logger: logger}
 }
 
-// SupportsPath 判断当前辅助器是否处理指定路径。
+// SupportsPath reports whether this helper handles the given path.
 func (h *ResolverHelper) SupportsPath(relPath string) bool {
 	if h == nil || relPath == "" {
 		return false
@@ -89,7 +89,7 @@ func (h *ResolverHelper) SupportsPath(relPath string) bool {
 	return ok
 }
 
-// Definition 查询指定标识符的定义位置。
+// Definition looks up the definition location of the specified identifier.
 func (h *ResolverHelper) Definition(relPath string, oneBasedLine int, name string) (string, int, bool) {
 	if h == nil || !h.SupportsPath(relPath) || oneBasedLine <= 0 || name == "" {
 		return "", 0, false
@@ -124,7 +124,7 @@ func (h *ResolverHelper) Definition(relPath string, oneBasedLine int, name strin
 	return rel, locations[0].Range.Start.Line + 1, true
 }
 
-// Close 关闭辅助器持有的所有 Provider。
+// Close closes all Providers held by this helper.
 func (h *ResolverHelper) Close() error {
 	if h == nil {
 		return nil
@@ -141,7 +141,7 @@ func (h *ResolverHelper) Close() error {
 	return firstErr
 }
 
-// ensurePool 初始化 Provider 池。
+// ensurePool initializes the Provider pool.
 func (h *ResolverHelper) ensurePool() error {
 	h.spawnOnce.Do(func() {
 		if h.spawnFn == nil {
@@ -173,13 +173,13 @@ func (h *ResolverHelper) ensurePool() error {
 	return h.spawnErr
 }
 
-// borrow 从池中借出一个 Provider。
+// borrow borrows a Provider from the pool.
 func (h *ResolverHelper) borrow() (*lspprovider.Provider, func()) {
 	provider := <-h.pool
 	return provider, func() { h.pool <- provider }
 }
 
-// defaultExtensions 计算默认负责的文件后缀集合。
+// defaultExtensions computes the default set of file extensions this helper handles.
 func defaultExtensions(provider *lspprovider.Provider) map[string]struct{} {
 	exts := make(map[string]struct{})
 	if provider != nil {

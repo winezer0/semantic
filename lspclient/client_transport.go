@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Transport 定义客户端与语言服务之间的底层传输抽象。
+// Transport defines the underlying transport abstraction between the client and the language server.
 type Transport interface {
 	Start() (io.WriteCloser, io.Reader, error)
 	Stop() error
@@ -19,7 +19,7 @@ type Transport interface {
 	Description() string
 }
 
-// SpawnTransport 表示通过子进程 stdio 建立的语言服务传输。
+// SpawnTransport represents a language server transport established via subprocess stdio.
 type SpawnTransport struct {
 	Command       string
 	Args          []string
@@ -28,9 +28,9 @@ type SpawnTransport struct {
 	cmd           *exec.Cmd
 }
 
-// Start 启动语言服务进程并返回其标准输入输出管道。
-// stderr 不绑定到 os.Stderr，避免子进程日志污染主进程输出；
-// 同时防止 Windows 上 stderr 管道未消费导致缓冲区满而阻塞进程。
+// Start starts the language server process and returns its stdin/stdout pipes.
+// stderr is not bound to os.Stderr to avoid child process logs polluting the main process output;
+// it also prevents stderr pipe buffer from filling up and blocking the process on Windows.
 func (s *SpawnTransport) Start() (io.WriteCloser, io.Reader, error) {
 	cmd := exec.Command(s.Command, s.Args...)
 	cmd.Dir = s.WorkspaceRoot
@@ -53,9 +53,9 @@ func (s *SpawnTransport) Start() (io.WriteCloser, io.Reader, error) {
 	return stdin, stdout, nil
 }
 
-// Stop 停止语言服务子进程并等待资源释放。
-// Windows 上使用 taskkill /F /T 杀进程树，避免孙进程（Java/PHP 等）
-// 持有管道导致 cmd.Wait() 永不返回。
+// Stop stops the language server subprocess and waits for resource release.
+// Uses taskkill /F /T on Windows to kill the process tree, preventing child processes (Java/PHP etc.)
+// from holding pipes and causing cmd.Wait() to never return.
 func (s *SpawnTransport) Stop() error {
 	if s.cmd == nil || s.cmd.Process == nil {
 		return nil
@@ -67,13 +67,13 @@ func (s *SpawnTransport) Stop() error {
 	case err := <-done:
 		return err
 	case <-time.After(5 * time.Second):
-		// 先尝试优雅 kill，Windows 上额外杀进程树
+		// Try graceful kill first; on Windows additionally kill the process tree.
 		if runtime.GOOS == "windows" && pid > 0 {
 			_ = exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(pid)).Run()
 		} else {
 			_ = s.cmd.Process.Kill()
 		}
-		// 最多再等 3 秒，还不返回就放弃（管道被孙进程持有时会永远阻塞）
+		// Wait at most 3 more seconds, give up if not returned (pipes held by child processes may block forever).
 		select {
 		case err := <-done:
 			return err
@@ -83,13 +83,13 @@ func (s *SpawnTransport) Stop() error {
 	}
 }
 
-// SendsShutdown 返回当前传输是否需要发送标准 LSP 关闭握手。
+// SendsShutdown returns whether this transport needs to send a standard LSP shutdown handshake.
 func (s *SpawnTransport) SendsShutdown() bool { return true }
 
-// Description 返回当前传输的可读描述。
+// Description returns a human-readable description of this transport.
 func (s *SpawnTransport) Description() string { return s.Command }
 
-// DialTransport 表示连接到外部托管语言服务的网络传输。
+// DialTransport represents a network transport connecting to an externally hosted language server.
 type DialTransport struct {
 	Network    string
 	Address    string
@@ -97,7 +97,7 @@ type DialTransport struct {
 	connWriter *dialWriter
 }
 
-// Start 建立到外部语言服务的连接并返回读写句柄。
+// Start establishes a connection to the external language server and returns read/write handles.
 func (d *DialTransport) Start() (io.WriteCloser, io.Reader, error) {
 	conn, err := net.Dial(d.Network, d.Address)
 	if err != nil {
@@ -108,7 +108,7 @@ func (d *DialTransport) Start() (io.WriteCloser, io.Reader, error) {
 	return d.connWriter, conn, nil
 }
 
-// Stop 关闭底层网络连接。
+// Stop closes the underlying network connection.
 func (d *DialTransport) Stop() error {
 	if d.conn == nil {
 		return nil
@@ -116,16 +116,16 @@ func (d *DialTransport) Stop() error {
 	return d.conn.Close()
 }
 
-// SendsShutdown 返回拨号模式下是否需要主动关闭服务端。
+// SendsShutdown returns whether dial mode needs to proactively shut down the server.
 func (d *DialTransport) SendsShutdown() bool { return false }
 
-// Description 返回当前网络传输的可读描述。
+// Description returns a human-readable description of this network transport.
 func (d *DialTransport) Description() string { return d.Network + " " + d.Address }
 
-// Write 将数据写入底层网络连接。
+// Write writes data to the underlying network connection.
 func (w *dialWriter) Write(p []byte) (int, error) { return w.conn.Write(p) }
 
-// Close 保持底层连接不被误关闭。
+// Close prevents the underlying connection from being accidentally closed.
 func (w *dialWriter) Close() error { return nil }
 
 type dialWriter struct{ conn net.Conn }

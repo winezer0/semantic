@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// findContainingFunc 查找包含指定位置的最内层函数/方法节点。
+// findContainingFunc finds the innermost function/method node containing the given position.
 func findContainingFunc(g memstore.Store, absRoot string, pos token.Position) *basetypes.Node {
 	relPath := relativePath(pos.Filename, absRoot)
 	if relPath == "" {
@@ -35,7 +35,7 @@ func findContainingFunc(g memstore.Store, absRoot string, pos token.Position) *b
 	return best
 }
 
-// inferEdgeKindFromObj 根据 go/types 对象类型推断边类型。
+// inferEdgeKindFromObj infers the edge kind from a go/types object type.
 func inferEdgeKindFromObj(obj types.Object) basetypes.EdgeKind {
 	switch obj.(type) {
 	case *types.Func:
@@ -51,7 +51,7 @@ func inferEdgeKindFromObj(obj types.Object) basetypes.EdgeKind {
 	}
 }
 
-// inferExpectedKindsFromObj 根据 go/types 对象类型推断期望的 Gortex 节点类型。
+// inferExpectedKindsFromObj infers the expected Gortex node kinds from a go/types object type.
 func inferExpectedKindsFromObj(obj types.Object) []basetypes.NodeKind {
 	switch obj.(type) {
 	case *types.Func:
@@ -67,7 +67,7 @@ func inferExpectedKindsFromObj(obj types.Object) []basetypes.NodeKind {
 	}
 }
 
-// objectID 为 go/types 对象生成稳定字符串 ID。
+// objectID generates a stable string ID for a go/types object.
 func objectID(obj types.Object) string {
 	if obj.Pkg() != nil {
 		return obj.Pkg().Path() + "." + obj.Name()
@@ -75,8 +75,8 @@ func objectID(obj types.Object) string {
 	return obj.Name()
 }
 
-// relativePath 将绝对路径转换为仓库相对路径。
-// 若文件不在仓库内（标准库、依赖），返回空字符串。
+// relativePath converts an absolute path to a repo-relative path.
+// Returns empty string if the file is outside the repo (stdlib, dependency).
 func relativePath(absPath, repoRoot string) string {
 	if !strings.HasPrefix(absPath, repoRoot) {
 		return ""

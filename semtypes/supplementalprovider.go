@@ -9,7 +9,7 @@ type SupplementalProvider interface {
 	Supplemental() bool
 }
 
-// IsSupplemental 判断一个语义服务实例是否为补充型服务
+// IsSupplemental checks whether a semantic service instance is a supplemental service.
 func IsSupplemental(p Provider) bool {
 	sp, ok := p.(SupplementalProvider)
 	return ok && sp.Supplemental()

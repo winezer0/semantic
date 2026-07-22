@@ -11,8 +11,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestDataGoSCIP 使用 testdata/go 测试 scip-go
-// 将测试数据拷贝到临时目录(原目录已有 go.mod),保持 module 结构完整
+// TestDataGoSCIP tests scip-go using testdata/go.
+// Test data is copied to a temp directory (original already has go.mod) to preserve module structure.
 func TestDataGoSCIP(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -54,7 +54,7 @@ func TestDataGoSCIP(t *testing.T) {
 		t.Skip("scip-go returned no results")
 	}
 
-	// 复制 SCIP index 到输出目录以便分析
+	// Copy SCIP index to output directory for analysis.
 	outputDir := filepath.Join("..", "reports", "go", "scip")
 	os.MkdirAll(outputDir, 0755)
 	indexSrc := filepath.Join(tmpDir, "index.scip")
@@ -66,17 +66,17 @@ func TestDataGoSCIP(t *testing.T) {
 		}
 	}
 
-	// 输出统计
+	// Output statistics.
 	t.Logf("=== Go SCIP ===")
 	for _, r := range results {
 		t.Logf("  provider=%s confirmed=%d added=%d refuted=%d enriched=%d coverage=%.1f%%",
 			r.Provider, r.EdgesConfirmed, r.EdgesAdded, r.EdgesRefuted, r.NodesEnriched, r.CoveragePercent)
 	}
 
-	// 输出新增/确认的边详情
+	// Print added/confirmed edges.
 	t.Logf(" === Added/Confirmed edges ===")
 
-	// 输出所有边按类型统计
+	// Count edges by kind.
 	edgeKinds := make(map[basetypes.EdgeKind]int)
 	for _, e := range g.AllEdges() {
 		edgeKinds[e.Kind]++

@@ -1,11 +1,12 @@
-// semantic_check 是一个独立的诊断工具，检测当前系统上所有语义 Provider 的可用性。
+// semantic_check is a standalone diagnostic tool that checks the availability
+// of all semantic Providers on the current system.
 //
-// 它会依次检查三类 Provider 的健康状态：
-//   - lsp: LSP 语言服务（22 种内置 ServerSpec）
-//   - scip: SCIP 离线索引器（scip-go / scip-typescript / scip-python 等）
-//   - goanalysis: go/types 编译器级 Go Provider
+// It checks three categories of Provider health:
+//   - lsp: LSP language servers (22 built-in ServerSpecs)
+//   - scip: SCIP offline indexers (scip-go, scip-typescript, scip-python, etc.)
+//   - goanalysis: go/types compiler-level Go Provider
 //
-// 实时输出进度，逐项显示每个 Provider 的检测结果。
+// It prints real-time progress, showing each Provider's check result line by line.
 package main
 
 import (
@@ -31,7 +32,7 @@ func main() {
 	fmt.Println("=== Gortex Semantic Provider Health Report ===")
 	fmt.Println()
 
-	// ── Phase 1: LSP 语言服务器 ──
+	// ── Phase 1: LSP Language Servers ──
 	lspRows := checkLSPProviders()
 	allRows = append(allRows, lspRows...)
 	ok, fail, skip := countRows(lspRows)
@@ -41,7 +42,7 @@ func main() {
 
 	printSection("LSP Language Servers", lspRows)
 
-	// ── Phase 2: SCIP 离线索引器 ──
+	// ── Phase 2: SCIP Indexers ──
 	scipRows := checkSCIPProviders()
 	allRows = append(allRows, scipRows...)
 	ok, fail, skip = countRows(scipRows)
@@ -51,7 +52,7 @@ func main() {
 
 	printSection("SCIP Indexers", scipRows)
 
-	// ── Phase 3: go/types 编译器级 Go Provider ──
+	// ── Phase 3: go/types Compiler-Level Go Provider ──
 	goRows := checkGoAnalysisProviders()
 	allRows = append(allRows, goRows...)
 	ok, fail, skip = countRows(goRows)
@@ -72,14 +73,14 @@ func main() {
 	}
 }
 
-// ── 进度显示 ──
+// ── Progress Display ──
 
-// checkTimeout 单个 Provider 健康检查的超时时间。
-// Java / C# 等重型 LSP 启动慢，需要比默认 3s 更长的时间。
+// checkTimeout is the timeout for a single Provider health check.
+// Heavy LSPs like Java/C# start slowly and need longer than the default 3s.
 const checkTimeout = 8 * time.Second
 
-// checkLine 执行一次检测并打印实时进度。
-// 格式:  [N/T] name ... (status)
+// checkLine runs one check and prints real-time progress.
+// Format: [N/T] name ... (status)
 func checkLine(idx, total int, name string, fn func() (status string, detail string)) providerRow {
 	fmt.Printf("\r\033[K[%d/%d] Checking: %s ...", idx, total, name)
 	status, detail := fn()
@@ -89,7 +90,7 @@ func checkLine(idx, total int, name string, fn func() (status string, detail str
 	} else if status == "SKIP" {
 		row.command = detail
 	}
-	// 覆盖进度行为最终结果
+	// Overwrite progress line with final result.
 	symbol := map[string]string{"OK": "[OK]", "FAIL": "[FAIL]", "SKIP": "[SKIP]"}[status]
 	fmt.Printf("\r\033[K  %-40s %s\n", name, symbol)
 	if status == "FAIL" && detail != "" {
@@ -98,7 +99,7 @@ func checkLine(idx, total int, name string, fn func() (status string, detail str
 	return row
 }
 
-// ── 各类型 Provider 检测 ──
+// ── Provider Check by Category ──
 
 func checkLSPProviders() []providerRow {
 	configs := lspprovider.DefaultLSPConfigs()
@@ -184,7 +185,7 @@ func checkGoAnalysisProviders() []providerRow {
 	return rows
 }
 
-// ── 输出函数 ──
+// ── Output Functions ──
 
 func printSection(title string, rows []providerRow) {
 	if len(rows) == 0 {
@@ -212,7 +213,7 @@ func countRows(rows []providerRow) (ok, fail, skip int) {
 	return
 }
 
-// ── 辅助函数 ──
+// ── Helper Functions ──
 
 func resolveCommand(mainCmd string, alts []semtypes.ServerAlt) string {
 	if _, err := exec.LookPath(mainCmd); err == nil {
@@ -226,7 +227,7 @@ func resolveCommand(mainCmd string, alts []semtypes.ServerAlt) string {
 	return mainCmd
 }
 
-// providerRow 表示单条 Provider 的检测结果。
+// providerRow represents a single Provider check result.
 type providerRow struct {
 	name      string
 	command   string

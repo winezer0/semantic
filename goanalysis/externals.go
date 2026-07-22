@@ -8,8 +8,8 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// stdlibModuleID 虚拟模块节点唯一ID，用于归属标注Go标准库符号。
-// Go标准库不存在go.mod条目，因此统一创建一个全局共享的模块节点。
+// stdlibModuleID is the virtual module node ID for attributing Go standard library symbols.
+// The Go standard library has no go.mod entry, so a single globally shared module node is created.
 var stdlibModuleID = basetypes.ToNode{
 	NodeKind:   basetypes.KindModule,
 	Name:       basetypes.ModulePathStdlib,
@@ -19,8 +19,8 @@ var stdlibModuleID = basetypes.ToNode{
 	IsResolved: true,
 }.ToNodeID()
 
-// externalsAttribution 管理单次 Enrich() 过程中的外部符号物化。
-// 包含包索引、模块缓存、外部符号缓存和统计计数器。
+// externalsAttribution manages external symbol materialisation during a single Enrich() call.
+// Contains the package index, module cache, external symbol cache, and statistical counters.
 type externalsAttribution struct {
 	g            memstore.Store
 	pkgByPath    map[string]*packages.Package
@@ -37,8 +37,8 @@ type externalsAttribution struct {
 	missingPkgInfo int
 }
 
-// newExternalsAttribution 从加载的根包构建外部符号管理对象。
-// 递归遍历 pkg.Imports 收集所有依赖包，确保 resolveSymbol 能找到任意 types.Object 的归属。
+// newExternalsAttribution builds an external symbol management object from loaded root packages.
+// Recursively traverses pkg.Imports to collect all dependency packages, ensuring resolveSymbol can find any types.Object's provenance.
 func newExternalsAttribution(g memstore.Store, roots []*packages.Package, provider string) *externalsAttribution {
 	pkgByPath := make(map[string]*packages.Package)
 	var visit func(p *packages.Package)
@@ -67,7 +67,7 @@ func newExternalsAttribution(g memstore.Store, roots []*packages.Package, provid
 	}
 }
 
-// derivePkgName 从图中第一个文件的节点上读取 PkgName。
+// derivePkgName reads the PkgName from the first file's node in the graph.
 func derivePkgName(g memstore.Store, roots []*packages.Package) string {
 	for _, r := range roots {
 		if r == nil {
@@ -86,10 +86,10 @@ func derivePkgName(g memstore.Store, roots []*packages.Package) string {
 	return ""
 }
 
-// resolveSymbol 返回外部符号的图节点ID，首次遇到时创建节点及其归属模块节点。
-// 对于内置类型/宇宙作用域对象（无 Pkg）、不支持的obj类型返回空字符串。
+// resolveSymbol returns the graph node ID for an external symbol, creating the node and its owning module node on first encounter.
+// Returns empty string for built-in types/universe-scope objects (no Pkg) or unsupported obj types.
 //
-// 每个外部符号创建后会附加一条 EdgeDependsOnModule 边指向其所属模块节点。
+// Each external symbol gets an EdgeDependsOnModule edge pointing to its owning module node after creation.
 func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 	if obj == nil || obj.Pkg() == nil {
 		return ""

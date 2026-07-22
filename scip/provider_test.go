@@ -122,13 +122,13 @@ func TestEnrichFromIndex(t *testing.T) {
 		FilePath: "main.go", StartLine: 22, EndLine: 30, Language: "go",
 	})
 
-	// 添加一个 INFERRED 边。
+	// Add an INFERRED edge.
 	g.AddEdge(&basetypes.Edge{
 		From: "main.go::Bar", To: "main.go::Foo", Kind: basetypes.EdgeCalls,
 		Confidence: 0.7, ConfidenceLabel: "INFERRED",
 	})
 
-	// 创建确认该调用的 SCIP 索引。
+	// Create a SCIP index confirming this call.
 	index := &scipclient.SCIPIndex{
 		Documents: []scipclient.SCIPDocument{
 			{
@@ -162,12 +162,12 @@ func TestEnrichFromIndex(t *testing.T) {
 
 	result := p.enrichFromIndex(g, index, "/tmp/repo")
 
-	// 验证：Foo 被 SCIP 覆盖（定义 + 类型），Bar 被 SCIP 覆盖（定义）
+	// Verify: Foo covered by SCIP (definition + type), Bar covered by SCIP (definition).
 	require.Equal(t, 2, result.SymbolsCovered, "Foo and Bar definitions must be covered")
-	// INFERRED Bar→Foo 边应被 SCIP 确认（Foo 引用在 Bar 的函数体内）
+	// INFERRED Bar→Foo edge should be confirmed by SCIP (Foo reference is inside Bar's function body).
 	require.Equal(t, 1, result.EdgesConfirmed, "the INFERRED Bar→Foo edge must be confirmed")
 
-	// 验证边已被确认。
+	// Verify the edge has been confirmed.
 	edges := g.GetOutEdges("main.go::Bar")
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
@@ -178,8 +178,8 @@ func TestEnrichFromIndex(t *testing.T) {
 	}
 }
 
-// TestEnrichFromIndex_DefinitionsOnly 验证 C# / .NET 覆盖率辅助快速路径：
-// 定义被映射（覆盖统计），但引用边通道被跳过，因此无边被确认或添加。
+// TestEnrichFromIndex_DefinitionsOnly verifies the C#/.NET coverage fast path:
+// definitions are mapped (coverage stats), but the reference pass is skipped, so no edges are confirmed or added.
 func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-dotnet", nil, []string{"csharp"}, 120, zap.NewNop()).
@@ -210,7 +210,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 
 	result := p.enrichFromIndex(g, index, "/tmp/repo")
 
-	// 定义仍必须被映射（覆盖统计）。
+	// Definitions must still be mapped (coverage stats).
 	require.Equal(t, 2, result.SymbolsCovered, "definitions must still be mapped")
 	assert.Equal(t, 0, result.EdgesConfirmed, "reference pass must be skipped")
 	assert.Equal(t, 0, result.EdgesAdded, "reference pass must be skipped")
@@ -220,7 +220,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	assert.Equal(t, 0.7, edges[0].Confidence, "INFERRED edge must stay unconfirmed")
 }
 
-// TestEnrichFromIndex_CallsEdgeConfirmation 验证 SCIP 通过精确行匹配确认 calls 边。
+// TestEnrichFromIndex_CallsEdgeConfirmation verifies that SCIP confirms calls edges via exact line matching.
 func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -265,7 +265,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	}
 }
 
-// TestEnrichFromIndex_ImplementsRelationship 验证 SCIP 通过 relationships 生成 implements 边。
+// TestEnrichFromIndex_ImplementsRelationship verifies that SCIP generates implements edges via relationships.
 func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -316,7 +316,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	assert.True(t, found, "implements edge must exist")
 }
 
-// TestEnrichFromIndex_NewCallsEdge 验证 SCIP 在无预存边时新增 calls 边。
+// TestEnrichFromIndex_NewCallsEdge verifies that SCIP adds a new calls edge when no pre-existing edge exists.
 func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -353,7 +353,7 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	assert.Equal(t, 1.0, edges[0].Confidence)
 }
 
-// TestClaimSCIPEdge_LineMismatch 验证 claimSCIPEdge 在行号不匹配时不确认边。
+// TestClaimSCIPEdge_LineMismatch verifies that claimSCIPEdge does not confirm an edge when the line does not match.
 func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
@@ -370,7 +370,7 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 	assert.Equal(t, 0.7, edges[0].Confidence, "confidence should remain unchanged")
 }
 
-// TestClaimSCIPEdge_AmbiguousTopScore 验证同分候选不唯一时不确认边。
+// TestClaimSCIPEdge_AmbiguousTopScore verifies that edges are not confirmed when top-score candidates are not unique.
 func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
@@ -392,7 +392,7 @@ func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 	assert.Equal(t, 0.7, edges[1].Confidence)
 }
 
-// TestEnrichFromIndex_CallRoleEdge 验证 SCIP SymbolRoles_Call 生成 calls 边。
+// TestEnrichFromIndex_CallRoleEdge verifies that SCIP SymbolRoles_Call generates a calls edge.
 func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -426,7 +426,7 @@ func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind, "edge kind should be calls")
 }
 
-// TestEnrichFromIndex_TypeRoleEdge 验证 SCIP SymbolRoles_Type 生成 references 边（类型引用）。
+// TestEnrichFromIndex_TypeRoleEdge verifies that SCIP SymbolRoles_Type generates a references edge (type reference).
 func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -460,7 +460,7 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeReferences, edges[0].Kind, "edge kind should be references")
 }
 
-// TestEnrichFromIndex_ImplementationRoleEdge 验证 SCIP SymbolRoles_Implementation 生成 implements 边。
+// TestEnrichFromIndex_ImplementationRoleEdge verifies that SCIP SymbolRoles_Implementation generates an implements edge.
 func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -493,7 +493,7 @@ func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeImplements, edges[0].Kind, "edge kind should be implements")
 }
 
-// TestEnrichFromIndex_InterfaceMethodDeclarationCall 验证接口方法调用在 Declaration 角色下仍生成 calls 边。
+// TestEnrichFromIndex_InterfaceMethodDeclarationCall verifies that an interface method call with the Declaration role still produces a calls edge.
 func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 	t.Parallel()
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, zap.NewNop())
@@ -528,7 +528,7 @@ func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)
 }
 
-// TestInferEdgeKindFromRoles 验证 inferEdgeKindFromRoles 根据 SymbolRoles 返回正确的边类型。
+// TestInferEdgeKindFromRoles verifies that inferEdgeKindFromRoles returns the correct edge type based on SymbolRoles.
 func TestInferEdgeKindFromRoles(t *testing.T) {
 	t.Parallel()
 	testCases := []struct {

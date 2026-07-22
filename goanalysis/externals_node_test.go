@@ -33,7 +33,7 @@ func TestExternals_ShortModulePath(t *testing.T) {
 		"github.com/foo/bar/v10": "bar",
 		"github.com/foo/bar/sub": "sub",
 		"single":                 "single",
-		"vibrant":                "vibrant", // 不是语义化版本段
+		"vibrant":                "vibrant", // not a semantic version segment
 	}
 	keys := make([]string, 0, len(tests))
 	for k := range tests {

@@ -4,37 +4,37 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// SCIPStrategy 定义按 SCIP 索引器 + 语言解释 SCIP 结果的策略接口。
+// SCIPStrategy defines the strategy interface for interpreting SCIP results per indexer + language.
 type SCIPStrategy interface {
-	// Name 返回策略名称。
+	// Name returns the strategy name.
 	Name() string
-	// Match 判断策略是否适用于指定的索引器和语言。
+	// Match reports whether this strategy applies to the given indexer and language.
 	Match(indexerName, language string) bool
 
-	// InferEdgeKind 根据 SCIP SymbolRoles 和目标节点类型推断边类型。
-	// symbol: SCIP 完整符号标识；roles: 按位组合的 SymbolRoles 位掩码；targetNodeKind: 目标图节点类型。
+	// InferEdgeKind infers the edge type from SCIP SymbolRoles and the target node kind.
+	// symbol: the full SCIP symbol identifier; roles: bitwise-combined SymbolRoles mask; targetNodeKind: the target graph node kind.
 	InferEdgeKind(symbol string, roles int32, targetNodeKind basetypes.NodeKind) basetypes.EdgeKind
 
-	// ExpectedDefinitionKinds 根据 SCIP 符号文本推断定义节点可能的图节点类型。
+	// ExpectedDefinitionKinds infers possible graph node kinds for a definition from the SCIP symbol text.
 	ExpectedDefinitionKinds(symbol string) []basetypes.NodeKind
 
-	// ExtractSymbolName 从 SCIP 完整符号标识中提取简短符号名。
+	// ExtractSymbolName extracts a short symbol name from the full SCIP symbol identifier.
 	ExtractSymbolName(symbol string) string
 }
 
-// 全局 SCIP 策略注册表。
+// Global SCIP strategy registry.
 var strategies []SCIPStrategy
 
-// Register 注册一个 SCIP 策略。
+// Register registers a SCIP strategy.
 func Register(s SCIPStrategy) {
 	strategies = append(strategies, s)
 }
 
-// Resolve 按优先级查找最匹配的 SCIP 策略：
-//  1. indexer + language 精确匹配
-//  2. indexer 默认（language=""）
-//  3. language 默认（indexer=""）
-//  4. 全局默认（indexer="", language=""）
+// Resolve finds the best matching SCIP strategy by priority:
+//  1. indexer + language exact match
+//  2. indexer default (language="")
+//  3. language default (indexer="")
+//  4. global default (indexer="", language="")
 func Resolve(indexerName, language string) SCIPStrategy {
 	for _, s := range strategies {
 		if s.Match(indexerName, language) {

@@ -2,7 +2,7 @@ package cmdcheck
 
 import "testing"
 
-// ── MatchPattern 单元测试 ──
+// ── MatchPattern unit tests ──
 
 func TestMatchPattern_DefaultSubstring(t *testing.T) {
 	t.Parallel()

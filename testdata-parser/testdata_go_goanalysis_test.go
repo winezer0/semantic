@@ -112,7 +112,7 @@ func TestDataGoAnalysis(t *testing.T) {
 		Kind: basetypes.EdgeImplements,
 	})
 
-	// === 问题1+3 修复验证：链式调用外部符号正确解析为 NODE:: 前缀 ===
+	// === Issue 1+3 verification: chained external symbols correctly resolve to NODE:: prefix ===
 	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
 		"net/url", "Values", "Get", "NODE")
 	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
@@ -123,12 +123,12 @@ func TestDataGoAnalysis(t *testing.T) {
 		"net/http", "", "HandleFunc", "NODE")
 	assertExternalSymbolEdge(t, g, "main", "main.go", "calls",
 		"net/http", "", "ListenAndServe", "NODE")
-	// 非链式调用的外部符号
+	// Non-chained external symbols.
 	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", "calls",
 		"os/exec", "", "Command", "NODE")
 	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", "calls",
 		"os/exec", "Cmd", "CombinedOutput", "NODE")
-	// 类型引用也应为 NODE:: 前缀
+	// Type references should also have NODE:: prefix.
 	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "references",
 		"net/http", "", "ResponseWriter", "NODE")
 }

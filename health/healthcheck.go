@@ -1,16 +1,17 @@
-// Package healthcheck 提供通用的二进制可用性检测工具。
+// Package healthcheck provides general binary availability detection utilities.
 //
-// 与 exec.LookPath 仅检查文件存在不同，本包会实际执行二进制并检查输出，
-// 可捕获运行时依赖缺失（Java 版本不匹配、Node 模块 SyntaxError 等）。
+// Unlike exec.LookPath which only checks file existence, this package actually executes
+// the binary and inspects its output, capturing runtime dependency issues (Java version
+// mismatch, Node module SyntaxError, etc.).
 //
-// 典型用法：
+// Typical usage:
 //
 //	specs := []semtypes.HealthCheckSpec{{Args: "--version", ExpectOutput: "clangd"}}
 //	err := healthcheck.Check("clangd", specs)
 //
-// specs 为空时走默认三级级联探测：
+// When specs is empty, a default three-level cascade probe is used:
 //
-//	--version → version 子命令 → 短时启动存活测试
+//	--version → version subcommand → short-lived startup liveness check
 package health
 
 import (
@@ -24,27 +25,27 @@ import (
 	"github.com/winezer0/semantic/semtypes"
 )
 
-// Check 执行健康检测。
-// 若 specs 非空，依次尝试每个 entry：
-//   - command 策略：exec exit 0 → 检查 ExpectOutput/UnexpectedOutput（若设置）
-//   - lsp 策略：通过 LSP initialize/initialized 握手判断可用性
-//   - ExpectOutput / UnexpectedOutput 支持前缀语法指定匹配模式：
-//     "regex:"   正则匹配，如 "regex:gopls v\d+\.\d+"
-//     "string:"  子串匹配（显式声明）
-//     (无前缀)   默认子串匹配，向后兼容
-//   - 两者都空 → exit 0 即视为健康
+// Check performs health detection.
+// If specs is non-empty, each entry is tried in order:
+//   - command strategy: exec exit 0 → check ExpectOutput/UnexpectedOutput (if set)
+//   - lsp strategy: determine availability via LSP initialize/initialized handshake
+//   - ExpectOutput / UnexpectedOutput support prefix syntax for matching mode:
+//     "regex:"   regex matching, e.g. "regex:gopls v\d+\.\d+"
+//     "string:"  substring matching (explicit declaration)
+//     (no prefix) default substring matching, backward compatible
+//   - Both empty → exit 0 is considered healthy
 //
-// absRoot 为项目根目录路径，传递给 lspcheck 用于项目配置文件验证。
-// 若 specs 为空，走默认三级级联探测：--version → version → 短时启动存活测试。
-// 返回 nil 表示健康，非 nil 为具体错误信息。
+// absRoot is the project root path, passed to lspcheck for project config file validation.
+// If specs is empty, uses the default three-level cascade probe: --version → version → short-lived startup liveness test.
+// Returns nil if healthy, non-nil for specific error information.
 func Check(command string, specs []semtypes.HealthCheckSpec, absRoot string) error {
 	return CheckTimeout(command, specs, absRoot, 3*time.Second, 300*time.Millisecond)
 }
 
-// CheckTimeout 带超时控制的健康检测。
-// absRoot: 项目根目录路径，传递给 lspcheck 用于项目配置文件验证
-// execTimeout: 单次 exec 调用的超时时间
-// startGrace: 短时启动存活测试的观察窗口
+// CheckTimeout health detection with timeout control.
+// absRoot: project root directory path, passed to lspcheck for project config file validation
+// execTimeout: timeout for a single exec call
+// startGrace: observation window for short-lived startup liveness test
 func CheckTimeout(command string, specs []semtypes.HealthCheckSpec, absRoot string, execTimeout, startGrace time.Duration) error {
 	if len(specs) > 0 {
 		return checkExplicit(command, specs, absRoot, execTimeout)
@@ -64,8 +65,8 @@ func isOSSupported(supportedOS []string) bool {
 	return false
 }
 
-// checkExplicit 按 specs 指定的检测项逐个尝试。
-// 对于 LSP 策略，在发起连接前先做项目配置文件静态检查（快速失败、零成本）。
+// checkExplicit tries each detection item specified in specs one by one.
+// For LSP strategy, project config file static check is done before initiating connection (fast fail, zero cost).
 func checkExplicit(command string, specs []semtypes.HealthCheckSpec, absRoot string, timeout time.Duration) error {
 	for _, s := range specs {
 		if !isOSSupported(s.OS) {
@@ -77,11 +78,11 @@ func checkExplicit(command string, specs []semtypes.HealthCheckSpec, absRoot str
 			if lsp == nil {
 				lsp = &semtypes.LSPHealthCheckSpec{}
 			}
-			// 将 absRoot 注入到 LSP spec 的工作区路径中
+			// Inject absRoot into LSP spec's workspace path.
 			if absRoot != "" && lsp.WorkspaceRoot == "" {
 				lsp.WorkspaceRoot = absRoot
 			}
-			// 项目文件静态检查：在 LSP 握手前快速验证，避免无意义等待
+			// Static project file check: verify before LSP handshake to avoid pointless waiting.
 			if err := lspcheck.CheckProjectConfigFiles(lsp, absRoot); err != nil {
 				return err
 			}
@@ -106,7 +107,7 @@ func checkExplicit(command string, specs []semtypes.HealthCheckSpec, absRoot str
 	return fmt.Errorf("%s: all health check strategies failed", command)
 }
 
-// checkFallback 默认三级级联：--version → version → 短时启动
+// checkFallback default three-level cascade: --version → version → short-lived startup.
 func checkFallback(command string, execTimeout, startGrace time.Duration) error {
 	if err := cmdcheck.TryRunCmd(command, []string{"--version"}, "", "", execTimeout); err == nil {
 		return nil

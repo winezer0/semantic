@@ -2,7 +2,7 @@ package lspclient
 
 import "encoding/json"
 
-// dispatch 识别消息类型并路由到对应处理逻辑。
+// dispatch identifies the message type and routes it to the corresponding handler logic.
 func (c *Client) dispatch(body []byte) {
 	var probe struct {
 		ID     json.RawMessage `json:"id"`
@@ -33,7 +33,7 @@ func (c *Client) dispatch(body []byte) {
 	}
 }
 
-// dispatchNotificationBody 处理服务端发来的通知消息。
+// dispatchNotificationBody handles notification messages from the server.
 func (c *Client) dispatchNotificationBody(body []byte) {
 	var notif struct {
 		Method string          `json:"method"`
@@ -56,7 +56,7 @@ func (c *Client) dispatchNotificationBody(body []byte) {
 	handler(notif.Method, notif.Params)
 }
 
-// dispatchRequestBody 处理服务端发起的反向请求并回写响应。
+// dispatchRequestBody handles reverse requests initiated by the server and writes back responses.
 func (c *Client) dispatchRequestBody(body []byte) {
 	var req struct {
 		ID     json.RawMessage `json:"id"`

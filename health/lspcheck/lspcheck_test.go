@@ -34,8 +34,8 @@ func TestCheckTimeout_OmniSharp_LSPHandshake(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	binary := "omnisharp"
-	// 必须传递 --no-msbuild，否则 omnisharp 会在空目录中尝试 MSBuild 项目解析导致卡死
-	// 生产配置见 lspprovider.DefaultCsharpLSPServers
+	// Must pass --no-msbuild, otherwise omnisharp will try MSBuild project resolution in an empty directory leading to hang.
+	// Production configuration is in lspprovider.DefaultCsharpLSPServers.
 	spec := &semtypes.LSPHealthCheckSpec{WorkspaceRoot: dir}
 	err = CheckTimeout(binary, []string{"-lsp", "--no-msbuild"}, nil, spec, zap.NewNop(), 15*time.Second)
 	if err != nil {
@@ -49,7 +49,7 @@ func TestCheckTimeout_Phpactor_LSPHandshake(t *testing.T) {
 		t.Skip("skipping lsp health check in short mode")
 	}
 	binary := "phpactor"
-	// 使用独立临时目录而非 t.TempDir()，避免子进程未退出时测试框架清理失败
+	// Use independent temp directory instead of t.TempDir() to avoid test framework cleanup failure when child processes haven't exited.
 	dir, err := os.MkdirTemp("", "lspcheck-phpactor-*")
 	if err != nil {
 		t.Fatal(err)

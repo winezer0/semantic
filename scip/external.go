@@ -9,53 +9,53 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// parseSCIPExternalSymbol 解析 SCIP 外部符号标识，提取包路径和符号名称。
+// parseSCIPExternalSymbol parses a SCIP external symbol identifier, extracting the package path and symbol name.
 //
-// SCIP 符号格式：scip-<tool> <manager> <package> <version> <path>
+// SCIP symbol format: scip-<tool> <manager> <package> <version> <path>
 //
 //	Go:     scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().
 //	Python: scip-python pypi requests 2.31.0 requests.Session.send().
 //	TS:     scip-typescript npm lodash 4.17.0 _.debounce().
 //
-// 包路径提取规则：
-//   - Go: 使用模块路径（github.com/foo/bar），因为 Go 的包路径 = 模块路径 + 子目录
-//   - 其他语言：使用 package name（requests, lodash 等），因为包名构成唯一标识
+// Package path extraction rules:
+//   - Go: use module path (github.com/foo/bar), because Go's package path = module path + subdirectory
+//   - Other languages: use package name (requests, lodash, etc.), because the package name forms the unique identifier
 //
-// 符号名提取：复用 extractSymbolName 逻辑。
+// Symbol name extraction: reuses extractSymbolName logic.
 func parseSCIPExternalSymbol(symbol string) (pkgPath, symName string) {
 	parts := strings.Fields(symbol)
 	if len(parts) < 5 {
 		return "", ""
 	}
-	// parts[0] = scip-<tool> (如 "scip-go")
-	// parts[1] = manager (如 "gomod", "pypi", "npm")
-	// parts[2] = package (如 "github.com/foo/bar", "requests", "lodash")
-	// parts[3] = version (如 "v1.0.0", "2.31.0")
+	// parts[0] = scip-<tool> (e.g., "scip-go")
+	// parts[1] = manager (e.g., "gomod", "pypi", "npm")
+	// parts[2] = package (e.g., "github.com/foo/bar", "requests", "lodash")
+	// parts[3] = version (e.g., "v1.0.0", "2.31.0")
 	// parts[4:] = scoped package + symbol path
 	tool := parts[0]
 
-	// Go 模块路径可能包含 /, 但 SCIP 格式中空格分隔字段。
-	// 对于 Go: "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo()."
-	// 包路径 = "github.com/foo/bar"（位于 parts[2]）
+	// Go module paths may contain /, but SCIP format uses space-delimited fields.
+	// For Go: "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo()."
+	// Package path = "github.com/foo/bar" (at parts[2])
 	if strings.HasPrefix(tool, "scip-go") {
 		pkgPath = parts[2]
 	} else {
-		// 其他语言：包管理器命名空间的包名即为标识
+		// Other languages: the package name within the package manager namespace is the identifier.
 		pkgPath = parts[2]
 	}
 
-	// 符号名：最后一段（parts[len(parts)-1]），复用 extractSymbolName
+	// Symbol name: last segment (parts[len(parts)-1]), reuses extractSymbolName.
 	if len(parts) > 4 {
 		symName = extractSymbolName(symbol)
 	}
 	return pkgPath, symName
 }
 
-// extractModuleFromSCIPSymbol 从 SCIP 符号中提取模块路径/名称。
-// 与 parseSCIPExternalSymbol 类似，但返回的是模块级标识（不含符号名）。
+// extractModuleFromSCIPSymbol extracts the module path/name from a SCIP symbol.
+// Similar to parseSCIPExternalSymbol, but returns the module-level identifier (without symbol name).
 //
-// 对于 Go 模块：返回完整的模块路径（如 "github.com/foo/bar"）
-// 对于 PyPI/npm 包：返回包名（如 "requests"）
+// For Go modules: returns the full module path (e.g., "github.com/foo/bar")
+// For PyPI/npm packages: returns the package name (e.g., "requests")
 func extractModuleFromSCIPSymbol(symbol string) string {
 	parts := strings.Fields(symbol)
 	if len(parts) < 3 {
@@ -64,8 +64,8 @@ func extractModuleFromSCIPSymbol(symbol string) string {
 	return parts[2]
 }
 
-// externalNodeID 构造外部符号的标准化图节点 ID，使用 ToNode 统一编码格式。
-// ?????????????? ToNode ???? ID????????????
+// externalNodeID constructs a normalized graph node ID for an external symbol, using the ToNode unified encoding format.
+// Deprecating: ToNode generates the node ID in a standardized way.
 func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) string {
 	if pkgPath == "" || symName == "" {
 		return ""
@@ -80,8 +80,8 @@ func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) stri
 	}.ToNodeID()
 }
 
-// moduleNodeID 构造模块节点的标准化图节点 ID。
-// 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
+// moduleNodeID constructs a normalized graph node ID for a module node.
+// Delegates to basetypes.MakeEcoModuleNodeID, using the ToNode unified encoding format.
 func moduleNodeID(lang, modulePath string) string {
 	return basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
@@ -93,8 +93,8 @@ func moduleNodeID(lang, modulePath string) string {
 	}.ToNodeID()
 }
 
-// sharedStdlibModuleID 返回标准库共享模块节点的标准化 ID。
-// 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
+// sharedStdlibModuleID returns the normalized ID for a shared standard library module node.
+// Delegates to basetypes.MakeEcoModuleNodeID, using the ToNode unified encoding format.
 func sharedStdlibModuleID(lang string) string {
 	return basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
@@ -106,16 +106,16 @@ func sharedStdlibModuleID(lang string) string {
 	}.ToNodeID()
 }
 
-// kindForExternalSymbol 从 SCIP 外部符号的 path 部分推断其图节点类型。
+// kindForExternalSymbol infers the graph node type from the path portion of a SCIP external symbol.
 //
-// 推断规则：
-//   - 符号路径含 "()." → KindFunction（函数/方法调用）
-//   - 符号路径含 "#" → KindType（类型属性/字段）
-//   - 其余 → 默认为 KindFunction
+// Inference rules:
+//   - Symbol path contains "()." → KindFunction (function/method call)
+//   - Symbol path contains "#" → KindType (type property/field)
+//   - Otherwise → defaults to KindFunction
 //
-// 注：SCIP 协议不提供完整的类型系统，此推断为最佳猜测。
+// Note: SCIP protocol does not provide a full type system; this inference is a best guess.
 func kindForExternalSymbol(symName, fullSymbol string) basetypes.NodeKind {
-	// 取符号路径部分：SCIP 完整标识以空格分隔，最后一段为符号路径。
+	// Extract the symbol path portion: SCIP full identifier is space-delimited, the last segment is the symbol path.
 	parts := strings.Fields(fullSymbol)
 	path := fullSymbol
 	if len(parts) > 0 {
@@ -130,11 +130,11 @@ func kindForExternalSymbol(symName, fullSymbol string) basetypes.NodeKind {
 	return basetypes.KindFunction
 }
 
-// ensureExternalNode 为 SCIP 外部符号创建或获取图节点。
-// 遵循 SCIP 数据原则：只创建 ExternalSymbols 中确实存在的节点。
+// ensureExternalNode creates or retrieves a graph node for a SCIP external symbol.
+// Follows the SCIP data principle: only creates nodes that actually exist in ExternalSymbols.
 //
-// 每次创建外部节点时同步创建其归属模块节点和 EdgeDependsOnModule 边。
-// 返回外部节点的图 ID。
+// Each time an external node is created, it also creates the owning module node and an EdgeDependsOnModule edge.
+// Returns the graph ID of the external node.
 
 type externalNodeResult struct {
 	nodeID          string
@@ -146,14 +146,14 @@ func ensureExternalNode(g memstore.Store, symbol, lang, provider string) string 
 	return ensureExternalNodeWithStats(g, symbol, lang, provider).nodeID
 }
 
-// ensureExternalNodeWithStats 为 SCIP 外部符号创建或获取图节点，并返回本次实际新增统计。
+// ensureExternalNodeWithStats creates or retrieves a graph node for a SCIP external symbol and returns actual addition stats.
 func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string) externalNodeResult {
 	pkgPath, symName := parseSCIPExternalSymbol(symbol)
 	if pkgPath == "" || symName == "" {
 		return externalNodeResult{}
 	}
 
-	// 创建外部符号节点
+	// Create the external symbol node.
 	kind := kindForExternalSymbol(symName, symbol)
 	nodeID := externalNodeID(lang, pkgPath, symName, kind)
 	if nodeID == "" {
@@ -179,7 +179,7 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 	})
 	result.nodeAdded = true
 
-	// 创建外部符号节点 + EdgeDependsOnModule ?
+	// Create external symbol node + EdgeDependsOnModule edge.
 	modulePath := extractModuleFromSCIPSymbol(symbol)
 	moduleID := ensureModuleNode(g, modulePath, lang, provider)
 	if moduleID == "" || hasEdge(g, nodeID, moduleID, basetypes.EdgeDependsOnModule) {
@@ -212,11 +212,11 @@ func hasEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind) bool {
 	return false
 }
 
-// ensureModuleNode 为模块路径创建或获取 KindModule 节点。
+// ensureModuleNode creates or retrieves a KindModule node for a module path.
 //
-// 标准库包（如 Go 的 fmt、Python 的 os）会被路由到共享的 module::<lang>:stdlib
-// 节点，避免每个 stdlib 包创建独立的模块节点。与 goanalysis 的 module::go:stdlib
-// 处理方式保持一致。
+// Standard library packages (e.g., Go's fmt, Python's os) are routed to a shared module::<lang>:stdlib
+// node to avoid creating separate module nodes for each stdlib package. This is consistent with
+// goanalysis's module::go:stdlib handling.
 func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) string {
 	if modulePath == "" {
 		return ""
@@ -254,7 +254,7 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 	return moduleID
 }
 
-// externalSource 返回 SCIP 外部包的结构化来源。
+// externalSource returns the structured source for a SCIP external package.
 func externalSource(lang, modulePath string) string {
 	if stdlib.IsStdLib(lang, modulePath) {
 		return basetypes.SourceStd
@@ -262,8 +262,8 @@ func externalSource(lang, modulePath string) string {
 	return basetypes.SourceDep
 }
 
-// externalFilePath 为外部符号/模块构建虚拟文件路径。
-// 格式：ext::<lang>::<pkgPath>
+// externalFilePath builds a virtual file path for external symbols/modules.
+// Format: ext::<lang>::<pkgPath>
 func externalFilePath(lang, pkgPath string) string {
 	if pkgPath == "" {
 		return ""
