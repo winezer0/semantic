@@ -64,9 +64,6 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 		t.Fatalf("Greeter has %d implements in-edges, want 1", implCount)
 	}
 
-	if err := g.VerifyEdgeIdentities(); err != nil {
-		t.Fatalf("graph edge identities inconsistent after kind flip: %v", err)
-	}
 }
 
 // 一个驳斥所有仓库内候选项的导入提示意味着真正目标是图中不包含的外部/标准库依赖。

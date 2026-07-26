@@ -1,5 +1,7 @@
 # Implementation Notes
 
+- 2026-07-26: Removed semantic's dependency on `github.com/winezer0/codeindex` by switching edge attribute persistence to the unified `parser/memstore.Store.PersistEdgeAttributes` contract and moving semantic tests from `codeindex/graph/graph_memory` to `parser/memstore`.
+
 - 2026-07-18: LSP enrichment definition/reference fallback requests use bounded provider concurrency and apply graph mutations sequentially, preventing large unresolved-target sets from serially exceeding integration-test timeouts. Go LSP defaults to direct stdio startup instead of `-remote=auto` for reliable test initialization.
 
 ## 2026-07-19 LSP test invocation simplification

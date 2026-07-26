@@ -1,7 +1,6 @@
 package enrich
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -37,9 +36,7 @@ func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider,
 	if g == nil {
 		return
 	}
-	if persister, ok := g.(graph_store.EdgePersister); ok {
-		persister.PersistEdgeAttributes(e)
-	}
+	g.PersistEdgeAttributes(e)
 }
 
 // applyEdgeConfirmation sets edge confirmation attributes; the caller is responsible for persisting the storage backend as needed.

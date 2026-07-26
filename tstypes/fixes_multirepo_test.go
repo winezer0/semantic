@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/tstypes/lang/java"
 	"go.uber.org/zap"
@@ -17,7 +17,7 @@ import (
 // nodes/edges to g under the given repo prefix — the same prefixing the
 // MultiIndexer applies (node ID / FilePath / edge endpoints gain a
 // `prefix/` and PkgName is stamped). Returns the on-disk root.
-func indexRepoInto(t *testing.T, g *graph_memory.Graph, prefix string, files map[string]string) string {
+func indexRepoInto(t *testing.T, g *graph_memory.MemoryStore, prefix string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	reg := tsmgr.NewRegistry()

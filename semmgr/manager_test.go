@@ -5,7 +5,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
@@ -61,7 +60,7 @@ func TestManager_EnrichAll(t *testing.T) {
 		available: true,
 	})
 
-	g := graph_memory.New()
+	g := memstore.New()
 	g.AddNode(&basetypes.Node{ID: "main.go::main", Kind: basetypes.KindFunction, Name: "main", FilePath: "main.go", Language: "go"})
 
 	roots := map[string]string{"default": "/tmp/test"}
@@ -107,7 +106,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 		},
 	})
 
-	g := graph_memory.New()
+	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
 	_, err := mgr.EnrichAll(g, roots)
 	require.NoError(t, err)
@@ -133,7 +132,7 @@ func TestManager_UnavailableProvider(t *testing.T) {
 		available: false,
 	})
 
-	g := graph_memory.New()
+	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
 	results, err := mgr.EnrichAll(g, roots)
 	require.NoError(t, err)
@@ -152,7 +151,7 @@ func TestManager_Disabled(t *testing.T) {
 		available: true,
 	})
 
-	g := graph_memory.New()
+	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
 	results, err := mgr.EnrichAll(g, roots)
 	require.NoError(t, err)

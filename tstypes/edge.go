@@ -3,7 +3,6 @@ package tstypes
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -42,9 +41,7 @@ func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
 // persistEdgeRow 持久化已更新的边全部属性。内存存储直接操作原对象无需额外处理；
 // 磁盘存储的边为分离副本，需调用后端接口同步置信度、标签、元数据等变更。
 func (a *applier) persistEdgeRow(e *basetypes.Edge) {
-	if w, ok := a.g.(graph_store.EdgePersister); ok {
-		w.PersistEdgeAttributes(e)
-	}
+	a.g.PersistEdgeAttributes(e)
 }
 
 // addASTEdge 新建一条AST解析来源的关联边，填充固定AST置信度、来源标识、数据源，写入图存储并返回边对象。

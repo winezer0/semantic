@@ -4,7 +4,6 @@ go 1.26.4
 
 require (
 	github.com/stretchr/testify v1.11.1
-	github.com/winezer0/codeindex v0.0.0-20260713094644-6cd5b001a0bc
 	github.com/winezer0/parser v0.0.6
 	go.uber.org/zap v1.28.0
 	golang.org/x/tools v0.48.0

@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspclient"
 	"go.uber.org/zap"
 )
@@ -22,7 +22,7 @@ import (
 // ---------------------------------------------------------------------------
 
 // seedRepo 创建包含 n 个 main.go 节点和一个写入了源码的临时仓库。
-func seedRepo(t *testing.T, n int) (string, *graph_memory.Graph) {
+func seedRepo(t *testing.T, n int) (string, *graph_memory.MemoryStore) {
 	t.Helper()
 	repoRoot := t.TempDir()
 	require.NoError(t, os.WriteFile(

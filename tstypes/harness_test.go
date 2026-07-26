@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
 )
 
@@ -15,7 +15,7 @@ import (
 // with the real per-language extractors (so the graph carries the
 // exact node-ID and unresolved-edge conventions the daemon's index
 // produces), and returns the graph plus the repo root.
-func buildFixture(t *testing.T, files map[string]string) (*graph_memory.Graph, string) {
+func buildFixture(t *testing.T, files map[string]string) (*graph_memory.MemoryStore, string) {
 	t.Helper()
 	dir := t.TempDir()
 	g := graph_memory.New()
@@ -51,7 +51,7 @@ func buildFixture(t *testing.T, files map[string]string) (*graph_memory.Graph, s
 }
 
 // nodeByNameKind returns the unique node with the given name and kind.
-func nodeByNameKind(t *testing.T, g *graph_memory.Graph, name string, kind basetypes.NodeKind) *basetypes.Node {
+func nodeByNameKind(t *testing.T, g *graph_memory.MemoryStore, name string, kind basetypes.NodeKind) *basetypes.Node {
 	t.Helper()
 	var found *basetypes.Node
 	for _, n := range g.FindNodesByName(name) {
@@ -71,7 +71,7 @@ func nodeByNameKind(t *testing.T, g *graph_memory.Graph, name string, kind baset
 
 // callEdgeTo returns the first calls-edge from the caller whose target
 // id is exactly to.
-func callEdgeTo(g *graph_memory.Graph, fromID, to string) *basetypes.Edge {
+func callEdgeTo(g *graph_memory.MemoryStore, fromID, to string) *basetypes.Edge {
 	for _, e := range g.GetOutEdges(fromID) {
 		if e.Kind == basetypes.EdgeCalls && e.To == to {
 			return e
@@ -82,7 +82,7 @@ func callEdgeTo(g *graph_memory.Graph, fromID, to string) *basetypes.Edge {
 
 // callEdgesNamed returns every calls-edge from the caller whose target
 // trailing name matches.
-func callEdgesNamed(g *graph_memory.Graph, fromID, name string) []*basetypes.Edge {
+func callEdgesNamed(g *graph_memory.MemoryStore, fromID, name string) []*basetypes.Edge {
 	var out []*basetypes.Edge
 	for _, e := range g.GetOutEdges(fromID) {
 		if e.Kind == basetypes.EdgeCalls && trailingNameMatches(e.To, name) {
@@ -93,7 +93,7 @@ func callEdgesNamed(g *graph_memory.Graph, fromID, name string) []*basetypes.Edg
 }
 
 // edgeBetween returns the edge of the given kind between two node ids.
-func edgeBetween(g *graph_memory.Graph, fromID string, kind basetypes.EdgeKind, toID string) *basetypes.Edge {
+func edgeBetween(g *graph_memory.MemoryStore, fromID string, kind basetypes.EdgeKind, toID string) *basetypes.Edge {
 	for _, e := range g.GetOutEdges(fromID) {
 		if e.Kind == kind && e.To == toID {
 			return e
@@ -118,7 +118,7 @@ func assertASTProvenance(t *testing.T, e *basetypes.Edge, provider string) {
 
 // assertUntouched checks no engine stamp landed on any calls-edge of
 // the caller matching the method name — the negative-case contract.
-func assertUntouched(t *testing.T, g *graph_memory.Graph, fromID, method, provider string) {
+func assertUntouched(t *testing.T, g *graph_memory.MemoryStore, fromID, method, provider string) {
 	t.Helper()
 	for _, e := range callEdgesNamed(g, fromID, method) {
 		if e.Meta != nil && e.Meta[basetypes.MetaSemanticSource] == provider {

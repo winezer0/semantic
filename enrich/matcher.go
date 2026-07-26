@@ -41,6 +41,7 @@ func MatchNodeByFileLineAndKinds(g memstore.Store, filePath string, line int, ex
 	}
 
 	bestDist := int(^uint(0) >> 1)
+	bestFallbackSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
 		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
@@ -53,9 +54,11 @@ func MatchNodeByFileLineAndKinds(g memstore.Store, filePath string, line int, ex
 		if d2 := abs(n.EndLine - line); d2 < dist {
 			dist = d2
 		}
-		if dist < bestDist {
+		size := n.EndLine - n.StartLine
+		if dist < bestDist || (dist == bestDist && size < bestFallbackSize) {
 			best = n
 			bestDist = dist
+			bestFallbackSize = size
 		}
 	}
 	if bestDist <= 2 {
