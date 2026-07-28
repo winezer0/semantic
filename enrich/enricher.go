@@ -9,7 +9,11 @@ import (
 // The origin is set to LSP level (interface implementation edges are marked as lsp_dispatch, others as lsp_resolved).
 // Only compiler/type-system semantic services call ConfirmEdge.
 func ConfirmEdge(e *basetypes.Edge, provider string) {
-	applyEdgeConfirmation(e, provider, originForSemanticKind(e.Kind))
+	if e == nil {
+		return
+	}
+	e.Origin = originForSemanticKind(e.Kind)
+	applyEdgeConfirmation(e, provider)
 }
 
 // ConfirmEdgeInStore upgrades an edge to high-confidence semantic level and persists mutable attributes through the storage backend.
@@ -31,8 +35,10 @@ func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider,
 	if g != nil {
 		g.SetEdgeProvenance(e, origin)
 		applyStructuredTargetSource(g, e)
+	} else {
+		e.Origin = origin
 	}
-	applyEdgeConfirmation(e, provider, origin)
+	applyEdgeConfirmation(e, provider)
 	if g == nil {
 		return
 	}
@@ -40,13 +46,12 @@ func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider,
 }
 
 // applyEdgeConfirmation sets edge confirmation attributes; the caller is responsible for persisting the storage backend as needed.
-func applyEdgeConfirmation(e *basetypes.Edge, provider, origin string) {
+func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 	if e == nil {
 		return
 	}
 	e.Confidence = 1.0
 	e.ConfidenceLabel = basetypes.ConfLabelExtracted
-	e.Origin = origin
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
@@ -59,11 +64,18 @@ func RefuteEdge(g memstore.Store, e *basetypes.Edge) bool {
 	return g.RemoveEdge(e.From, e.To, e.Kind)
 }
 
-// AddSemanticEdge adds a new code relationship edge identified through semantic analysis.
-// The origin is uniformly marked at LSP trust level (see ConfirmEdge for details).
+// AddSemanticEdge adds a semantic edge with explicit provenance.
 // If the target is an UNRS placeholder, the edge is rejected and nil is returned to prevent UNRS leakage.
-func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind, filePath string, line int, provider string) *basetypes.Edge {
-	if from == "" || basetypes.IsUnresolvedTarget(to) {
+func AddSemanticEdge(
+	g memstore.Store,
+	from, to string,
+	kind basetypes.EdgeKind,
+	filePath string,
+	line int,
+	provider string,
+	origin string,
+) *basetypes.Edge {
+	if g == nil || from == "" || origin == "" || basetypes.IsUnresolvedTarget(to) {
 		return nil
 	}
 	e := &basetypes.Edge{
@@ -74,7 +86,7 @@ func AddSemanticEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind,
 		Line:            line,
 		Confidence:      1.0,                          // Full confidence, representing complete trust.
 		ConfidenceLabel: basetypes.ConfLabelExtracted, // Confidence label: precisely extracted by semantic tool.
-		Origin:          originForSemanticKind(kind),  // Assign LSP origin based on relationship type.
+		Origin:          origin,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,
 		},

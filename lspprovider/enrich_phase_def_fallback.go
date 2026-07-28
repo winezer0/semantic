@@ -103,7 +103,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLoca
 						result.EdgesConfirmed++
 					}
 				} else {
-					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name())
+					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesAdded++
 				}
 				// Continue checking remaining definitions instead of breaking on first match

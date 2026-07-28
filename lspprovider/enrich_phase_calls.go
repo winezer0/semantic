@@ -170,6 +170,6 @@ func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *no
 		result.EdgesConfirmed++
 		return
 	}
-	enrich.AddSemanticEdge(g, from.ID, to.ID, basetypes.EdgeCalls, from.FilePath, edgeLine, p.Name())
+	enrich.AddSemanticEdge(g, from.ID, to.ID, basetypes.EdgeCalls, from.FilePath, edgeLine, p.Name(), basetypes.OriginLSPResolved)
 	result.EdgesAdded++
 }

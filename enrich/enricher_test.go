@@ -26,22 +26,49 @@ func TestConfirmEdge(t *testing.T) {
 	assert.Equal(t, "test-provider", e.Meta[basetypes.MetaSemanticSource])
 }
 
-func TestAddSemanticEdge(t *testing.T) {
+func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
 
-	e := AddSemanticEdge(g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls, "a.go", 10, "test")
+	e := AddSemanticEdge(
+		g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls,
+		"a.go", 10, "test", basetypes.OriginLSPResolved,
+	)
 
 	assert.Equal(t, 1.0, e.Confidence)
 	assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 	assert.Equal(t, "test", e.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 
 	// Verify it's in the graph.
 	edges := g.GetOutEdges("a.go::Foo")
 	require.Len(t, edges, 1)
 	assert.Equal(t, "b.go::Bar", edges[0].To)
+}
+
+// TestAddSemanticEdgeWithOriginRejectsInvalidInput verifies explicit provenance validation.
+func TestAddSemanticEdgeWithOriginRejectsInvalidInput(t *testing.T) {
+	t.Parallel()
+	g := graph_memory.New()
+	tests := []struct {
+		name   string
+		graph  graph_memory.Store
+		origin string
+	}{
+		{name: "nil store", graph: nil, origin: basetypes.OriginLSPResolved},
+		{name: "empty origin", graph: g, origin: ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			edge := AddSemanticEdge(
+				test.graph, "a", "b", basetypes.EdgeCalls,
+				"a.go", 1, "test", test.origin,
+			)
+			assert.Nil(t, edge)
+		})
+	}
 }
 
 func TestRefuteEdge(t *testing.T) {

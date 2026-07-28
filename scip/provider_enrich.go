@@ -228,7 +228,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 			if enrich.FindMatchingEdge(g, refNode.ID, defNodeID, kind) != nil {
 				continue
 			}
-			enrich.AddSemanticEdge(g, refNode.ID, defNodeID, kind, relPath, refLine, p.Name())
+			enrich.AddSemanticEdge(g, refNode.ID, defNodeID, kind, relPath, refLine, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesAdded++
 		}
 	}
@@ -261,7 +261,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 				continue
 			}
 			enrich.AddSemanticEdge(g, implID, ifaceID, basetypes.EdgeImplements,
-				implNode.FilePath, implNode.StartLine, p.Name())
+				implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 			result.EdgesAdded++
 		}
 	}
@@ -345,7 +345,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 				if existing := enrich.FindMatchingEdge(g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
 					node := g.GetNode(typeID)
 					if node != nil {
-						enrich.AddSemanticEdge(g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name())
+						enrich.AddSemanticEdge(g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 						result.EdgesAdded++
 					}
 				}

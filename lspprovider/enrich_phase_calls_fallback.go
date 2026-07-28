@@ -113,7 +113,7 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.Store, loc *nodeLocator
 					enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
 					result.EdgesConfirmed++
 				} else {
-					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, basetypes.EdgeCalls, t.edge.SourceFile, t.edge.Line, p.Name())
+					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, basetypes.EdgeCalls, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesAdded++
 				}
 			}

@@ -191,8 +191,8 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				continue
 			}
 
-		// External symbol: if present, claim the parser's stub edge, otherwise
-		// add a new edge. Internal symbol: confirm or add as before.
+			// External symbol: if present, claim the parser's stub edge, otherwise
+			// add a new edge. Internal symbol: confirm or add as before.
 			if external {
 				importPath := obj.Pkg().Path()
 				if upgraded := externals.claimAndUpgradeStub(callerNode.ID, importPath, obj, targetNodeID, pos.Line); upgraded != nil {
@@ -210,7 +210,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
 					if edge := enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
-						relPath, pos.Line, p.Name()); edge != nil {
+						relPath, pos.Line, p.Name(), basetypes.OriginLSPResolved); edge != nil {
 						result.EdgesAdded++
 					}
 				}
@@ -229,7 +229,7 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
 					if edge := enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
-						relPath, pos.Line, p.Name()); edge != nil {
+						relPath, pos.Line, p.Name(), basetypes.OriginLSPResolved); edge != nil {
 						result.EdgesAdded++
 					}
 				}

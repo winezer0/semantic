@@ -101,7 +101,7 @@ func (p *Provider) linkTypeHierarchy(g memstore.Store, absRoot string, loc *node
 			enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
 			result.EdgesConfirmed++
 		} else {
-			enrich.AddSemanticEdge(g, from.ID, to.ID, kind, from.FilePath, from.StartLine, p.Name())
+			enrich.AddSemanticEdge(g, from.ID, to.ID, kind, from.FilePath, from.StartLine, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesAdded++
 		}
 	}

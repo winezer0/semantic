@@ -59,7 +59,7 @@ func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string
 			result.EdgesConfirmed++
 			continue
 		}
-		enrich.AddSemanticEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name())
+		enrich.AddSemanticEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 		result.EdgesAdded++
 	}
 }
@@ -200,7 +200,7 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 			}
 		}
 
-		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name())
+		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name(), basetypes.OriginLSPResolved)
 		result.EdgesAdded++
 	}
 	if confirmed {
@@ -263,10 +263,7 @@ func addOverrideEdges(g memstore.Store, child, parent *basetypes.Node, provider,
 			}
 			continue
 		}
-		ed := enrich.AddSemanticEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides, m.FilePath, m.StartLine, provider)
-		if ed != nil {
-			ed.Origin = origin
-		}
+		enrich.AddSemanticEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides, m.FilePath, m.StartLine, provider, origin)
 		if result != nil {
 			result.EdgesAdded++
 		}
