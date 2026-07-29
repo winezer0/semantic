@@ -113,23 +113,23 @@ func TestDataGoAnalysis(t *testing.T) {
 	})
 
 	// === Issue 1+3 verification: chained external symbols correctly resolve to NODE:: prefix ===
-	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", string(basetypes.EdgeCalls),
 		"net/url", "Values", "Get", "NODE")
-	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", string(basetypes.EdgeCalls),
 		"net/url", "URL", "Query", "NODE")
-	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "calls",
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", string(basetypes.EdgeCalls),
 		"net/http", "ResponseWriter", "Write", "NODE")
-	assertExternalSymbolEdge(t, g, "main", "main.go", "calls",
+	assertExternalSymbolEdge(t, g, "main", "main.go", string(basetypes.EdgeCalls),
 		"net/http", "", "HandleFunc", "NODE")
-	assertExternalSymbolEdge(t, g, "main", "main.go", "calls",
+	assertExternalSymbolEdge(t, g, "main", "main.go", string(basetypes.EdgeCalls),
 		"net/http", "", "ListenAndServe", "NODE")
 	// Non-chained external symbols.
-	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", "calls",
+	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", string(basetypes.EdgeCalls),
 		"os/exec", "", "Command", "NODE")
-	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", "calls",
+	assertExternalSymbolEdge(t, g, "Exec", "common/vuln_parent.go", string(basetypes.EdgeCalls),
 		"os/exec", "Cmd", "CombinedOutput", "NODE")
 	// Type references should also have NODE:: prefix.
-	assertExternalSymbolEdge(t, g, "execHandler", "main.go", "references",
+	assertExternalSymbolEdge(t, g, "execHandler", "main.go", string(basetypes.EdgeReferences),
 		"net/http", "", "ResponseWriter", "NODE")
 }
 

@@ -1,6 +1,7 @@
 package tstypes
 
 import (
+	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/semantic/tstypes/langspec"
 )
@@ -60,7 +61,7 @@ func (b *binder) prepassFields(n *sitter.Node) {
 				fields[f.Name] = typ
 				if typ != "" {
 					b.facts.metas = append(b.facts.metas, metaFact{
-						key: "semantic_type", value: typ, owner: name, name: f.Name,
+						key: basetypes.MetaSemanticType, value: typ, owner: name, name: f.Name,
 					})
 				}
 			}
@@ -112,7 +113,7 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 		if b.spec.ReturnType != nil {
 			if rt := b.spec.Normalize(b.spec.ReturnType(n, b.src)); rt != "" {
 				b.facts.metas = append(b.facts.metas, metaFact{
-					key: "return_type", value: rt, line: langspec.NodeLine(n),
+					key: basetypes.MetaReturnType, value: rt, line: langspec.NodeLine(n),
 				})
 			}
 		}
