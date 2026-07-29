@@ -104,7 +104,7 @@ func IdentifierColumn(src []byte, oneBasedLine int, name string, startCol int) i
 }
 
 // ExtractSymbolName 从带有前缀的符号名称中提取出真正的源码标识符。
-// 例如：import::crate/common/vuln_parent/VulnParent -> VulnParent
+// 例如：UNRS::[import]::[VulnParent]::... -> VulnParent
 // extern::os::system -> system
 // pyrel::common/vuln_parent -> vuln_parent
 func ExtractSymbolName(name string) string {
