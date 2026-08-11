@@ -143,7 +143,7 @@ func confidenceLabelFor(kind basetypes.EdgeKind, confidence float64) string {
 		basetypes.EdgeComposes, basetypes.EdgeOverrides, basetypes.EdgeLicensedAs, basetypes.EdgeOwns,
 		basetypes.EdgeAuthored, basetypes.EdgeGeneratedBy, basetypes.EdgeDependsOnModule,
 		basetypes.EdgePackageWorkspaceMember, basetypes.EdgeCaptures,
-		basetypes.EdgeHandlesRoute, basetypes.EdgeProducesTopic, basetypes.EdgeConsumesTopic,
+		basetypes.EdgeRouteDispatches, basetypes.EdgeProducesTopic, basetypes.EdgeConsumesTopic,
 		basetypes.EdgeModelsTable, basetypes.EdgeRendersChild,
 		basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
 		basetypes.EdgeConfigures, basetypes.EdgeMounts, basetypes.EdgeExposes,
