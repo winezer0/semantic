@@ -68,12 +68,7 @@
 - 过滤：仅保留带完整 `TypesInfo` 的包，编译出错包降级使用部分可用信息
 - 缓存已加载状态到 `stashes[absRoot]`，供 `LookupTypeAtLine` 复用，避免重复加载
 
-**LoadMode 分析深度：**
-
-| 模式 | 耗时 | 能力 |
-|------|------|------|
-| `ModeTypeCheck` | ~5-10s | 类型信息 + 接口实现检测（默认） |
-| `ModeCallGraph` | ~15-30s | SSA + VTA 调用图（最高精度） |
+Go analysis always performs compiler-level type checking and interface implementation analysis (~5-10s by default).
 
 ### 2. 本地源码符号绑定（Phase 1: mapDefinitions）
 
@@ -164,14 +159,14 @@ types.Object (外部符号)
 
 ```go
 // 直接创建
-p := goanalysis.NewProvider(goanalysis.ModeTypeCheck, false, logger)
+p := goanalysis.NewProvider(false, logger)
 
 // 通过配置创建
 p := goanalysis.NewProviderFromConfig(cfg, logger)
 
 // 默认配置
 configs := goanalysis.DefaultConfigs()
-// → [{Name: "go-types", Priority: 1, Mode: "typecheck", Languages: ["go"]}]
+// → [{Name: "go-types", Priority: 1, Languages: ["go"]}]
 ```
 
 ---
@@ -204,7 +199,7 @@ import (
 logger, _ := zap.NewDevelopment()
 
 // 方式一：直接创建
-p := goanalysis.NewProvider(goanalysis.ModeTypeCheck, false, logger)
+p := goanalysis.NewProvider(false, logger)
 result, err := p.Enrich(graph, "/path/to/go/repo")
 
 // 方式二：通过配置创建
@@ -212,7 +207,7 @@ cfg := &semtypes.GoAnalysisProviderConfig{
     ProviderConfigEntry: semtypes.ProviderConfigEntry{
         Name: "go-types", Priority: 1, Enabled: true,
     },
-    Languages: []string{"go"}, Mode: "typecheck",
+    Languages: []string{"go"},
 }
 p := goanalysis.NewProviderFromConfig(cfg, logger)
 result, err := p.Enrich(graph, "/path/to/go/repo")

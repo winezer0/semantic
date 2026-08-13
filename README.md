@@ -220,11 +220,6 @@ for i := range cfg.LSP {
     }
 }
 
-// 调整 Go 分析模式
-for i := range cfg.GoAnalysis {
-    cfg.GoAnalysis[i].Mode = "callgraph" // 启用 SSA + VTA 调用图
-}
-
 mgr := semmgr.NewManager(cfg, logger)
 mgr.RegisterBuiltinProviders()
 ```
@@ -241,7 +236,7 @@ func main() {
     logger, _ := zap.NewDevelopment()
 
     // Go 编译器级分析
-    p := goanalysis.NewProvider(goanalysis.ModeTypeCheck, false, logger)
+    p := goanalysis.NewProvider(false, logger)
     result, err := p.Enrich(graphStore, "/path/to/go/repo")
     // handle result...
 }

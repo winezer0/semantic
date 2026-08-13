@@ -8,33 +8,26 @@ import (
 )
 
 // DefaultConfigs returns default configuration entries for the go/types compiler-level Go Provider.
-// Callers can disable via enabled:false or switch between typecheck / callgraph modes via mode.
+// Callers can disable the provider via enabled:false.
 func DefaultConfigs() []semtypes.GoAnalysisProviderConfig {
 	return []semtypes.GoAnalysisProviderConfig{
-		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "go-types", Priority: 1, Enabled: true}, Languages: []string{"go"}, Mode: "typecheck", HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:go\d+\.\d+\.\d+`}}}},
+		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "go-types", Priority: 1, Enabled: true}, Languages: []string{"go"}, HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:go\d+\.\d+\.\d+`}}}},
 	}
 }
 
-// NewProviderFromConfig creates a go/types compiler-level Provider from a config entry.
-// Returns nil if disabled or the go binary is unavailable.
+// NewProviderFromConfig creates a typecheck-only go/types Provider from a config entry.
+// Returns nil if disabled, unsupported, or the go binary is unavailable.
 func NewProviderFromConfig(cfg *semtypes.GoAnalysisProviderConfig, logger *zap.Logger) *Provider {
-	if !cfg.Enabled || cfg.Mode == "" {
+	if !cfg.Enabled {
 		return nil
 	}
 	if _, err := exec.LookPath("go"); err != nil {
 		return nil
 	}
-	var mode LoadMode
-	switch cfg.Mode {
-	case "callgraph":
-		mode = ModeCallGraph
-	default:
-		mode = ModeTypeCheck
-	}
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	p := NewProvider(mode, false, logger)
+	p := NewProvider(false, logger)
 	if len(cfg.HealthCheck) > 0 {
 		p.healthCheck = make([]semtypes.HealthCheckSpec, len(cfg.HealthCheck))
 		copy(p.healthCheck, cfg.HealthCheck)

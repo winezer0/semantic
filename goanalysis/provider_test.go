@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
 )
 
@@ -70,7 +71,7 @@ func Caller() string {
 
 func newTestProvider(t *testing.T) *Provider {
 	t.Helper()
-	return NewProvider(ModeTypeCheck, false, zap.NewNop())
+	return NewProvider(false, zap.NewNop())
 }
 
 func TestGoAnalysis_Available(t *testing.T) {
@@ -79,6 +80,37 @@ func TestGoAnalysis_Available(t *testing.T) {
 	assert.True(t, p.Available(), "go toolchain should be on PATH in tests")
 	assert.Equal(t, "go-types", p.Name())
 	assert.Equal(t, []string{"go"}, p.Languages())
+}
+
+// TestNewProviderFromConfig_Enabled verifies that the factory creates the fixed typecheck provider.
+func TestNewProviderFromConfig_Enabled(t *testing.T) {
+	t.Parallel()
+	base := semtypes.ProviderConfigEntry{Name: "go-types", Enabled: true}
+
+	tests := []struct {
+		name    string
+		enabled bool
+		want    bool
+	}{
+		{name: "enabled", enabled: true, want: true},
+		{name: "disabled", enabled: false, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			entry := base
+			entry.Enabled = tt.enabled
+			cfg := &semtypes.GoAnalysisProviderConfig{
+				ProviderConfigEntry: entry,
+				Languages:           []string{"go"},
+			}
+			got := NewProviderFromConfig(cfg, zap.NewNop())
+			if tt.want {
+				require.NotNil(t, got)
+				return
+			}
+			require.Nil(t, got)
+		})
+	}
 }
 
 func TestGoAnalysis_RelativePath(t *testing.T) {
@@ -212,6 +244,100 @@ func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
 	}
 	assert.True(t, sawA, "expected pkg a to be loaded")
 	assert.True(t, sawB, "expected pkg b to be loaded")
+}
+
+// TestGoAnalysis_LoadPackagesWithoutModule verifies GOPATH-mode loading and interface analysis without module metadata.
+func TestGoAnalysis_LoadPackagesWithoutModule(t *testing.T) {
+	t.Parallel()
+	root := resolvedTempDir(t)
+	writeFile(t, root, "contract.go", `package example
+
+type Greeter interface {
+	Greet() string
+}
+`)
+	writeFile(t, root, "implementation.go", `package example
+
+import "fmt"
+
+type EnglishGreeter struct{}
+
+func (EnglishGreeter) Greet() string {
+	return fmt.Sprint("hello")
+}
+`)
+
+	p := newTestProvider(t)
+	loaded, err := p.loadPackagesWithDiagnostics(root)
+	require.NoError(t, err)
+	require.NotEmpty(t, loaded.pkgs)
+	assert.Equal(t, gopathLoadStrategy, loaded.strategy)
+	assert.Empty(t, loaded.diagnostics)
+
+	var objToNode = make(map[types.Object]string)
+	var interfaceType *types.Interface
+	var concreteType types.Type
+	for _, pkg := range loaded.pkgs {
+		for _, obj := range pkg.TypesInfo.Defs {
+			tn, ok := obj.(*types.TypeName)
+			if !ok {
+				continue
+			}
+			switch tn.Name() {
+			case "Greeter":
+				interfaceType, _ = tn.Type().Underlying().(*types.Interface)
+				objToNode[obj] = "contract.go::Greeter"
+			case "EnglishGreeter":
+				concreteType = tn.Type()
+				objToNode[obj] = "implementation.go::EnglishGreeter"
+			}
+		}
+	}
+	require.NotNil(t, interfaceType)
+	require.NotNil(t, concreteType)
+	assert.True(t, types.Implements(concreteType, interfaceType))
+
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{
+		ID: "contract.go::Greeter", Kind: basetypes.KindInterface, Name: "Greeter",
+		FilePath: "contract.go", StartLine: 3, EndLine: 5, Language: basetypes.LanguageGo,
+	})
+	g.AddNode(&basetypes.Node{
+		ID: "implementation.go::EnglishGreeter", Kind: basetypes.KindType, Name: "EnglishGreeter",
+		FilePath: "implementation.go", StartLine: 7, EndLine: 7, Language: basetypes.LanguageGo,
+	})
+	result, err := p.Enrich(g, root)
+	require.NoError(t, err)
+	assert.Empty(t, result.Diagnostics)
+	assert.NotNil(t, findImplementationEdge(g, "implementation.go::EnglishGreeter", "contract.go::Greeter"))
+}
+
+// TestGoAnalysis_LoadPackagesWithoutModuleReportsFailure verifies that load errors remain observable.
+func TestGoAnalysis_LoadPackagesWithoutModuleReportsFailure(t *testing.T) {
+	t.Parallel()
+	root := resolvedTempDir(t)
+	writeFile(t, root, "broken.go", `package example
+
+func Broken( {
+`)
+
+	p := newTestProvider(t)
+	loaded, err := p.loadPackagesWithDiagnostics(root)
+	require.NoError(t, err)
+	assert.NotEmpty(t, loaded.pkgs)
+	assert.Equal(t, gopathLoadStrategy, loaded.strategy)
+	assert.NotEmpty(t, loaded.diagnostics)
+	assert.Contains(t, loaded.diagnostics[0], "go package error")
+	assert.False(t, fileExists(filepath.Join(root, "go.mod")))
+}
+
+func findImplementationEdge(g *graph_memory.MemoryStore, from, to string) *basetypes.Edge {
+	for _, edge := range g.GetOutEdges(from) {
+		if edge.Kind == basetypes.EdgeImplements && edge.To == to {
+			return edge
+		}
+	}
+	return nil
 }
 
 func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {

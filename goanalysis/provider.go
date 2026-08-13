@@ -16,22 +16,8 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// LoadMode controls the analysis depth of the go/types provider.
-type LoadMode int
-
-const (
-	// ModeTypeCheck loads type information only (~5-10 seconds).
-	// Resolves all type information and interface implementation, but does not build a call graph.
-	ModeTypeCheck LoadMode = iota
-
-	// ModeCallGraph loads SSA and builds a VTA call graph (~15-30 seconds).
-	// Maximum precision, but requires more time and memory.
-	ModeCallGraph
-)
-
 // Provider implements compiler-level code analysis precision using the Go native toolchain (go/packages, go/types).
 type Provider struct {
-	mode        LoadMode
 	includeTest bool
 	logger      *zap.Logger
 
@@ -54,9 +40,8 @@ type goStash struct {
 }
 
 // NewProvider creates a go/types provider.
-func NewProvider(mode LoadMode, includeTest bool, logger *zap.Logger) *Provider {
+func NewProvider(includeTest bool, logger *zap.Logger) *Provider {
 	return &Provider{
-		mode:        mode,
 		includeTest: includeTest,
 		logger:      logger,
 	}

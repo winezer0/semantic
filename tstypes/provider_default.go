@@ -77,7 +77,6 @@ func DefaultConfigs() []semtypes.TSTypesProviderConfig {
 		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "typescript-types", Priority: 1, Enabled: true}, Languages: []string{"typescript", "javascript"}},
 		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "csharp-types", Priority: 1, Enabled: true}, Languages: []string{"csharp"}},
 		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "dart-types", Priority: 1, Enabled: true}, Languages: []string{"dart"}},
-		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "go-types", Priority: 1, Enabled: true}, Languages: []string{"go"}},
 		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "kotlin-types", Priority: 1, Enabled: true}, Languages: []string{"kotlin"}},
 		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "php-types", Priority: 1, Enabled: true}, Languages: []string{"php"}},
 	}

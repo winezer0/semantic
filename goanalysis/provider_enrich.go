@@ -12,7 +12,6 @@ import (
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/symbolmap"
-	"go.uber.org/zap"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -35,10 +34,11 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 	}
 
 	// Load all Go packages containing type information
-	pkgs, fset, err := p.loadPackages(absRoot)
+	loaded, err := p.loadPackagesWithDiagnostics(absRoot)
 	if err != nil {
 		return nil, fmt.Errorf("load packages: %w", err)
 	}
+	pkgs, fset := loaded.pkgs, loaded.fset
 
 	// Cache loaded state keyed by repo root so LookupTypeAtLine
 	// can serve per-binding type queries from the contract pipeline without
@@ -52,8 +52,9 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 	p.stateMu.Unlock()
 
 	result := &semtypes.EnrichResult{
-		Provider: p.Name(),
-		Language: basetypes.LanguageGo,
+		Provider:    p.Name(),
+		Language:    basetypes.LanguageGo,
+		Diagnostics: loaded.diagnostics,
 	}
 
 	// Serialize the following graph-touching work on the backend resolver mutex —
@@ -291,52 +292,6 @@ func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*sem
 	// go/types can load incrementally per package, but for simplicity
 	// we re-enrich the entire graph. The manager's debounce mechanism prevents thrashing.
 	return nil, nil
-}
-
-// loadPackages loads all Go packages with type information in the given directory
-func (p *Provider) loadPackages(dir string) ([]*packages.Package, *token.FileSet, error) {
-	mode := packages.NeedName |
-		packages.NeedFiles |
-		packages.NeedImports |
-		packages.NeedDeps |
-		packages.NeedTypes |
-		packages.NeedTypesInfo |
-		packages.NeedSyntax |
-		// NeedModule populates pkg.Module so the external symbol process can
-		// classify imports as stdlib (Module == nil), module cache
-		// (Module != nil && !Main), or main module (Module.Main). Without it,
-		// the loader returns nil for every Module field and we cannot
-		// distinguish stdlib calls from internal package calls.
-		packages.NeedModule
-
-	cfg := &packages.Config{
-		Mode:  mode,
-		Dir:   dir,
-		Tests: p.includeTest,
-		Fset:  token.NewFileSet(),
-	}
-
-	patterns := []string{"./..."}
-	pkgs, err := packages.Load(cfg, patterns...)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	// Filter out packages with errors (they may only have partial type information).
-	var valid []*packages.Package
-	for _, pkg := range pkgs {
-		if len(pkg.Errors) > 0 {
-			p.logger.Debug("package has errors, using partial info",
-				zap.String("pkg", pkg.PkgPath),
-				zap.Int("errors", len(pkg.Errors)),
-			)
-		}
-		if pkg.TypesInfo != nil {
-			valid = append(valid, pkg)
-		}
-	}
-
-	return valid, cfg.Fset, nil
 }
 
 // repoGoNodes returns the repo's Go language nodes via indexed GetRepoNodes,

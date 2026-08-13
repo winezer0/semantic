@@ -27,13 +27,10 @@ type TSTypesProviderConfig struct {
 
 // GoAnalysisProviderConfig is the configuration item for the go/types compiler-level Go semantic Provider.
 // Based on go/packages + go/types real compilation to load Go code, with accuracy far exceeding AST.
-// Mode options: typecheck (type checking, ~5-10s), callgraph (including SSA+VTA call graph, ~15-30s).
 // Only activated when the go binary is available in PATH.
 type GoAnalysisProviderConfig struct {
 	ProviderConfigEntry `mapstructure:",squash" yaml:",inline"`
 	Languages           []string `mapstructure:"languages" yaml:"languages"`
-	// Mode: typecheck (default) or callgraph.
-	Mode string `mapstructure:"mode" yaml:"mode,omitempty"`
 	// HealthCheck health check detection items list. Empty uses default three-level cascade probe (--version → version → short-lived startup).
 	// Example: []{Args: "version", ExpectOutput: "go"} means executing `go version` and checking output contains "go".
 	HealthCheck []HealthCheckSpec `mapstructure:"health_check" yaml:"health_check,omitempty"`
