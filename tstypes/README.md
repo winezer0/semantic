@@ -178,7 +178,6 @@ result, err := provider.EnrichFile(graph, repoRoot, filePath)
       {"name": "rust-types",       "priority": 1, "enabled": true},
       {"name": "typescript-types", "priority": 1, "enabled": true},
       {"name": "csharp-types",     "priority": 1, "enabled": true},
-      {"name": "go-types",         "priority": 1, "enabled": true},
       {"name": "kotlin-types",     "priority": 1, "enabled": true},
       {"name": "swift-types",      "priority": 1, "enabled": true},
       {"name": "dart-types",       "priority": 1, "enabled": true},

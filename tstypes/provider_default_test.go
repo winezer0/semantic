@@ -13,7 +13,7 @@ func TestDefaultConfigs_ExcludesGo(t *testing.T) {
 
 	configs := DefaultConfigs()
 	for _, config := range configs {
-		require.NotEqual(t, "go-types", config.Name)
+		require.NotEqual(t, "go-typecheck", config.Name)
 		for _, language := range config.Languages {
 			require.NotEqual(t, basetypes.LanguageGo, language)
 		}

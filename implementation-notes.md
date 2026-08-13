@@ -9,3 +9,4 @@
 - Unified Go LSP integration test gating with other language LSP tests by using assertLSPProviderReady for the go provider instead of checking for any available LSP provider.
 - Added semantic/testdata-parser/LSP_TESTING.md documenting the single TEST_LSP switch, skip behavior, common provider dependencies, and recommended commands.
 - LSP test expected-edge checks now use requireLSPEdge so provider-specific incomplete output skips instead of failing the package; non-LSP assertEdge behavior remains unchanged.
+- 2026-08-13: Go package loading disables an unrelated ambient `go.work` when the analyzed repository root has its own `go.mod`. This keeps nested fixtures and standalone checkouts in local module mode while preserving workspace mode for roots that are themselves governed by `go.work`.

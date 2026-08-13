@@ -120,7 +120,7 @@ semantic/
 
 ```go
 type Provider interface {
-    Name() string              // 服务标识，如 "scip-go"、"go-types"、"gopls"
+    Name() string              // 服务标识，如 "scip-go"、"go-typecheck"、"gopls"
     Languages() []string       // 支持的语言列表，如 ["go"]
     Available() bool           // 快速可用性检查（二进制是否在 PATH）
     HealthCheck() error        // 深度可用性检测（实际验证运行环境）

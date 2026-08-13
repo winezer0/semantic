@@ -38,6 +38,10 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 	if !hasModuleContext(dir) {
 		strategy = gopathLoadStrategy
 		env = withEnvironmentValue(env, "GO111MODULE", "off")
+	} else if fileExists(filepath.Join(dir, "go.mod")) {
+		// A repository-local module must not accidentally inherit an unrelated parent workspace.
+		// This matters when codeindex analyzes a fixture or checkout nested below the host project.
+		env = withEnvironmentValue(env, "GOWORK", "off")
 	}
 
 	cfg := &packages.Config{

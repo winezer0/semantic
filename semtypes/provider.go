@@ -8,7 +8,7 @@ import (
 // Used by various language analysis backends (SCIP, go/types, LSP services, etc.)
 // to supplement graph database nodes and edges with high-precision semantic information.
 type Provider interface {
-	// Name returns a human-readable service identifier, e.g. "scip-go", "go-types", "gopls".
+	// Name returns a human-readable service identifier, e.g. "scip-go", "go-typecheck", "gopls".
 	Name() string
 
 	// Languages returns the list of language codes supported by this service, e.g. ["go"].

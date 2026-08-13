@@ -11,7 +11,7 @@ import (
 // Callers can disable the provider via enabled:false.
 func DefaultConfigs() []semtypes.GoAnalysisProviderConfig {
 	return []semtypes.GoAnalysisProviderConfig{
-		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "go-types", Priority: 1, Enabled: true}, Languages: []string{"go"}, HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:go\d+\.\d+\.\d+`}}}},
+		{ProviderConfigEntry: semtypes.ProviderConfigEntry{Name: "go-typecheck", Priority: 1, Enabled: true}, Languages: []string{"go"}, HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: `regex:go\d+\.\d+\.\d+`}}}},
 	}
 }
 

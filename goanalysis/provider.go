@@ -47,7 +47,7 @@ func NewProvider(includeTest bool, logger *zap.Logger) *Provider {
 	}
 }
 
-func (p *Provider) Name() string        { return "go-types" }
+func (p *Provider) Name() string        { return "go-typecheck" }
 func (p *Provider) Languages() []string { return []string{basetypes.LanguageGo} }
 func (p *Provider) Close() error        { return nil }
 

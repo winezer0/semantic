@@ -6,7 +6,7 @@
 
 ### 定位
 
-- **语言限定**：仅处理 Go 源码；对外标识 `go-types`
+- **语言限定**：仅处理 Go 源码；对外标识 `go-typecheck`
 - **精度层级**：拥有编译器同等完整类型推导能力，生成的边/符号标记最高可信度 `EXTRACTED`
 - **分层补充**：前置轻量解析只做粗粒度语法占位，本包把占位引用升级为真实实体节点，补齐隐式推导关系
 
@@ -140,7 +140,7 @@ types.Object (外部符号)
 
 | 方法 | 说明 |
 |------|------|
-| `Name()` | 返回 `"go-types"` |
+| `Name()` | 返回 `"go-typecheck"` |
 | `Languages()` | 返回 `["go"]` |
 | `Available()` | 恒为 `true`（Go 工具链始终可用） |
 | `HealthCheck()` | 执行 `go version` 验证工具链 |
@@ -166,7 +166,7 @@ p := goanalysis.NewProviderFromConfig(cfg, logger)
 
 // 默认配置
 configs := goanalysis.DefaultConfigs()
-// → [{Name: "go-types", Priority: 1, Languages: ["go"]}]
+// → [{Name: "go-typecheck", Priority: 1, Languages: ["go"]}]
 ```
 
 ---
@@ -183,7 +183,7 @@ import (
 
 logger, _ := zap.NewDevelopment()
 mgr := semmgr.NewManager(semmgr.DefaultConfig(), logger)
-mgr.RegisterBuiltinProviders() // go-types Provider 自动注册
+mgr.RegisterBuiltinProviders() // go-typecheck Provider 自动注册
 
 results, err := mgr.EnrichAll(graph, roots)
 ```
@@ -205,7 +205,7 @@ result, err := p.Enrich(graph, "/path/to/go/repo")
 // 方式二：通过配置创建
 cfg := &semtypes.GoAnalysisProviderConfig{
     ProviderConfigEntry: semtypes.ProviderConfigEntry{
-        Name: "go-types", Priority: 1, Enabled: true,
+        Name: "go-typecheck", Priority: 1, Enabled: true,
     },
     Languages: []string{"go"},
 }

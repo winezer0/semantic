@@ -14,7 +14,7 @@ import (
 // EnrichAll schedules all available semantic services to perform full semantic enrichment
 // on the code relationship graph. Only the highest-priority available service runs per language.
 //
-// Primary service layer: all registered Providers (SCIP, go-types, LSP, etc.)
+// Primary service layer: all registered Providers (SCIP, go-typecheck, LSP, etc.)
 // selectProviders() selects a single highest-priority service per language, mutually exclusive execution.
 // Supplemental service layer: does not participate in mutual exclusion; all eligible supplemental
 // services run after all primary services.
@@ -147,7 +147,7 @@ func (m *Manager) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semt
 		return nil, nil
 	}
 
-	// Get the best primary service for each language (built-in SCIP/go-types, etc.)
+	// Get the best primary service for each language (built-in SCIP/go-typecheck, etc.)
 	langProviders := m.selectProviders()
 
 	// Determine the file's programming language via its associated code nodes.

@@ -78,14 +78,14 @@ func TestGoAnalysis_Available(t *testing.T) {
 	t.Parallel()
 	p := newTestProvider(t)
 	assert.True(t, p.Available(), "go toolchain should be on PATH in tests")
-	assert.Equal(t, "go-types", p.Name())
+	assert.Equal(t, "go-typecheck", p.Name())
 	assert.Equal(t, []string{"go"}, p.Languages())
 }
 
 // TestNewProviderFromConfig_Enabled verifies that the factory creates the fixed typecheck provider.
 func TestNewProviderFromConfig_Enabled(t *testing.T) {
 	t.Parallel()
-	base := semtypes.ProviderConfigEntry{Name: "go-types", Enabled: true}
+	base := semtypes.ProviderConfigEntry{Name: "go-typecheck", Enabled: true}
 
 	tests := []struct {
 		name    string
@@ -355,7 +355,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 		FilePath: "pkg/b/b.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 
-	// Pre-seed an INFERRED call edge that go-types should confirm.
+	// Pre-seed an INFERRED call edge that go-typecheck should confirm.
 	g.AddEdge(&basetypes.Edge{
 		From: "pkg/b/b.go::Caller", To: "pkg/a/a.go::Hello", Kind: basetypes.EdgeCalls,
 		Confidence: 0.7, ConfidenceLabel: "INFERRED",
@@ -386,7 +386,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, confirmed.Origin,
 		"call edges resolved by go/types should land at lsp_resolved")
 	require.NotNil(t, confirmed.Meta)
-	assert.Equal(t, "go-types", confirmed.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "go-typecheck", confirmed.Meta[basetypes.MetaSemanticSource])
 }
 
 func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
@@ -422,7 +422,7 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 	assert.Equal(t, 1.0, added.Confidence)
 	assert.Equal(t, basetypes.OriginLSPResolved, added.Origin)
 	require.NotNil(t, added.Meta)
-	assert.Equal(t, "go-types", added.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "go-typecheck", added.Meta[basetypes.MetaSemanticSource])
 }
 
 func TestGoAnalysis_DetectsInterfaceImplementation(t *testing.T) {
@@ -551,5 +551,5 @@ func F() (int, error) {
 	assert.Contains(t, retType, "int")
 	assert.Contains(t, retType, "error")
 
-	assert.Equal(t, "go-types", node.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "go-typecheck", node.Meta[basetypes.MetaSemanticSource])
 }

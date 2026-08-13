@@ -94,7 +94,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, basetypes.SourceStd, println.Source)
 	assert.Equal(t, "stdlib", println.Meta[basetypes.MetaModuleKind])
 	assert.Equal(t, "fmt", println.Meta[basetypes.MetaImportPath])
-	assert.Equal(t, "go-types", println.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "go-typecheck", println.Meta[basetypes.MetaSemanticSource])
 	sig, _ := println.Meta[basetypes.MetaSignature].(string)
 	assert.Contains(t, sig, "Println")
 
@@ -115,7 +115,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 
 	require.NotNil(t, callEdge, "expected EdgeCalls Greet → fmt.Println")
 	assert.Equal(t, basetypes.OriginLSPResolved, callEdge.Origin)
-	assert.Equal(t, "go-types", callEdge.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "go-typecheck", callEdge.Meta[basetypes.MetaSemanticSource])
 
 	// External symbol → module connects via EdgeDependsOnModule.
 	var modEdge *basetypes.Edge
@@ -245,7 +245,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, realEdge.Origin, "claimed stub edges must be promoted to lsp_resolved")
 	assert.Equal(t, 1.0, realEdge.Confidence)
 	require.NotNil(t, realEdge.Meta)
-	assert.Equal(t, "go-types", realEdge.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "go-typecheck", realEdge.Meta[basetypes.MetaSemanticSource])
 
 	// The same stub edge pointer must point to the real node.
 	assert.Same(t, stubEdge, realEdge, "canonical stub edge should still be upgraded in place")
