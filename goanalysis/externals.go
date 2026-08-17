@@ -39,7 +39,7 @@ type externalsAttribution struct {
 
 // newExternalsAttribution builds an external symbol management object from loaded root packages.
 // Recursively traverses pkg.Imports to collect all dependency packages, ensuring resolveSymbol can find any types.Object's provenance.
-func newExternalsAttribution(g memstore.Store, roots []*packages.Package, provider string) *externalsAttribution {
+func newExternalsAttribution(g memstore.Store, roots []*packages.Package, provider, repoPrefix string) *externalsAttribution {
 	pkgByPath := make(map[string]*packages.Package)
 	var visit func(p *packages.Package)
 	visit = func(p *packages.Package) {
@@ -63,27 +63,8 @@ func newExternalsAttribution(g memstore.Store, roots []*packages.Package, provid
 		moduleByPath: make(map[string]string),
 		extByObj:     make(map[types.Object]string),
 		provider:     provider,
-		repoPrefix:   derivePkgName(g, roots),
+		repoPrefix:   repoPrefix,
 	}
-}
-
-// derivePkgName reads the PkgName from the first file's node in the graph.
-func derivePkgName(g memstore.Store, roots []*packages.Package) string {
-	for _, r := range roots {
-		if r == nil {
-			continue
-		}
-		for _, f := range r.GoFiles {
-			if nodes := g.GetFileNodes(f); len(nodes) > 0 {
-				for _, n := range nodes {
-					if n != nil && n.PkgName != "" {
-						return n.PkgName
-					}
-				}
-			}
-		}
-	}
-	return ""
 }
 
 // resolveSymbol returns the graph node ID for an external symbol, creating the node and its owning module node on first encounter.
@@ -121,6 +102,11 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 	if nodeID == "" {
 		return ""
 	}
+	if existing := e.findExistingExternalNode(importPath, obj); existing != "" {
+		e.extByObj[obj] = existing
+		e.ensureModuleEdge(existing, importPath, pkg, moduleID)
+		return existing
+	}
 
 	if existing := e.g.GetNode(nodeID); existing == nil {
 		e.g.AddNode(buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider))
@@ -144,4 +130,52 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 	}
 	e.extByObj[obj] = nodeID
 	return nodeID
+}
+
+// findExistingExternalNode reuses a parser/resolver-created external node in the
+// active repository scope. Without this lookup, semantic enrichment creates an
+// unscoped duplicate and rewrites edges away from the node used by the indexer.
+func (e *externalsAttribution) findExistingExternalNode(importPath string, obj types.Object) string {
+	kind := externalNodeKind(obj)
+	if kind == "" || obj == nil {
+		return ""
+	}
+	var candidates []*basetypes.Node
+	if e.repoPrefix != "" {
+		candidates = e.g.FindNodesByNameInRepo(obj.Name(), e.repoPrefix)
+	} else {
+		candidates = e.g.FindNodesByName(obj.Name())
+	}
+	wantType := ""
+	if kind == basetypes.KindMethod {
+		if sig, ok := obj.Type().(*types.Signature); ok && sig.Recv() != nil {
+			wantType = receiverTypeName(sig.Recv().Type())
+		}
+	}
+	for _, node := range candidates {
+		if node == nil || node.Kind != kind || node.Language != basetypes.LanguageGo || node.PkgName != importPath {
+			continue
+		}
+		if wantType != "" && node.TypeName != wantType {
+			continue
+		}
+		return node.ID
+	}
+	return ""
+}
+
+func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *packages.Package, moduleID string) {
+	for _, edge := range e.g.GetOutEdges(nodeID) {
+		if edge != nil && edge.Kind == basetypes.EdgeDependsOnModule && edge.To == moduleID {
+			return
+		}
+	}
+	e.g.AddEdge(&basetypes.Edge{
+		From: nodeID, To: moduleID, Kind: basetypes.EdgeDependsOnModule,
+		Source: packageSource(pkg), SourceFile: externalFilePath(importPath),
+		Confidence: 1.0, ConfidenceLabel: basetypes.ConfLabelExtracted,
+		Origin: basetypes.OriginLSPResolved,
+		Meta:   map[string]any{basetypes.MetaSemanticSource: e.provider},
+	})
+	e.edgesAdded++
 }

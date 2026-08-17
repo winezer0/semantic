@@ -92,7 +92,7 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 	// the parser directed these calls to stub strings held by non-entity nodes
 	// (`std::fmt::Println`, `dep::github.com/.../foo::Bar`);
 	// goanalysis upgrades them to real graph nodes with LSP-level provenance.
-	externals := newExternalsAttribution(g, pkgs, p.Name())
+	externals := newExternalsAttribution(g, pkgs, p.Name(), repoPrefix)
 
 	// Phase 2: process references — confirm/add edges. External symbols
 	// are routed through externals.resolveSymbol so calls into stdlib
@@ -191,6 +191,9 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 			if callerNode.ID == targetNodeID {
 				continue
 			}
+			if redundantInterfaceDispatch(g, callerNode.ID, targetNodeID, pos.Line) {
+				continue
+			}
 
 			// External symbol: if present, claim the parser's stub edge, otherwise
 			// add a new edge. Internal symbol: confirm or add as before.
@@ -237,6 +240,41 @@ func (p *Provider) processReferences(g memstore.Store, pkgs []*packages.Package,
 			}
 		}
 	}
+}
+
+// redundantInterfaceDispatch identifies a concrete method edge emitted by
+// go/types when the parser already recorded the interface dispatch at the same
+// call site. Keeping both edges makes the concrete implementation look like a
+// direct call and causes shortest-path queries to bypass the interface.
+func redundantInterfaceDispatch(g memstore.Store, callerID, targetID string, line int) bool {
+	target := g.GetNode(targetID)
+	if target == nil || target.Kind != basetypes.KindMethod || target.Name == "" {
+		return false
+	}
+	for _, edge := range g.GetOutEdges(callerID) {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == targetID || edge.Line != line {
+			continue
+		}
+		candidate := g.GetNode(edge.To)
+		if candidate == nil || candidate.Kind != basetypes.KindMethod || candidate.Name != target.Name {
+			continue
+		}
+		if candidate.TypeName != "" && hasInterfaceType(g, candidate.TypeName, candidate.RepoPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasInterfaceType reports whether a repository contains an interface with a
+// matching short name.
+func hasInterfaceType(g memstore.Store, name, repoPrefix string) bool {
+	for _, node := range g.FindNodesByNameInRepo(name, repoPrefix) {
+		if node != nil && node.Kind == basetypes.KindInterface {
+			return true
+		}
+	}
+	return false
 }
 
 // enrichNodeMetadata enriches node metadata with type information

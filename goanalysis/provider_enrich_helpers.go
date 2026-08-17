@@ -17,7 +17,7 @@ func findContainingFunc(g memstore.Store, absRoot string, pos token.Position) *b
 		return nil
 	}
 
-	nodes := g.GetFileNodes(relPath)
+	nodes := g.GetFileNodes(filepath.ToSlash(filepath.Clean(relPath)))
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
@@ -78,12 +78,9 @@ func objectID(obj types.Object) string {
 // relativePath converts an absolute path to a repo-relative path.
 // Returns empty string if the file is outside the repo (stdlib, dependency).
 func relativePath(absPath, repoRoot string) string {
-	if !strings.HasPrefix(absPath, repoRoot) {
-		return ""
-	}
 	rel, err := filepath.Rel(repoRoot, absPath)
-	if err != nil {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return ""
 	}
-	return filepath.ToSlash(rel)
+	return filepath.ToSlash(filepath.Clean(rel))
 }

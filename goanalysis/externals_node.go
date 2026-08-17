@@ -106,6 +106,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		ID:       nodeID,
 		Kind:     kind,
 		Name:     obj.Name(),
+		PkgName:  importPath,
 		FilePath: externalFilePath(importPath),
 		Language: basetypes.LanguageGo,
 		Source:   packageSource(pkg),
