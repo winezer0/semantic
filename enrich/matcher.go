@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 
@@ -11,13 +12,13 @@ import (
 // MatchNodeByFileLine matches a Gortex code node by file path + line number.
 // Core matching logic for SCIP and LSP semantic resolution results.
 // Priority: find the innermost node (most precise symbol) that contains the line and has the smallest range.
-func MatchNodeByFileLine(g memstore.Store, filePath string, line int) *basetypes.Node {
+func MatchNodeByFileLine(g memstore.ContextStore, filePath string, line int) *basetypes.Node {
 	return MatchNodeByFileLineAndKinds(g, filePath, line, nil)
 }
 
 // MatchNodeByFileLineAndKinds matches a Gortex code node by file path, line number, and expected node kinds.
-func MatchNodeByFileLineAndKinds(g memstore.Store, filePath string, line int, expectedKinds []basetypes.NodeKind) *basetypes.Node {
-	nodes := g.GetFileNodes(filePath)
+func MatchNodeByFileLineAndKinds(g memstore.ContextStore, filePath string, line int, expectedKinds []basetypes.NodeKind) *basetypes.Node {
+	nodes := memstore.ReadFileNodes(context.Background(), g, filePath)
 
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
@@ -82,13 +83,13 @@ func IsExpectedKind(k basetypes.NodeKind, expectedKinds []basetypes.NodeKind) bo
 }
 
 // MatchNodeByQualName matches a Gortex node by fully qualified name (pkg.class.function).
-func MatchNodeByQualName(g memstore.Store, qualName string) *basetypes.Node {
-	return g.GetNodeByQualName(qualName)
+func MatchNodeByQualName(g memstore.ContextStore, qualName string) *basetypes.Node {
+	return memstore.ReadNodeByQualName(context.Background(), g, qualName)
 }
 
 // MatchNodeByNameInFile matches a node by short name within a specific file.
-func MatchNodeByNameInFile(g memstore.Store, name, filePath string) *basetypes.Node {
-	nodes := g.GetFileNodes(filePath)
+func MatchNodeByNameInFile(g memstore.ContextStore, name, filePath string) *basetypes.Node {
+	nodes := memstore.ReadFileNodes(context.Background(), g, filePath)
 	for _, n := range nodes {
 		if n.Name == name {
 			return n

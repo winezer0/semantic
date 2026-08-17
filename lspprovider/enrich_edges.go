@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -21,7 +22,7 @@ type enrichMetrics struct {
 }
 
 // applyImplementationLocations 将实现查询结果写入图。
-func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyImplementationLocations(g memstore.ContextStore, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
 	if locator == nil || iface == nil || result == nil {
 		return
 	}
@@ -78,7 +79,7 @@ func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string
 //	两个阶段独立处理，产生 calls + references 重复边。由于 calls 的语义精度高于
 //	references（调用?引用），若 (from, to) 之间已存在 EdgeCalls 边，则跳过
 //	冗余的 references 边。
-func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
 	if caller == nil || edge == nil || target == nil || result == nil {
 		return
 	}
@@ -152,7 +153,7 @@ func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocato
 		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
 		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
 		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
-		for _, e := range g.GetOutEdges(fromNode.ID) {
+		for _, e := range memstore.ReadOutEdges(context.Background(), g, fromNode.ID) {
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
@@ -223,16 +224,16 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 
 // addOverrideEdges 批量生成子类方法指向父类同名方法的 EdgeOverrides 重写边。
 // 通过 EdgeMemberOf 反向查找父类所有方法，仅匹配同名方法。
-func addOverrideEdges(g memstore.Store, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
+func addOverrideEdges(g memstore.ContextStore, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
 	if child == nil || parent == nil || child.ID == parent.ID {
 		return
 	}
 	parentMethods := map[string]*basetypes.Node{}
-	for _, e := range g.GetInEdges(parent.ID) {
+	for _, e := range memstore.ReadInEdges(context.Background(), g, parent.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := g.GetNode(e.From)
+		m := memstore.ReadNode(context.Background(), g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -241,11 +242,11 @@ func addOverrideEdges(g memstore.Store, child, parent *basetypes.Node, provider,
 	if len(parentMethods) == 0 {
 		return
 	}
-	for _, e := range g.GetInEdges(child.ID) {
+	for _, e := range memstore.ReadInEdges(context.Background(), g, child.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := g.GetNode(e.From)
+		m := memstore.ReadNode(context.Background(), g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}

@@ -15,7 +15,7 @@ func (p *Provider) newEnrichResult() *semtypes.EnrichResult {
 
 // enrichWithLock 在全局图锁保护下执行富化流程：锁定 → apply → 刷入 → 统计覆盖率。
 // 此方法封装了EnrichRepo和EnrichFile共享的串行写入逻辑，避免两处重复。
-func (p *Provider) enrichWithLock(g memstore.Store, facts []*fileFacts, res *semtypes.EnrichResult) {
+func (p *Provider) enrichWithLock(g memstore.ContextStore, facts []*fileFacts, res *semtypes.EnrichResult) {
 	mu := g.ResolveMutex()
 	mu.Lock()
 	defer mu.Unlock()

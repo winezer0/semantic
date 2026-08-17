@@ -2,6 +2,7 @@ package lspprovider
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -190,7 +191,7 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-	node := g.GetNode("main.go::F")
+	node := graph_memory.ReadNode(context.Background(), g, "main.go::F")
 	require.NotNil(t, node.Meta)
 	require.Equal(t, "func F() string", node.Meta[basetypes.MetaSemanticType])
 	require.Equal(t, "lsp-fake-lsp", node.Meta[basetypes.MetaSemanticSource])

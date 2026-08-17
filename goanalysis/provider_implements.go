@@ -1,6 +1,7 @@
 package goanalysis
 
 import (
+	"context"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
@@ -10,7 +11,7 @@ import (
 )
 
 // enrichImplements uses go/types type information to confirm existing EdgeImplements edges.
-func (p *Provider) enrichImplements(g memstore.Store, pkgs []*packages.Package, objToNode map[types.Object]string) int {
+func (p *Provider) enrichImplements(g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) int {
 	confirmed := 0
 
 	// Collect interface types from all loaded packages.
@@ -24,8 +25,8 @@ func (p *Provider) enrichImplements(g memstore.Store, pkgs []*packages.Package, 
 	}
 
 	// Iterate existing EdgeImplements edges, confirm those with confidence < 1.0.
-	for e := range g.EdgesByKind(basetypes.EdgeImplements) {
-		fromNode := g.GetNode(e.From)
+	for e := range memstore.ReadEdgesByKind(context.Background(), g, basetypes.EdgeImplements) {
+		fromNode := memstore.ReadNode(context.Background(), g, e.From)
 		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
@@ -43,7 +44,7 @@ func (p *Provider) enrichImplements(g memstore.Store, pkgs []*packages.Package, 
 }
 
 // addMissingImplements uses go/types to discover interface implementations that tree-sitter failed to identify.
-func (p *Provider) addMissingImplements(g memstore.Store, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
+func (p *Provider) addMissingImplements(g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
 	added := 0
 
 	// Collect interface types and concrete types.
@@ -82,7 +83,7 @@ func (p *Provider) addMissingImplements(g memstore.Store, pkgs []*packages.Packa
 			if types.Implements(c.typ, i.iface) || types.Implements(types.NewPointer(c.typ), i.iface) {
 				existing := enrich.FindMatchingEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
 				if existing == nil {
-					cNode := g.GetNode(c.nodeID)
+					cNode := memstore.ReadNode(context.Background(), g, c.nodeID)
 					if cNode != nil {
 						if edge := enrich.AddSemanticEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
 							cNode.FilePath, cNode.StartLine, p.Name(), basetypes.OriginLSPDispatch); edge != nil {

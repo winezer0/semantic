@@ -12,6 +12,7 @@
 package tstypes
 
 import (
+	"context"
 	"runtime"
 	"sync"
 	"time"
@@ -60,12 +61,12 @@ func (p *Provider) Close() error { return nil }
 func (p *Provider) Supplemental() bool { return true }
 
 // Enrich 单仓库无仓库前缀场景的全仓库解析入口，内部调用EnrichRepo并传入空 repoPrefix
-func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	return p.EnrichRepo(g, "", repoRoot)
 }
 
 // EnrichRepo 多仓库/单仓库全量解析入口：多协程并发解析目标仓库下所有匹配语言文件，单协程串行落地修改图存储
-func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
 
@@ -80,12 +81,12 @@ func (p *Provider) EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*s
 }
 
 // EnrichFile 增量单文件解析入口，仅处理单个变更文件；文件路径为带仓库前缀的全局唯一图主键，自动绑定所属仓库
-func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
 
 	var fileNode *basetypes.Node
-	for _, n := range g.GetFileNodes(filePath) {
+	for _, n := range memstore.ReadFileNodes(context.Background(), g, filePath) {
 		if n.Kind == basetypes.KindFile {
 			fileNode = n
 			break
@@ -163,12 +164,12 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 }
 
 // countCoverage 统计语义覆盖率指标：统计该语言全部符号总数、本次解析文件覆盖的符号数，计算覆盖率百分比写入EnrichResult
-func (p *Provider) countCoverage(g memstore.Store, analyzed map[string]bool, res *semtypes.EnrichResult) {
+func (p *Provider) countCoverage(g memstore.ContextStore, analyzed map[string]bool, res *semtypes.EnrichResult) {
 	langs := make(map[string]bool, len(p.spec.Languages))
 	for _, l := range p.spec.Languages {
 		langs[l] = true
 	}
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if !langs[n.Language] || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}

@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -20,7 +21,7 @@ type ClaimSpec struct {
 
 // ClaimBestStubCandidate claims a stub edge with the "unique highest score confirmation" strategy.
 // If a unique highest-score candidate exists, its target is upgraded to a real node and the edge is returned; otherwise nil.
-func ClaimBestStubCandidate(g memstore.Store, spec ClaimSpec) *basetypes.Edge {
+func ClaimBestStubCandidate(g memstore.ContextStore, spec ClaimSpec) *basetypes.Edge {
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
 		return nil
 	}
@@ -31,7 +32,7 @@ func ClaimBestStubCandidate(g memstore.Store, spec ClaimSpec) *basetypes.Edge {
 	var best *basetypes.Edge
 	bestScore := -1
 	ambiguous := false
-	for _, edge := range g.GetOutEdges(spec.FromID) {
+	for _, edge := range memstore.ReadOutEdges(context.Background(), g, spec.FromID) {
 		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge.To, edge.Source) {
 			continue
 		}

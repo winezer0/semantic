@@ -1,6 +1,7 @@
 package scip
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -142,12 +143,12 @@ type externalNodeResult struct {
 	moduleEdgeAdded bool
 }
 
-func ensureExternalNode(g memstore.Store, symbol, lang, provider string) string {
+func ensureExternalNode(g memstore.ContextStore, symbol, lang, provider string) string {
 	return ensureExternalNodeWithStats(g, symbol, lang, provider).nodeID
 }
 
 // ensureExternalNodeWithStats creates or retrieves a graph node for a SCIP external symbol and returns actual addition stats.
-func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string) externalNodeResult {
+func ensureExternalNodeWithStats(g memstore.ContextStore, symbol, lang, provider string) externalNodeResult {
 	pkgPath, symName := parseSCIPExternalSymbol(symbol)
 	if pkgPath == "" || symName == "" {
 		return externalNodeResult{}
@@ -161,7 +162,7 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 	}
 	result := externalNodeResult{nodeID: nodeID}
 
-	if existing := g.GetNode(nodeID); existing != nil {
+	if existing := memstore.ReadNode(context.Background(), g, nodeID); existing != nil {
 		return result
 	}
 	source := externalSource(lang, pkgPath)
@@ -203,8 +204,8 @@ func ensureExternalNodeWithStats(g memstore.Store, symbol, lang, provider string
 	return result
 }
 
-func hasEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind) bool {
-	for _, edge := range g.GetOutEdges(from) {
+func hasEdge(g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) bool {
+	for _, edge := range memstore.ReadOutEdges(context.Background(), g, from) {
 		if edge.To == to && edge.Kind == kind {
 			return true
 		}
@@ -217,7 +218,7 @@ func hasEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind) bool {
 // Standard library packages (e.g., Go's fmt, Python's os) are routed to a shared module::<lang>:stdlib
 // node to avoid creating separate module nodes for each stdlib package. This is consistent with
 // goanalysis's module::go:stdlib handling.
-func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) string {
+func ensureModuleNode(g memstore.ContextStore, modulePath, lang, provider string) string {
 	if modulePath == "" {
 		return ""
 	}
@@ -233,7 +234,7 @@ func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) strin
 		nodeName = modulePath
 	}
 
-	if existing := g.GetNode(moduleID); existing != nil {
+	if existing := memstore.ReadNode(context.Background(), g, moduleID); existing != nil {
 		return moduleID
 	}
 

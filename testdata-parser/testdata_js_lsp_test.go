@@ -1,6 +1,7 @@
 package testsemmgr
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,7 @@ func TestDataJsLSP(t *testing.T) {
 
 	nodes, edges := parseDir(t, repoRoot, "js")
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(g.AllEdges())
+	before := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
 
 	results, err := mgr.EnrichAll(g, map[string]string{"": absRoot})
 	if err != nil {
@@ -40,7 +41,7 @@ func TestDataJsLSP(t *testing.T) {
 		t.Skip("LSP returned no results")
 	}
 
-	after := cloneEdges(g.AllEdges())
+	after := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

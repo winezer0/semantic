@@ -1,6 +1,7 @@
 package tstypes
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,13 +32,13 @@ type fileRef struct {
 // languageFiles 根据语言配置筛选符合条件的图文件节点：
 // 仅匹配指定仓库前缀 repoPrefix、归属repoRoot本地仓库目录、且语言在spec语言列表内的文件，同时文件必须真实存在于磁盘。
 // repoPrefix 为空字符串时表示单仓库模式，不按仓库前缀过滤，所有匹配语言的节点均可参与富化。
-func languageFiles(g memstore.Store, spec *langspec.LangSpec, repoPrifix, repoRoot string) []fileRef {
+func languageFiles(g memstore.ContextStore, spec *langspec.LangSpec, repoPrifix, repoRoot string) []fileRef {
 	langs := make(map[string]bool, len(spec.Languages))
 	for _, l := range spec.Languages {
 		langs[l] = true
 	}
 	var out []fileRef
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range memstore.ReadNodesByKind(context.Background(), g, basetypes.KindFile) {
 		if !langs[n.Language] {
 			continue
 		}

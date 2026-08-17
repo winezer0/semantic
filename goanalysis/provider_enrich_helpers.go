@@ -1,6 +1,7 @@
 package goanalysis
 
 import (
+	"context"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -11,13 +12,13 @@ import (
 )
 
 // findContainingFunc finds the innermost function/method node containing the given position.
-func findContainingFunc(g memstore.Store, absRoot string, pos token.Position) *basetypes.Node {
+func findContainingFunc(g memstore.ContextStore, absRoot string, pos token.Position) *basetypes.Node {
 	relPath := relativePath(pos.Filename, absRoot)
 	if relPath == "" {
 		return nil
 	}
 
-	nodes := g.GetFileNodes(filepath.ToSlash(filepath.Clean(relPath)))
+	nodes := memstore.ReadFileNodes(context.Background(), g, filepath.ToSlash(filepath.Clean(relPath)))
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {

@@ -1,6 +1,7 @@
 package testsemmgr
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,7 +33,7 @@ func TestDataGoLSP(t *testing.T) {
 	nodes, edges := parseDir(t, repoRoot, "go")
 	t.Logf("Parsed: %d nodes, %d edges", len(nodes), len(edges))
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(g.AllEdges())
+	before := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
 
 	results, err := mgr.EnrichAll(g, map[string]string{"": absRoot})
 	if err != nil {
@@ -42,7 +43,7 @@ func TestDataGoLSP(t *testing.T) {
 		t.Skip("LSP returned no results")
 	}
 
-	after := cloneEdges(g.AllEdges())
+	after := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

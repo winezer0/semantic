@@ -1,14 +1,15 @@
 package lspprovider
 
 import (
+	"context"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
 )
 
 // enrichPhaseImpl 执行实现关系查询阶段：遍历所有接口类型节点，查询 LSP implementations 并写入 implements 边。
-func (p *Provider) enrichPhaseImpl(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
-	for _, n := range g.AllNodes() {
+func (p *Provider) enrichPhaseImpl(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n == nil || n.Kind != basetypes.KindInterface || !p.languageMatches(n.Language) {
 			continue
 		}

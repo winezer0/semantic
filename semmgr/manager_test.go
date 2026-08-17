@@ -16,7 +16,7 @@ type mockProvider struct {
 	name       string
 	languages  []string
 	available  bool
-	enrichFunc func(g memstore.Store, root string) (*semtypes.EnrichResult, error)
+	enrichFunc func(g memstore.ContextStore, root string) (*semtypes.EnrichResult, error)
 	closed     bool
 }
 
@@ -26,7 +26,7 @@ func (m *mockProvider) Available() bool                  { return m.available }
 func (m *mockProvider) HealthCheck(absRoot string) error { return nil }
 func (m *mockProvider) Close() error                     { m.closed = true; return nil }
 
-func (m *mockProvider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (m *mockProvider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	if m.enrichFunc != nil {
 		return m.enrichFunc(g, repoRoot)
 	}
@@ -39,7 +39,7 @@ func (m *mockProvider) Enrich(g memstore.Store, repoRoot string) (*semtypes.Enri
 	}, nil
 }
 
-func (m *mockProvider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (m *mockProvider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
@@ -91,7 +91,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 		name:      "high-priority",
 		languages: []string{"go"},
 		available: true,
-		enrichFunc: func(g memstore.Store, root string) (*semtypes.EnrichResult, error) {
+		enrichFunc: func(g memstore.ContextStore, root string) (*semtypes.EnrichResult, error) {
 			highCalled = true
 			return &semtypes.EnrichResult{Provider: "high-priority", Language: "go"}, nil
 		},
@@ -100,7 +100,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 		name:      "low-priority",
 		languages: []string{"go"},
 		available: true,
-		enrichFunc: func(g memstore.Store, root string) (*semtypes.EnrichResult, error) {
+		enrichFunc: func(g memstore.ContextStore, root string) (*semtypes.EnrichResult, error) {
 			lowCalled = true
 			return &semtypes.EnrichResult{Provider: "low-priority", Language: "go"}, nil
 		},

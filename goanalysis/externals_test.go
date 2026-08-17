@@ -1,6 +1,7 @@
 package goanalysis
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -85,7 +86,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	require.NoError(t, err)
 
 	// fmt.Println materialises as a uniform-format external function node
-	println := g.GetNode(fmtPrintlnID)
+	println := graph_memory.ReadNode(context.Background(), g, fmtPrintlnID)
 	require.NotNil(t, println, "expected synthetic node for fmt.Println")
 	assert.Equal(t, basetypes.KindFunction, println.Kind)
 	assert.Equal(t, "Println", println.Name)
@@ -99,14 +100,14 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Contains(t, sig, "Println")
 
 	// Standard library module node materialises only once.
-	stdlib := g.GetNode(stdlibModuleID)
+	stdlib := graph_memory.ReadNode(context.Background(), g, stdlibModuleID)
 	require.NotNil(t, stdlib, "expected synthetic stdlib module node")
 	assert.Equal(t, basetypes.KindModule, stdlib.Kind)
 	assert.Equal(t, "stdlib", stdlib.Meta[basetypes.MetaModuleKind])
 
 	// Greet → fmt.Println connects via EdgeCalls with lsp_resolved provenance.
 	var callEdge *basetypes.Edge
-	for _, e := range g.GetOutEdges("main.go::Greet") {
+	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, "main.go::Greet") {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			callEdge = e
 			break
@@ -119,7 +120,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 
 	// External symbol → module connects via EdgeDependsOnModule.
 	var modEdge *basetypes.Edge
-	for _, e := range g.GetOutEdges(fmtPrintlnID) {
+	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, fmtPrintlnID) {
 		if e.To == stdlibModuleID && e.Kind == basetypes.EdgeDependsOnModule {
 			modEdge = e
 			break
@@ -129,7 +130,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, modEdge.Origin)
 
 	// fmt.Stringer materialises as a KindInterface external node.
-	stringer := g.GetNode(fmtStringerID)
+	stringer := graph_memory.ReadNode(context.Background(), g, fmtStringerID)
 	require.NotNil(t, stringer, "expected synthetic node for fmt.Stringer")
 	assert.Equal(t, basetypes.KindInterface, stringer.Kind)
 }
@@ -174,7 +175,7 @@ func Use() *packages.Config {
 		IsResolved: true,
 	}.ToNodeID()
 	var foundModule *basetypes.Node
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_memory.ReadAllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindModule {
 			continue
 		}
@@ -188,7 +189,7 @@ func Use() *packages.Config {
 	assert.Equal(t, "go", foundModule.Language)
 
 	var edge *basetypes.Edge
-	for _, e := range g.GetOutEdges("main.go::Use") {
+	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, "main.go::Use") {
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		if tn.PkgName == "golang.org/x/tools/go/packages" {
 			edge = e
@@ -235,7 +236,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	// verify that Origin/Confidence have been upgraded.
 
 	var realEdge *basetypes.Edge
-	for _, e := range g.GetOutEdges("main.go::Greet") {
+	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, "main.go::Greet") {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			realEdge = e
 			break
@@ -285,20 +286,20 @@ func Write() {
 
 	// Stub bucket must be cleared — fuzzy claiming should have rewritten the edge.
 	stubInBucket := false
-	for _, e := range g.GetInEdges("UNRS::*.Write") {
+	for _, e := range graph_memory.ReadInEdges(context.Background(), g, "UNRS::*.Write") {
 		_ = e
 		stubInBucket = true
 	}
 	assert.True(t, stubInBucket, "legacy unresolved target must remain unclaimed")
 
 	// The real external method node should hold the call.
-	realNode := g.GetNode(osFileWriteID)
+	realNode := graph_memory.ReadNode(context.Background(), g, osFileWriteID)
 	require.NotNil(t, realNode, "expected os.File.Write external node to be created")
 	assert.Equal(t, basetypes.KindMethod, realNode.Kind)
 	assert.Equal(t, "File", realNode.Meta[basetypes.MetaReceiver])
 
 	var realEdge *basetypes.Edge
-	for _, e := range g.GetOutEdges("main.go::Write") {
+	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, "main.go::Write") {
 		if e.To == osFileWriteID && e.Kind == basetypes.EdgeCalls {
 			realEdge = e
 			break
@@ -340,7 +341,7 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 	require.NoError(t, err)
 
 	stillThere := false
-	for _, e := range g.GetInEdges("UNRS::*.Println") {
+	for _, e := range graph_memory.ReadInEdges(context.Background(), g, "UNRS::*.Println") {
 		_ = e
 		stillThere = true
 	}
@@ -509,7 +510,7 @@ func Loop(xs []int) int {
 	_, err := p.Enrich(g, root)
 	require.NoError(t, err)
 
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_memory.ReadAllNodes(context.Background(), g) {
 		if n.Kind == basetypes.KindModule {
 			continue
 		}
@@ -547,7 +548,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 
 	// Count Greet → fmt.Println edges. Re-enrichment must not produce duplicates.
 	matchingEdges := 0
-	for _, e := range g.GetOutEdges("main.go::Greet") {
+	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, "main.go::Greet") {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			matchingEdges++
 		}
@@ -556,7 +557,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 
 	// Standard library module node count should be exactly one.
 	count := 0
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_memory.ReadAllNodes(context.Background(), g) {
 		if n.ID == stdlibModuleID {
 			count++
 		}

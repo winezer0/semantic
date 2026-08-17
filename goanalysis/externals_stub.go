@@ -1,6 +1,8 @@
 package goanalysis
 
 import (
+	"context"
+	"github.com/winezer0/parser/memstore"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
@@ -52,7 +54,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		return nil
 	}
 	expected := wantedEdgeKind(obj)
-	for _, edge := range e.g.GetOutEdges(callerID) {
+	for _, edge := range memstore.ReadOutEdges(context.Background(), e.g, callerID) {
 		if edge.Line != line {
 			continue
 		}

@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"path/filepath"
 	"sync"
 	"time"
@@ -10,7 +11,7 @@ import (
 )
 
 // Enrich 核心语义增强入口，按阶段执行：hover → implementation → call hierarchy → type hierarchy → references。
-func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, err
@@ -113,7 +114,7 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 }
 
 // EnrichFile 执行 LSP Provider 的单文件初始化增强。
-func (p *Provider) EnrichFile(_ memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(_ memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, err
@@ -136,9 +137,9 @@ func (p *Provider) EnrichFile(_ memstore.Store, repoRoot, filePath string) (*sem
 }
 
 // countEnrichableSymbols 统计可参与语义增强的符号总数。
-func (p *Provider) countEnrichableSymbols(g memstore.Store) int {
+func (p *Provider) countEnrichableSymbols(g memstore.ContextStore) int {
 	count := 0
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if !isEnrichableNode(n) || !p.languageMatches(n.Language) {
 			continue
 		}
@@ -148,13 +149,13 @@ func (p *Provider) countEnrichableSymbols(g memstore.Store) int {
 }
 
 // collectEnrichTargets 收集需要做 references 确认的低置信边目标。
-func (p *Provider) collectEnrichTargets(g memstore.Store) []enrichTarget {
+func (p *Provider) collectEnrichTargets(g memstore.ContextStore) []enrichTarget {
 	targets := make([]enrichTarget, 0)
-	for _, e := range g.AllEdges() {
+	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
-		fromNode := g.GetNode(e.From)
+		fromNode := memstore.ReadNode(context.Background(), g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}

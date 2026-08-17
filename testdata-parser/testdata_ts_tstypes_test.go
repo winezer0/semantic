@@ -1,6 +1,7 @@
 package testsemmgr
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -36,7 +37,7 @@ func TestDataTsTSTypes(t *testing.T) {
 	absRoot := filepath.Join(repoRoot, "testdata", "ts")
 	nodes, edges := parseDir(t, repoRoot, "ts")
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(g.AllEdges())
+	before := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
 
 	results, err := mgr.EnrichAll(g, map[string]string{"": absRoot})
 	if err != nil {
@@ -46,7 +47,7 @@ func TestDataTsTSTypes(t *testing.T) {
 		t.Skip("TSTypes no results for ts")
 	}
 
-	after := cloneEdges(g.AllEdges())
+	after := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

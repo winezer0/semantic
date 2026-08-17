@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"strings"
 	"sync"
 
@@ -13,10 +14,10 @@ import (
 
 // enrichPhaseHover 执行悬停阶段：为 enrichable 节点补充 semantic_type 元数据。
 // 按文件分组并发处理，每个文件通过 AcquireDoc/ReleaseDoc 管理文档生命周期，文件内符号共享悬停并发池。
-func (p *Provider) enrichPhaseHover(g memstore.Store, absRoot string, metrics *enrichMetrics) {
+func (p *Provider) enrichPhaseHover(g memstore.ContextStore, absRoot string, metrics *enrichMetrics) {
 	// 筛选可增强且语言匹配的节点
 	var nodes []*basetypes.Node
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if isEnrichableNode(n) && p.languageMatches(n.Language) {
 			nodes = append(nodes, n)
 		}

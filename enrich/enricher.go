@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"context"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -17,7 +18,7 @@ func ConfirmEdge(e *basetypes.Edge, provider string) {
 }
 
 // ConfirmEdgeInStore upgrades an edge to high-confidence semantic level and persists mutable attributes through the storage backend.
-func ConfirmEdgeInStore(g memstore.Store, e *basetypes.Edge, provider string) {
+func ConfirmEdgeInStore(g memstore.ContextStore, e *basetypes.Edge, provider string) {
 	if e == nil {
 		return
 	}
@@ -25,7 +26,7 @@ func ConfirmEdgeInStore(g memstore.Store, e *basetypes.Edge, provider string) {
 }
 
 // ConfirmEdgeInStoreWithOrigin upgrades an edge to high-confidence semantic level with the specified origin and persists mutable attributes.
-func ConfirmEdgeInStoreWithOrigin(g memstore.Store, e *basetypes.Edge, provider, origin string) {
+func ConfirmEdgeInStoreWithOrigin(g memstore.ContextStore, e *basetypes.Edge, provider, origin string) {
 	if e == nil {
 		return
 	}
@@ -60,14 +61,14 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 
 // RefuteEdge removes a misclassified edge from the code relationship graph.
 // Returns true if the edge was successfully removed.
-func RefuteEdge(g memstore.Store, e *basetypes.Edge) bool {
+func RefuteEdge(g memstore.ContextStore, e *basetypes.Edge) bool {
 	return g.RemoveEdge(e.From, e.To, e.Kind)
 }
 
 // AddSemanticEdge adds a semantic edge with explicit provenance.
 // If the target is an UNRS placeholder, the edge is rejected and nil is returned to prevent UNRS leakage.
 func AddSemanticEdge(
-	g memstore.Store,
+	g memstore.ContextStore,
 	from, to string,
 	kind basetypes.EdgeKind,
 	filePath string,
@@ -97,11 +98,11 @@ func AddSemanticEdge(
 }
 
 // applyStructuredTargetSource copies the target node's source to the edge's structured source field.
-func applyStructuredTargetSource(g memstore.Store, edge *basetypes.Edge) {
+func applyStructuredTargetSource(g memstore.ContextStore, edge *basetypes.Edge) {
 	if g == nil || edge == nil {
 		return
 	}
-	target := g.GetNode(edge.To)
+	target := memstore.ReadNode(context.Background(), g, edge.To)
 	if target != nil {
 		edge.Source = target.Source
 	}
@@ -129,8 +130,8 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 }
 
 // FindMatchingEdge finds an existing edge between two nodes with the specified relationship type.
-func FindMatchingEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	edges := g.GetOutEdges(from)
+func FindMatchingEdge(g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	edges := memstore.ReadOutEdges(context.Background(), g, from)
 	for _, e := range edges {
 		if e.To == to && e.Kind == kind {
 			return e
@@ -140,8 +141,8 @@ func FindMatchingEdge(g memstore.Store, from, to string, kind basetypes.EdgeKind
 }
 
 // FindEdgeByTarget finds any edge from the specified source to the target node (regardless of relationship type).
-func FindEdgeByTarget(g memstore.Store, from, to string) *basetypes.Edge {
-	edges := g.GetOutEdges(from)
+func FindEdgeByTarget(g memstore.ContextStore, from, to string) *basetypes.Edge {
+	edges := memstore.ReadOutEdges(context.Background(), g, from)
 	for _, e := range edges {
 		if e.To == to {
 			return e
@@ -151,9 +152,9 @@ func FindEdgeByTarget(g memstore.Store, from, to string) *basetypes.Edge {
 }
 
 // NodesByLanguage filters and returns all nodes in the code graph belonging to the specified language.
-func NodesByLanguage(g memstore.Store, language string) []*basetypes.Node {
+func NodesByLanguage(g memstore.ContextStore, language string) []*basetypes.Node {
 	var result []*basetypes.Node
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n.Language == language {
 			result = append(result, n)
 		}
@@ -162,10 +163,10 @@ func NodesByLanguage(g memstore.Store, language string) []*basetypes.Node {
 }
 
 // EdgesByLanguage returns all edges whose source node belongs to the specified language.
-func EdgesByLanguage(g memstore.Store, language string) []*basetypes.Edge {
+func EdgesByLanguage(g memstore.ContextStore, language string) []*basetypes.Edge {
 	var result []*basetypes.Edge
-	for _, e := range g.AllEdges() {
-		fromNode := g.GetNode(e.From)
+	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
+		fromNode := memstore.ReadNode(context.Background(), g, e.From)
 		if fromNode != nil && fromNode.Language == language {
 			result = append(result, e)
 		}

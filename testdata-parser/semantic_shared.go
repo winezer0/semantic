@@ -1,6 +1,7 @@
 package testsemmgr
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -106,7 +107,7 @@ func langDirToExt(langDir string) string {
 }
 
 // newStore creates a MemoryStore.
-func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.Store {
+func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.ContextStore {
 	return memstore.NewMemoryStore(nodes, edges)
 }
 
@@ -162,8 +163,8 @@ type edgeMatch struct {
 	Kind     basetypes.EdgeKind
 }
 
-func findEdge(store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) *basetypes.Edge {
-	for _, e := range store.AllEdges() {
+func findEdge(store memstore.ContextStore, m edgeMatch) *basetypes.Edge {
+	for _, e := range memstore.ReadAllEdges(context.Background(), store) {
 		if e == nil || e.Kind != m.Kind {
 			continue
 		}
@@ -186,7 +187,7 @@ func findEdge(store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) *bas
 	return nil
 }
 
-func assertEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) {
+func assertEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	t.Helper()
 	if findEdge(store, m) == nil {
 		t.Errorf("edge not found: %s(%s) --%s--> %s(%s)",
@@ -194,7 +195,7 @@ func assertEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m
 	}
 }
 
-func requireLSPEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge }, m edgeMatch) {
+func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	t.Helper()
 	if findEdge(store, m) == nil {
 		t.Skipf("LSP did not produce expected edge: %s(%s) --%s--> %s(%s)",
@@ -208,12 +209,12 @@ func requireLSPEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge 
 // Matching rules:
 //   - typeName != "" → method call (KindMethod), match by TypeName+Method
 //   - typeName == "" → function call (KindFunction), match by Name (method param used as function name)
-func assertExternalSymbolEdge(t *testing.T, store interface{ AllEdges() []*basetypes.Edge },
+func assertExternalSymbolEdge(t *testing.T, store memstore.ContextStore,
 	fromName, fromFile, kind string,
 	pkgName, typeName, method, expectedPrefix string) {
 
 	t.Helper()
-	for _, e := range store.AllEdges() {
+	for _, e := range memstore.ReadAllEdges(context.Background(), store) {
 		if e == nil || string(e.Kind) != kind {
 			continue
 		}
@@ -227,7 +228,9 @@ func assertExternalSymbolEdge(t *testing.T, store interface{ AllEdges() []*baset
 		}
 		// typeName non-empty → method call; typeName empty → function call
 		if typeName != "" {
-			if tn.TypeName != typeName || tn.Method != method {
+			// Existing parser-created external method nodes may encode the
+			// method in Name while canonical go/types nodes use Method.
+			if tn.TypeName != typeName || (tn.Method != method && !(tn.Method == "" && tn.Name == method)) {
 				continue
 			}
 		} else {

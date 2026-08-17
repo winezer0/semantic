@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -33,7 +34,7 @@ import (
 //     方案B：检测目标是否有同名方法在更精准的类中 → 追加 dispatched_via 元数据标记
 //     方案C：外部分析时按 origin 级别过滤边（lsp_resolved 优先于 lsp_dispatch）
 //     当前默认采用 OriginLSPResolved，待方案A/B/C落定后按需调整。
-func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) bool {
+func (p *Provider) enrichPhaseCallHierarchy(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) bool {
 	// D9: 能力检查 — 不支持 callHierarchy 的 LSP 直接跳过，由 Definition 兜底处理
 	if !p.Supports("textDocument/prepareCallHierarchy") {
 		if p.logger != nil {
@@ -44,7 +45,7 @@ func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, 
 	}
 
 	edgesBefore := result.EdgesConfirmed + result.EdgesAdded
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -86,7 +87,7 @@ func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, 
 //   - 跳过接口类型节点：LSP call hierarchy 可能将方法所属的接口类型声明作为目标返回，
 //     但接口类型本身不可被调用（被调用的是接口上的方法），应过滤 KindInterface 目标
 //     以避免产生形如 RunByInterface --calls--> VulnRunner 的无效边。
-func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
+func (p *Provider) recordHierarchyCall(g memstore.ContextStore, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
 	if loc == nil || n == nil || result == nil {
 		return
 	}
@@ -112,7 +113,7 @@ func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *no
 			zap.String("from", from.Name),
 			zap.String("to", to.Name),
 			zap.Bool("asOutgoing", asOutgoing),
-			zap.Int("fromOutEdges", len(g.GetOutEdges(from.ID))),
+			zap.Int("fromOutEdges", len(memstore.ReadOutEdges(context.Background(), g, from.ID))),
 		)
 	}
 	// 解析策略层，为认领提供 ExpectedKinds 等 hint
@@ -135,7 +136,7 @@ func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *no
 	// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
 	// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
 	toMeta := basetypes.ParseUnifiedNodeID(to.ID)
-	for _, e := range g.GetOutEdges(from.ID) {
+	for _, e := range memstore.ReadOutEdges(context.Background(), g, from.ID) {
 		if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
 			continue
 		}

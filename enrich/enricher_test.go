@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,7 +44,7 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 
 	// Verify it's in the graph.
-	edges := g.GetOutEdges("a.go::Foo")
+	edges := graph_memory.ReadOutEdges(context.Background(), g, "a.go::Foo")
 	require.Len(t, edges, 1)
 	assert.Equal(t, "b.go::Bar", edges[0].To)
 }
@@ -54,7 +55,7 @@ func TestAddSemanticEdgeWithOriginRejectsInvalidInput(t *testing.T) {
 	g := graph_memory.New()
 	tests := []struct {
 		name   string
-		graph  graph_memory.Store
+		graph  graph_memory.ContextStore
 		origin string
 	}{
 		{name: "nil store", graph: nil, origin: basetypes.OriginLSPResolved},
@@ -82,7 +83,7 @@ func TestRefuteEdge(t *testing.T) {
 	removed := RefuteEdge(g, e)
 
 	assert.True(t, removed)
-	assert.Empty(t, g.GetOutEdges("a.go::Foo"))
+	assert.Empty(t, graph_memory.ReadOutEdges(context.Background(), g, "a.go::Foo"))
 }
 
 func TestFindMatchingEdge(t *testing.T) {

@@ -1,6 +1,8 @@
 package goanalysis
 
 import (
+	"context"
+	"github.com/winezer0/parser/memstore"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
@@ -209,7 +211,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 
 	if pkg.Module == nil {
 		if !e.stdlibCreated {
-			if existing := e.g.GetNode(stdlibModuleID); existing == nil {
+			if existing := memstore.ReadNode(context.Background(), e.g, stdlibModuleID); existing == nil {
 				e.g.AddNode(&basetypes.Node{
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
@@ -243,7 +245,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 		mod = mod.Replace
 	}
 	moduleID := goModuleNodeID(mod.Path, mod.Version)
-	if existing := e.g.GetNode(moduleID); existing == nil {
+	if existing := memstore.ReadNode(context.Background(), e.g, moduleID); existing == nil {
 		meta := map[string]any{
 			"ecosystem":                  basetypes.LanguageGo,
 			"path":                       mod.Path,

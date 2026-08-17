@@ -1,6 +1,7 @@
 package goanalysis
 
 import (
+	"context"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
@@ -22,7 +23,7 @@ var stdlibModuleID = basetypes.ToNode{
 // externalsAttribution manages external symbol materialisation during a single Enrich() call.
 // Contains the package index, module cache, external symbol cache, and statistical counters.
 type externalsAttribution struct {
-	g            memstore.Store
+	g            memstore.ContextStore
 	pkgByPath    map[string]*packages.Package
 	moduleByPath map[string]string
 	extByObj     map[types.Object]string
@@ -39,7 +40,7 @@ type externalsAttribution struct {
 
 // newExternalsAttribution builds an external symbol management object from loaded root packages.
 // Recursively traverses pkg.Imports to collect all dependency packages, ensuring resolveSymbol can find any types.Object's provenance.
-func newExternalsAttribution(g memstore.Store, roots []*packages.Package, provider, repoPrefix string) *externalsAttribution {
+func newExternalsAttribution(g memstore.ContextStore, roots []*packages.Package, provider, repoPrefix string) *externalsAttribution {
 	pkgByPath := make(map[string]*packages.Package)
 	var visit func(p *packages.Package)
 	visit = func(p *packages.Package) {
@@ -108,7 +109,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 		return existing
 	}
 
-	if existing := e.g.GetNode(nodeID); existing == nil {
+	if existing := memstore.ReadNode(context.Background(), e.g, nodeID); existing == nil {
 		e.g.AddNode(buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider))
 		e.nodesAdded++
 		e.g.AddEdge(&basetypes.Edge{
@@ -142,9 +143,9 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 	}
 	var candidates []*basetypes.Node
 	if e.repoPrefix != "" {
-		candidates = e.g.FindNodesByNameInRepo(obj.Name(), e.repoPrefix)
+		candidates = memstore.ReadNodesByNameInRepo(context.Background(), e.g, obj.Name(), e.repoPrefix)
 	} else {
-		candidates = e.g.FindNodesByName(obj.Name())
+		candidates = memstore.ReadNodesByName(context.Background(), e.g, obj.Name())
 	}
 	wantType := ""
 	if kind == basetypes.KindMethod {
@@ -165,7 +166,7 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 }
 
 func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *packages.Package, moduleID string) {
-	for _, edge := range e.g.GetOutEdges(nodeID) {
+	for _, edge := range memstore.ReadOutEdges(context.Background(), e.g, nodeID) {
 		if edge != nil && edge.Kind == basetypes.EdgeDependsOnModule && edge.To == moduleID {
 			return
 		}

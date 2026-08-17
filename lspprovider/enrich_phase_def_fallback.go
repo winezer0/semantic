@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"strings"
 	"sync"
 
@@ -15,21 +16,21 @@ import (
 // 或者虽然支持但未能成功提取的边，
 // 遍历所有未决边（unresolved），通过 textDocument/definition 查询目标定义，
 // 从而提取 calls 和 extends 边。
-func (p *Provider) enrichPhaseDefinitionFallback(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseDefinitionFallback(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Definition fallback started", "provider", p.Name())
 	}
 
 	// 收集所有需要降级查询的未决边
 	var targets []enrichTarget
-	for _, e := range g.AllEdges() {
+	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := g.GetNode(e.From)
+		fromNode := memstore.ReadNode(context.Background(), g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}

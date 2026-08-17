@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -11,7 +12,7 @@ import (
 )
 
 // enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 和 overrides 边。
-func (p *Provider) enrichPhaseTypeHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseTypeHierarchy(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	// D9: 能力检查 — 不支持 typeHierarchy 的 LSP 直接跳过
 	if !p.Supports("textDocument/prepareTypeHierarchy") {
 		if p.logger != nil {
@@ -20,7 +21,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(g memstore.Store, loc *nodeLocator, 
 		}
 		return
 	}
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindType && n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -52,7 +53,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(g memstore.Store, loc *nodeLocator, 
 }
 
 // linkTypeHierarchy 将单次类型层级结果写入图。
-func (p *Provider) linkTypeHierarchy(g memstore.Store, absRoot string, loc *nodeLocator, cur *basetypes.Node, other lspclient.TypeHierarchyItem, asSupertype bool, result *semtypes.EnrichResult) {
+func (p *Provider) linkTypeHierarchy(g memstore.ContextStore, absRoot string, loc *nodeLocator, cur *basetypes.Node, other lspclient.TypeHierarchyItem, asSupertype bool, result *semtypes.EnrichResult) {
 	if loc == nil || cur == nil || result == nil {
 		return
 	}

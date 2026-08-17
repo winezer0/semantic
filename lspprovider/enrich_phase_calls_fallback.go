@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"context"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -15,21 +16,21 @@ import (
 // 遍历所有 function/method 节点的 outgoing 低置信度 calls 边（来自 AST 阶段的 stub），
 // 通过 definition 查询定位目标定义位置，将 stub 边升级为精确的 calls 边。
 // 如果 AST 阶段未生成 stub 边，则跳过（无从降级查询）。
-func (p *Provider) enrichPhaseCallDefFallback(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseCallDefFallback(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Call definition fallback started", "provider", p.Name())
 	}
 
 	// 收集所有需要降级查询的 calls 未决边
 	var targets []enrichTarget
-	for _, e := range g.AllEdges() {
+	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
 		if e == nil || e.Kind != basetypes.EdgeCalls || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := g.GetNode(e.From)
+		fromNode := memstore.ReadNode(context.Background(), g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}

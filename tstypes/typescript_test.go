@@ -1,6 +1,8 @@
 package tstypes
 
 import (
+	"context"
+	"github.com/winezer0/parser/memstore"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
@@ -38,7 +40,7 @@ export class App {
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("annotated-param call not resolved; edges: %v", g.GetOutEdges(caller.ID))
+		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "typescript-types")
 }
@@ -62,7 +64,7 @@ export function main(): void {
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("constructor-inferred call not resolved; edges: %v", g.GetOutEdges(caller.ID))
+		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -86,7 +88,7 @@ export function main(): void {
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	if len(callEdgesNamed(g, caller.ID, "run")) == 0 {
-		t.Fatalf("import-hinted call not resolved; edges: %v", g.GetOutEdges(caller.ID))
+		t.Fatalf("import-hinted call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -115,12 +117,12 @@ export class Impl extends Svc implements Greeter {
 	iface := nodeByNameKind(t, g, "Greeter", basetypes.KindInterface)
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
 	if e := edgeBetween(g, impl.ID, basetypes.EdgeImplements, iface.ID); e == nil {
-		t.Fatalf("implements edge missing; edges: %v", g.GetOutEdges(impl.ID))
+		t.Fatalf("implements edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
 	} else {
 		assertASTProvenance(t, e, "typescript-types")
 	}
 	if e := edgeBetween(g, impl.ID, basetypes.EdgeExtends, svc.ID); e == nil {
-		t.Fatalf("extends edge missing; edges: %v", g.GetOutEdges(impl.ID))
+		t.Fatalf("extends edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
 	} else {
 		assertASTProvenance(t, e, "typescript-types")
 	}
@@ -153,11 +155,11 @@ export class App {
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("this.helper() not resolved; edges: %v", g.GetOutEdges(direct.ID))
+		t.Fatalf("this.helper() not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("this.worker.run() not resolved; edges: %v", g.GetOutEdges(helper.ID))
+		t.Fatalf("this.worker.run() not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -185,7 +187,7 @@ export function main() {
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("JS constructor-inferred call not resolved; edges: %v", g.GetOutEdges(caller.ID))
+		t.Fatalf("JS constructor-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 

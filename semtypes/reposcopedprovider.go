@@ -14,5 +14,5 @@ import (
 // 1. Service implements this interface → calls EnrichRepo with repo prefix (empty string in single-repo mode)
 // 2. Not implemented → degrades to base interface Enrich
 type RepoScopedProvider interface {
-	EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*EnrichResult, error)
+	EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot string) (*EnrichResult, error)
 }

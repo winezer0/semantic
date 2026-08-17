@@ -20,7 +20,7 @@ import (
 )
 
 // Enrich fully processes a repository: runs SCIP index generation, parses the index file, and writes semantic data to the graph store.
-func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
 	indexFile, err := p.runIndexer(repoRoot)
@@ -43,7 +43,7 @@ func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichRe
 }
 
 // EnrichFile performs single-file incremental semantic enrichment (SCIP currently does not support efficient incremental indexing).
-func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
@@ -100,7 +100,7 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 
 // enrichFromIndex maps SCIP data to the Gortex graph.
 // Four-stage pipeline: symbol mapping → reference edges → interface implementations → type metadata.
-func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
+func (p *Provider) enrichFromIndex(g memstore.ContextStore, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
 	result := &semtypes.EnrichResult{}
 	symMap := symbolmap.NewSymbolMap()
 	scipPathPrefix := computeSCIPPathPrefix(repoRoot)
@@ -146,7 +146,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 		}
 	}
 
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}
@@ -215,7 +215,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 				continue
 			}
 			// Infer edge type via strategy layer based on SCIP SymbolRoles and symbol characteristics.
-			targetNode := g.GetNode(defNodeID)
+			targetNode := memstore.ReadNode(context.Background(), g, defNodeID)
 			targetKind := basetypes.KindFunction
 			if targetNode != nil {
 				targetKind = targetNode.Kind
@@ -256,7 +256,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 				}
 				continue
 			}
-			implNode := g.GetNode(implID)
+			implNode := memstore.ReadNode(context.Background(), g, implID)
 			if implNode == nil {
 				continue
 			}
@@ -285,7 +285,7 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 			if !ok {
 				continue
 			}
-			node := g.GetNode(nodeID)
+			node := memstore.ReadNode(context.Background(), g, nodeID)
 			if node == nil {
 				continue
 			}
@@ -308,10 +308,10 @@ func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex
 
 // detectImplementsFallback supplements SCIP with implements edges by analyzing type node method signatures in the graph.
 // SCIP indexes may not contain complete interface implementation relationships; this serves as a fallback mechanism.
-func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.EnrichResult) {
+func (p *Provider) detectImplementsFallback(g memstore.ContextStore, result *semtypes.EnrichResult) {
 	// Collect all interfaces and their method signatures.
 	interfaceMethods := make(map[string][]string)
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -326,7 +326,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 
 	// Collect methods implemented by each type.
 	typeMethods := make(map[string][]string)
-	for _, n := range g.AllNodes() {
+	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindType {
 			continue
 		}
@@ -343,7 +343,7 @@ func (p *Provider) detectImplementsFallback(g memstore.Store, result *semtypes.E
 		for typeID, tMethods := range typeMethods {
 			if implementsAll(tMethods, ifaceMethods) {
 				if existing := enrich.FindMatchingEdge(g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
-					node := g.GetNode(typeID)
+					node := memstore.ReadNode(context.Background(), g, typeID)
 					if node != nil {
 						enrich.AddSemanticEdge(g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 						result.EdgesAdded++

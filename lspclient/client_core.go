@@ -269,17 +269,17 @@ func (c *Client) readResponses() {
 			if line == "" {
 				break
 			}
-		if strings.HasPrefix(line, "Content-Length:") {
-			value := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
-			n, err := strconv.Atoi(value)
-			if err != nil {
-				c.logger.Warn("invalid Content-Length header, skipping message",
-					zap.String("value", value), zap.Error(err))
-				contentLength = -1
-				break
+			if strings.HasPrefix(line, "Content-Length:") {
+				value := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					c.logger.Warn("invalid Content-Length header, skipping message",
+						zap.String("value", value), zap.Error(err))
+					contentLength = -1
+					break
+				}
+				contentLength = n
 			}
-			contentLength = n
-		}
 		}
 		if contentLength < 0 {
 			continue

@@ -1,6 +1,8 @@
 package testsemmgr
 
 import (
+	"context"
+	"github.com/winezer0/parser/memstore"
 	"os"
 	"path/filepath"
 	"testing"
@@ -78,14 +80,14 @@ func TestDataGoSCIP(t *testing.T) {
 
 	// Count edges by kind.
 	edgeKinds := make(map[basetypes.EdgeKind]int)
-	for _, e := range g.AllEdges() {
+	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
 		edgeKinds[e.Kind]++
 	}
 	for kind, count := range edgeKinds {
 		t.Logf("  kind=%s count=%d", kind, count)
 	}
 
-	t.Logf("  total nodes: %d, total edges: %d", len(g.AllNodes()), len(g.AllEdges()))
+	t.Logf("  total nodes: %d, total edges: %d", len(memstore.ReadAllNodes(context.Background(), g)), len(memstore.ReadAllEdges(context.Background(), g)))
 }
 
 func copyDirContents(t *testing.T, src, dst string) {
