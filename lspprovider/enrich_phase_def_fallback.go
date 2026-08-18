@@ -2,13 +2,13 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 )
 
@@ -17,21 +17,28 @@ import (
 // 或者虽然支持但未能成功提取的边，
 // 遍历所有未决边（unresolved），通过 textDocument/definition 查询目标定义，
 // 从而提取 calls 和 extends 边。
-func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Definition fallback started", "provider", p.Name())
 	}
 
 	// 收集所有需要降级查询的未决边
 	var targets []enrichTarget
-	for _, e := range graphread.AllEdges(ctx, g) {
+	edges, err := g.AllEdgesContext(ctx)
+	if err != nil {
+		return fmt.Errorf("read unresolved definition edges: %w", err)
+	}
+	for _, e := range edges {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := graphread.Node(ctx, g, e.From)
+		fromNode, err := g.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return fmt.Errorf("read definition source node: %w", err)
+		}
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}
@@ -39,7 +46,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 	}
 
 	if len(targets) == 0 {
-		return
+		return nil
 	}
 
 	// 并发执行 LSP 查询，图写入操作串行化
@@ -50,6 +57,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 	sem := make(chan struct{}, maxParallel)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
+	errCh := make(chan error, len(targets))
 
 	for _, t := range targets {
 		sem <- struct{}{}
@@ -98,7 +106,11 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 				g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
 
 				// 添加新的精确边
-				existing := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
+				existing, err := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
+				if err != nil {
+					errCh <- fmt.Errorf("find fallback definition edge: %w", err)
+					return
+				}
 				if existing != nil {
 					if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -113,4 +125,9 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 		}(t)
 	}
 	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		return err
+	}
+	return nil
 }

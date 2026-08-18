@@ -2,6 +2,7 @@ package goanalysis
 
 import (
 	"context"
+	"fmt"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -9,17 +10,19 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/graphread"
 )
 
 // findContainingFunc finds the innermost function/method node containing the given position.
-func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position) *basetypes.Node {
+func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position) (*basetypes.Node, error) {
 	relPath := relativePath(pos.Filename, absRoot)
 	if relPath == "" {
-		return nil
+		return nil, nil
 	}
 
-	nodes := graphread.FileNodes(ctx, g, filepath.ToSlash(filepath.Clean(relPath)))
+	nodes, err := g.GetFileNodesContext(ctx, filepath.ToSlash(filepath.Clean(relPath)))
+	if err != nil {
+		return nil, fmt.Errorf("read file nodes: %w", err)
+	}
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
@@ -34,7 +37,7 @@ func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot st
 			}
 		}
 	}
-	return best
+	return best, nil
 }
 
 // inferEdgeKindFromObj infers the edge kind from a go/types object type.

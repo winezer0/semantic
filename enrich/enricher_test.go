@@ -94,10 +94,10 @@ func TestFindMatchingEdge(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
 	g.AddEdge(&basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls})
 
-	found := FindMatchingEdge(context.Background(), g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls)
+	found, _ := FindMatchingEdge(context.Background(), g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls)
 	assert.NotNil(t, found)
 
-	notFound := FindMatchingEdge(context.Background(), g, "a.go::Foo", "b.go::Bar", basetypes.EdgeReferences)
+	notFound, _ := FindMatchingEdge(context.Background(), g, "a.go::Foo", "b.go::Bar", basetypes.EdgeReferences)
 	assert.Nil(t, notFound)
 }
 
@@ -118,9 +118,9 @@ func TestNodesByLanguage(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "b.ts::Bar", Kind: basetypes.KindFunction, Name: "Bar", Language: "typescript"})
 	g.AddNode(&basetypes.Node{ID: "c.go::Baz", Kind: basetypes.KindFunction, Name: "Baz", Language: "go"})
 
-	goNodes := NodesByLanguage(context.Background(), g, "go")
+	goNodes, _ := NodesByLanguage(context.Background(), g, "go")
 	assert.Len(t, goNodes, 2)
 
-	tsNodes := NodesByLanguage(context.Background(), g, "typescript")
+	tsNodes, _ := NodesByLanguage(context.Background(), g, "typescript")
 	assert.Len(t, tsNodes, 1)
 }

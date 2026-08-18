@@ -8,7 +8,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/graphread"
 )
 
 // parseSCIPExternalSymbol parses a SCIP external symbol identifier, extracting the package path and symbol name.
@@ -144,30 +143,38 @@ type externalNodeResult struct {
 	moduleEdgeAdded bool
 }
 
-func ensureExternalNode(ctx context.Context, g memstore.ContextStore, symbol, lang, provider string) string {
-	return ensureExternalNodeWithStats(ctx, g, symbol, lang, provider).nodeID
+func ensureExternalNode(ctx context.Context, g memstore.ContextStore, symbol, lang, provider string) (string, error) {
+	result, err := ensureExternalNodeWithStats(ctx, g, symbol, lang, provider)
+	if err != nil {
+		return "", err
+	}
+	return result.nodeID, nil
 }
 
 // ensureExternalNodeWithStats creates or retrieves a graph node for a SCIP external symbol and returns actual addition stats.
-func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, symbol, lang, provider string) externalNodeResult {
+func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, symbol, lang, provider string) (externalNodeResult, error) {
 	pkgPath, symName := parseSCIPExternalSymbol(symbol)
 	if pkgPath == "" || symName == "" {
-		return externalNodeResult{}
+		return externalNodeResult{}, nil
 	}
 
 	// Create the external symbol node.
 	kind := kindForExternalSymbol(symName, symbol)
 	nodeID := externalNodeID(lang, pkgPath, symName, kind)
 	if nodeID == "" {
-		return externalNodeResult{}
+		return externalNodeResult{}, nil
 	}
 	result := externalNodeResult{nodeID: nodeID}
 
-	if existing := graphread.Node(ctx, g, nodeID); existing != nil {
-		return result
+	existing, err := g.GetNodeContext(ctx, nodeID)
+	if err != nil {
+		return externalNodeResult{}, fmt.Errorf("read external node %q: %w", nodeID, err)
+	}
+	if existing != nil {
+		return result, nil
 	}
 	source := externalSource(lang, pkgPath)
-	g.AddNodeContext(ctx, &basetypes.Node{
+	if err := g.AddNodeContext(ctx, &basetypes.Node{
 		ID:       nodeID,
 		Kind:     kind,
 		Name:     symName,
@@ -178,16 +185,25 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 			basetypes.MetaSCIPSymbol:     symbol,
 			basetypes.MetaSemanticSource: provider,
 		},
-	})
+	}); err != nil {
+		return externalNodeResult{}, fmt.Errorf("add external node: %w", err)
+	}
 	result.nodeAdded = true
 
 	// Create external symbol node + EdgeDependsOnModule edge.
 	modulePath := extractModuleFromSCIPSymbol(symbol)
-	moduleID := ensureModuleNode(ctx, g, modulePath, lang, provider)
-	if moduleID == "" || hasEdge(ctx, g, nodeID, moduleID, basetypes.EdgeDependsOnModule) {
-		return result
+	moduleID, err := ensureModuleNode(ctx, g, modulePath, lang, provider)
+	if err != nil {
+		return externalNodeResult{}, fmt.Errorf("ensure module node: %w", err)
 	}
-	g.AddEdgeContext(ctx, &basetypes.Edge{
+	hasModuleEdge, err := hasEdge(ctx, g, nodeID, moduleID, basetypes.EdgeDependsOnModule)
+	if err != nil {
+		return externalNodeResult{}, fmt.Errorf("check module edge: %w", err)
+	}
+	if moduleID == "" || hasModuleEdge {
+		return result, nil
+	}
+	if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 		From:            nodeID,
 		To:              moduleID,
 		Kind:            basetypes.EdgeDependsOnModule,
@@ -200,18 +216,24 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,
 		},
-	})
+	}); err != nil {
+		return externalNodeResult{}, fmt.Errorf("add module edge: %w", err)
+	}
 	result.moduleEdgeAdded = true
-	return result
+	return result, nil
 }
 
-func hasEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) bool {
-	for _, edge := range graphread.OutEdges(ctx, g, from) {
+func hasEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) (bool, error) {
+	edges, err := g.GetOutEdgesContext(ctx, from)
+	if err != nil {
+		return false, fmt.Errorf("read outgoing edges for %q: %w", from, err)
+	}
+	for _, edge := range edges {
 		if edge.To == to && edge.Kind == kind {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // ensureModuleNode creates or retrieves a KindModule node for a module path.
@@ -219,9 +241,9 @@ func hasEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind
 // Standard library packages (e.g., Go's fmt, Python's os) are routed to a shared module::<lang>:stdlib
 // node to avoid creating separate module nodes for each stdlib package. This is consistent with
 // goanalysis's module::go:stdlib handling.
-func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, lang, provider string) string {
+func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, lang, provider string) (string, error) {
 	if modulePath == "" {
-		return ""
+		return "", nil
 	}
 
 	var moduleID string
@@ -235,11 +257,15 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 		nodeName = modulePath
 	}
 
-	if existing := graphread.Node(ctx, g, moduleID); existing != nil {
-		return moduleID
+	existing, err := g.GetNodeContext(ctx, moduleID)
+	if err != nil {
+		return "", fmt.Errorf("read module node %q: %w", moduleID, err)
+	}
+	if existing != nil {
+		return moduleID, nil
 	}
 
-	g.AddNodeContext(ctx, &basetypes.Node{
+	if err := g.AddNodeContext(ctx, &basetypes.Node{
 		ID:       moduleID,
 		Kind:     basetypes.KindModule,
 		Name:     nodeName,
@@ -251,9 +277,11 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 			basetypes.MetaPath:           modulePath,
 			basetypes.MetaSemanticSource: provider,
 		},
-	})
+	}); err != nil {
+		return "", fmt.Errorf("add module node: %w", err)
+	}
 
-	return moduleID
+	return moduleID, nil
 }
 
 // externalSource returns the structured source for a SCIP external package.

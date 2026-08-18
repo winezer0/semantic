@@ -12,7 +12,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/scipclient"
 	"github.com/winezer0/semantic/scipstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -35,7 +34,10 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 		return nil, fmt.Errorf("scip parse failed: %w", err)
 	}
 
-	result := p.enrichFromIndex(ctx, g, index, repoRoot)
+	result, err := p.enrichFromIndex(ctx, g, index, repoRoot)
+	if err != nil {
+		return nil, fmt.Errorf("enrich from SCIP index: %w", err)
+	}
 	result.Provider = p.Name()
 	result.Language = p.languages[0]
 	result.DurationMs = time.Since(start).Milliseconds()
@@ -101,7 +103,7 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 
 // enrichFromIndex maps SCIP data to the Gortex graph.
 // Four-stage pipeline: symbol mapping → reference edges → interface implementations → type metadata.
-func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
+func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore, index *scipclient.SCIPIndex, repoRoot string) (*semtypes.EnrichResult, error) {
 	result := &semtypes.EnrichResult{}
 	symMap := symbolmap.NewSymbolMap()
 	scipPathPrefix := computeSCIPPathPrefix(repoRoot)
@@ -123,7 +125,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			}
 			line := occ.StartLine()
 			expectedKinds := st.ExpectedDefinitionKinds(occ.Symbol)
-			node := enrich.MatchNodeByFileLineAndKinds(ctx, g, relPath, line, expectedKinds)
+			node, err := enrich.MatchNodeByFileLineAndKinds(ctx, g, relPath, line, expectedKinds)
+			if err != nil {
+				return nil, fmt.Errorf("match definition node: %w", err)
+			}
 			if node == nil {
 				symName := st.ExtractSymbolName(occ.Symbol)
 				if symName != "" {
@@ -137,7 +142,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		}
 	}
 	for _, ext := range index.ExternalSymbols {
-		extResult := ensureExternalNodeWithStats(ctx, g, ext.Symbol, p.languages[0], p.Name())
+		extResult, err := ensureExternalNodeWithStats(ctx, g, ext.Symbol, p.languages[0], p.Name())
+		if err != nil {
+			return nil, fmt.Errorf("materialize external symbol: %w", err)
+		}
 		if extResult.nodeID != "" {
 			symMap.Add(ext.Symbol, extResult.nodeID)
 			result.SymbolsCovered++
@@ -147,7 +155,11 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		}
 	}
 
-	for _, n := range graphread.AllNodes(ctx, g) {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read graph nodes: %w", err)
+	}
+	for _, n := range nodes {
 		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}
@@ -167,7 +179,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			p.logger.Debug("scip: definitions-only fast path; skipping reference pass",
 				zap.Int("symbols_covered", result.SymbolsCovered))
 		}
-		return result
+		return result, nil
 	}
 
 	// Phase 2: Process all symbol references, create/confirm code reference relationship edges.
@@ -187,7 +199,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			}
 
 			refLine := occ.StartLine()
-			refNode := findContainingNode(ctx, g, relPath, refLine)
+			refNode, err := findContainingNode(ctx, g, relPath, refLine)
+			if err != nil {
+				return nil, fmt.Errorf("find reference source node: %w", err)
+			}
 			if refNode == nil {
 				continue
 			}
@@ -197,7 +212,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				// External symbol format: scip-go gomod <module> <version> <package>/<symbol>(). or <package>/
 				if strings.HasPrefix(occ.Symbol, "scip-go ") {
 					// Call ensureExternalNodeWithStats to create/get an external node.
-					extResult := ensureExternalNodeWithStats(ctx, g, occ.Symbol, p.languages[0], p.Name())
+					extResult, err := ensureExternalNodeWithStats(ctx, g, occ.Symbol, p.languages[0], p.Name())
+					if err != nil {
+						return nil, fmt.Errorf("materialize occurrence external symbol: %w", err)
+					}
 					if extResult.nodeID != "" {
 						symMap.Add(occ.Symbol, extResult.nodeID)
 						defNodeID = extResult.nodeID
@@ -216,7 +234,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			// Infer edge type via strategy layer based on SCIP SymbolRoles and symbol characteristics.
-			targetNode := graphread.Node(ctx, g, defNodeID)
+			targetNode, err := g.GetNodeContext(ctx, defNodeID)
+			if err != nil {
+				return nil, fmt.Errorf("read reference target node: %w", err)
+			}
 			targetKind := basetypes.KindFunction
 			if targetNode != nil {
 				targetKind = targetNode.Kind
@@ -226,7 +247,11 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			// Avoid adding duplicate edges of the same type.
-			if enrich.FindMatchingEdge(ctx, g, refNode.ID, defNodeID, kind) != nil {
+			existing, err := enrich.FindMatchingEdge(ctx, g, refNode.ID, defNodeID, kind)
+			if err != nil {
+				return nil, fmt.Errorf("find reference edge: %w", err)
+			}
+			if existing != nil {
 				continue
 			}
 			enrich.AddSemanticEdge(ctx, g, refNode.ID, defNodeID, kind, relPath, refLine, p.Name(), basetypes.OriginLSPResolved)
@@ -236,7 +261,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 
 	// Phase 3: Process SCIP interface implementation relationships, generate implements edges.
 	// Iterate over relationships of both internal and external symbols.
-	processRelationships := func(symbol string, rels []scipclient.SCIPRelationship) {
+	processRelationships := func(symbol string, rels []scipclient.SCIPRelationship) error {
 		for _, rel := range rels {
 			if !rel.IsImplementation {
 				continue
@@ -249,7 +274,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if !ok {
 				continue
 			}
-			existing := enrich.FindMatchingEdge(ctx, g, implID, ifaceID, basetypes.EdgeImplements)
+			existing, err := enrich.FindMatchingEdge(ctx, g, implID, ifaceID, basetypes.EdgeImplements)
+			if err != nil {
+				return fmt.Errorf("find implementation edge: %w", err)
+			}
 			if existing != nil {
 				if existing.Confidence < 1.0 {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -257,7 +285,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				}
 				continue
 			}
-			implNode := graphread.Node(ctx, g, implID)
+			implNode, err := g.GetNodeContext(ctx, implID)
+			if err != nil {
+				return fmt.Errorf("read implementation node: %w", err)
+			}
 			if implNode == nil {
 				continue
 			}
@@ -265,17 +296,24 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 			result.EdgesAdded++
 		}
+		return nil
 	}
 	for _, doc := range index.Documents {
 		for _, sym := range doc.Symbols {
-			processRelationships(sym.Symbol, sym.Relationships)
+			if err := processRelationships(sym.Symbol, sym.Relationships); err != nil {
+				return nil, err
+			}
 		}
 	}
 	for _, ext := range index.ExternalSymbols {
-		processRelationships(ext.Symbol, ext.Relationships)
+		if err := processRelationships(ext.Symbol, ext.Relationships); err != nil {
+			return nil, err
+		}
 	}
 
-	p.detectImplementsFallback(ctx, g, result)
+	if err := p.detectImplementsFallback(ctx, g, result); err != nil {
+		return nil, fmt.Errorf("detect interface implementations: %w", err)
+	}
 
 	// Phase 4: Extract type information from SCIP symbol documentation, enrich node metadata.
 	// Collect all modified nodes and batch-write them to storage at the end.
@@ -286,7 +324,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if !ok {
 				continue
 			}
-			node := graphread.Node(ctx, g, nodeID)
+			node, err := g.GetNodeContext(ctx, nodeID)
+			if err != nil {
+				return nil, fmt.Errorf("read symbol node: %w", err)
+			}
 			if node == nil {
 				continue
 			}
@@ -301,18 +342,24 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		}
 	}
 	if len(stampedNodes) > 0 {
-		g.AddBatchContext(ctx, stampedNodes, nil)
+		if err := g.AddBatchContext(ctx, stampedNodes, nil); err != nil {
+			return nil, fmt.Errorf("persist SCIP metadata: %w", err)
+		}
 	}
 
-	return result
+	return result, nil
 }
 
 // detectImplementsFallback supplements SCIP with implements edges by analyzing type node method signatures in the graph.
 // SCIP indexes may not contain complete interface implementation relationships; this serves as a fallback mechanism.
-func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.ContextStore, result *semtypes.EnrichResult) {
+func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.ContextStore, result *semtypes.EnrichResult) error {
 	// Collect all interfaces and their method signatures.
 	interfaceMethods := make(map[string][]string)
-	for _, n := range graphread.AllNodes(ctx, g) {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return fmt.Errorf("read interface nodes: %w", err)
+	}
+	for _, n := range nodes {
 		if n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -322,12 +369,12 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 		}
 	}
 	if len(interfaceMethods) == 0 {
-		return
+		return nil
 	}
 
 	// Collect methods implemented by each type.
 	typeMethods := make(map[string][]string)
-	for _, n := range graphread.AllNodes(ctx, g) {
+	for _, n := range nodes {
 		if n.Kind != basetypes.KindType {
 			continue
 		}
@@ -343,8 +390,15 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 	for ifaceID, ifaceMethods := range interfaceMethods {
 		for typeID, tMethods := range typeMethods {
 			if implementsAll(tMethods, ifaceMethods) {
-				if existing := enrich.FindMatchingEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
-					node := graphread.Node(ctx, g, typeID)
+				existing, err := enrich.FindMatchingEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements)
+				if err != nil {
+					return fmt.Errorf("find fallback implementation edge: %w", err)
+				}
+				if existing == nil {
+					node, err := g.GetNodeContext(ctx, typeID)
+					if err != nil {
+						return fmt.Errorf("read fallback type node: %w", err)
+					}
 					if node != nil {
 						enrich.AddSemanticEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 						result.EdgesAdded++
@@ -353,6 +407,7 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 			}
 		}
 	}
+	return nil
 }
 
 // extractInterfaceMethods extracts method signature list from an interface node's methods metadata.

@@ -31,33 +31,33 @@ func TestMatchNodeByFileLine(t *testing.T) {
 	})
 
 	// Exact start line match.
-	n := MatchNodeByFileLine(context.Background(), g, "main.go", 10)
+	n, _ := MatchNodeByFileLine(context.Background(), g, "main.go", 10)
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::main", n.ID)
 
 	// Within range.
-	n = MatchNodeByFileLine(context.Background(), g, "main.go", 15)
+	n, _ = MatchNodeByFileLine(context.Background(), g, "main.go", 15)
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::main", n.ID)
 
 	// Second function.
-	n = MatchNodeByFileLine(context.Background(), g, "main.go", 25)
+	n, _ = MatchNodeByFileLine(context.Background(), g, "main.go", 25)
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::helper", n.ID)
 
 	// Line in gap between functions — may or may not find a match.
-	n = MatchNodeByFileLine(context.Background(), g, "main.go", 21)
+	n, _ = MatchNodeByFileLine(context.Background(), g, "main.go", 21)
 	// Within tolerance of 2 lines from helper (line 22), should find it.
 	if n != nil {
 		assert.Equal(t, "main.go::helper#param:cmd", n.ID) // param has smaller size (0) than function (8)
 	}
 
 	// Test MatchNodeByFileLineAndKinds
-	n = MatchNodeByFileLineAndKinds(context.Background(), g, "main.go", 22, []basetypes.NodeKind{basetypes.KindFunction})
+	n, _ = MatchNodeByFileLineAndKinds(context.Background(), g, "main.go", 22, []basetypes.NodeKind{basetypes.KindFunction})
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::helper", n.ID)
 
-	n = MatchNodeByFileLineAndKinds(context.Background(), g, "main.go", 22, []basetypes.NodeKind{basetypes.KindParam})
+	n, _ = MatchNodeByFileLineAndKinds(context.Background(), g, "main.go", 22, []basetypes.NodeKind{basetypes.KindParam})
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::helper#param:cmd", n.ID)
 }
@@ -70,11 +70,11 @@ func TestMatchNodeByQualName(t *testing.T) {
 		QualName: "github.com/test/pkg.Foo", FilePath: "main.go",
 	})
 
-	n := MatchNodeByQualName(context.Background(), g, "github.com/test/pkg.Foo")
+	n, _ := MatchNodeByQualName(context.Background(), g, "github.com/test/pkg.Foo")
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::Foo", n.ID)
 
-	n = MatchNodeByQualName(context.Background(), g, "unknown")
+	n, _ = MatchNodeByQualName(context.Background(), g, "unknown")
 	assert.Nil(t, n)
 }
 
@@ -86,11 +86,11 @@ func TestMatchNodeByNameInFile(t *testing.T) {
 		FilePath: "main.go",
 	})
 
-	n := MatchNodeByNameInFile(context.Background(), g, "Foo", "main.go")
+	n, _ := MatchNodeByNameInFile(context.Background(), g, "Foo", "main.go")
 	assert.NotNil(t, n)
 	assert.Equal(t, "main.go::Foo", n.ID)
 
-	n = MatchNodeByNameInFile(context.Background(), g, "Foo", "other.go")
+	n, _ = MatchNodeByNameInFile(context.Background(), g, "Foo", "other.go")
 	assert.Nil(t, n)
 }
 

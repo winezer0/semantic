@@ -19,28 +19,31 @@ var receiverTypeKinds = map[basetypes.NodeKind]bool{
 // 1. 优先查找当前文件内定义的类型；
 // 2. 其次根据导入别名提示匹配跨文件类型；
 // 3. 最后匹配仓库内全局唯一同名类型。
-func (a *applier) resolveTypeNode(idx *fileIndex, name string) *basetypes.Node {
+func (a *applier) resolveTypeNode(idx *fileIndex, name string) (*basetypes.Node, error) {
 	return a.resolveNodeOfKinds(idx, name, idx.types, receiverTypeKinds)
 }
 
 // resolveSuperNode 基于语言规范扩展的父类节点类型集合做名称解析，逻辑流程与 resolveTypeNode 完全一致
-func (a *applier) resolveSuperNode(idx *fileIndex, name string) *basetypes.Node {
+func (a *applier) resolveSuperNode(idx *fileIndex, name string) (*basetypes.Node, error) {
 	return a.resolveNodeOfKinds(idx, name, idx.superTypes, a.supertypeKinds())
 }
 
 // resolveNodeOfKinds 通用名称解析底层实现，统一封装「当前文件查找 → 导入提示匹配 → 全局唯一匹配」三段式逻辑
-func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[string]*basetypes.Node, kinds map[basetypes.NodeKind]bool) *basetypes.Node {
+func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[string]*basetypes.Node, kinds map[basetypes.NodeKind]bool) (*basetypes.Node, error) {
 	if name == "" {
-		return nil
+		return nil, nil
 	}
 	// 第一步：优先查找当前文件内定义的同名节点
 	if n, ok := sameFile[name]; ok {
-		return n
+		return n, nil
 	}
 	// 第二步：查询仓库内所有符合类型约束的同名候选节点
-	candidates := a.typeCandidates(idx, name, kinds)
+	candidates, err := a.typeCandidates(idx, name, kinds)
+	if err != nil {
+		return nil, err
+	}
 	if len(candidates) == 0 {
-		return nil
+		return nil, nil
 	}
 	// 第三步：存在导入别名路径提示，按导入路径过滤候选
 	if hint, ok := idx.imports[name]; ok && hint != "" {
@@ -51,21 +54,24 @@ func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[s
 			}
 		}
 		if len(matched) == 1 {
-			return matched[0]
+			return matched[0], nil
 		}
-		return nil
+		return nil, nil
 	}
 	if len(candidates) == 1 {
-		return candidates[0]
+		return candidates[0], nil
 	}
-	return nil
+	return nil, nil
 }
 
 // typeCandidates 查找图中名称匹配、节点类型匹配、语言匹配的全部候选节点。
 // 使用全局搜索而非按仓库过滤，因为类型可能来自不同包（跨包引用由导入提示做精准匹配）。
 // 多仓库场景下若候选超过一个，优先返回与当前文件同仓库的节点。
-func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetypes.NodeKind]bool) []*basetypes.Node {
-	raw, _ := a.g.FindNodesByNameContext(a.ctx, name)
+func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetypes.NodeKind]bool) ([]*basetypes.Node, error) {
+	raw, err := a.g.FindNodesByNameContext(a.ctx, name)
+	if err != nil {
+		return nil, err
+	}
 	lang := a.languageSet()
 	var out []*basetypes.Node
 	for _, c := range raw {
@@ -86,10 +92,10 @@ func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetype
 			}
 		}
 		if len(sameRepo) > 0 {
-			return sameRepo
+			return sameRepo, nil
 		}
 	}
-	return out
+	return out, nil
 }
 
 // languageSet 构建当前语言规范支持的语言集合，用于过滤非目标语言节点

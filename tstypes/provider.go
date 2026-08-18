@@ -73,7 +73,9 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	files := languageFiles(ctx, g, p.spec, repoPrefix, repoRoot)
 	if len(files) > 0 {
 		all := p.parseFiles(files)
-		p.enrichWithLock(ctx, g, all, res)
+		if err := p.enrichWithLock(ctx, g, all, res); err != nil {
+			return nil, err
+		}
 	}
 
 	res.DurationMs = time.Since(start).Milliseconds()
@@ -107,7 +109,9 @@ func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repo
 		return nil, err
 	}
 	if facts != nil {
-		p.enrichWithLock(ctx, g, []*fileFacts{facts}, res)
+		if err := p.enrichWithLock(ctx, g, []*fileFacts{facts}, res); err != nil {
+			return nil, err
+		}
 	}
 
 	res.DurationMs = time.Since(start).Milliseconds()

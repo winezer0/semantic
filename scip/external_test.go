@@ -211,7 +211,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	g := graph_memory.New()
 
 	symbol := "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo()."
-	nodeID := ensureExternalNode(context.Background(), g, symbol, "go", "scip-go")
+	nodeID, _ := ensureExternalNode(context.Background(), g, symbol, "go", "scip-go")
 
 	// Should return a non-empty node ID (unified ToNode format).
 	require.NotEmpty(t, nodeID, "external node ID must not be empty")
@@ -253,8 +253,8 @@ func TestEnsureExternalNode_Idempotent(t *testing.T) {
 	g := graph_memory.New()
 
 	symbol := "scip-python pypi requests 2.31.0 requests.Session.send()."
-	id1 := ensureExternalNode(context.Background(), g, symbol, "python", "scip-python")
-	id2 := ensureExternalNode(context.Background(), g, symbol, "python", "scip-python")
+	id1, _ := ensureExternalNode(context.Background(), g, symbol, "python", "scip-python")
+	id2, _ := ensureExternalNode(context.Background(), g, symbol, "python", "scip-python")
 
 	// Same symbol returns the same ID.
 	assert.Equal(t, id1, id2)
@@ -278,11 +278,11 @@ func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
 	g := graph_memory.New()
 
 	// Go external symbol.
-	goID := ensureExternalNode(context.Background(), g, "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", "go", "scip-go")
+	goID, _ := ensureExternalNode(context.Background(), g, "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", "go", "scip-go")
 	// Python external symbol.
-	pyID := ensureExternalNode(context.Background(), g, "scip-python pypi requests 2.31.0 requests.get().", "python", "scip-python")
+	pyID, _ := ensureExternalNode(context.Background(), g, "scip-python pypi requests 2.31.0 requests.get().", "python", "scip-python")
 	// TypeScript external symbol.
-	tsID := ensureExternalNode(context.Background(), g, "scip-typescript npm lodash 4.17.0 _.debounce().", "typescript", "scip-typescript")
+	tsID, _ := ensureExternalNode(context.Background(), g, "scip-typescript npm lodash 4.17.0 _.debounce().", "typescript", "scip-typescript")
 
 	// Their node IDs do not conflict with each other (using ToNode unified format).
 	goExpected := wantExternalNodeID(basetypes.KindFunction, "Foo", "github.com/foo/bar", "go")
@@ -307,9 +307,12 @@ func TestEnsureExternalNode_InvalidSymbolReturnsEmpty(t *testing.T) {
 	g := graph_memory.New()
 
 	// Invalid symbol returns empty string.
-	assert.Empty(t, ensureExternalNode(context.Background(), g, "", "go", "scip-go"))
-	assert.Empty(t, ensureExternalNode(context.Background(), g, "scip-go gomod", "go", "scip-go"))
-	assert.Empty(t, ensureExternalNode(context.Background(), g, "scip-go gomod pkg v1.0.0", "go", "scip-go"))
+	id, _ := ensureExternalNode(context.Background(), g, "", "go", "scip-go")
+	assert.Empty(t, id)
+	id, _ = ensureExternalNode(context.Background(), g, "scip-go gomod", "go", "scip-go")
+	assert.Empty(t, id)
+	id, _ = ensureExternalNode(context.Background(), g, "scip-go gomod pkg v1.0.0", "go", "scip-go")
+	assert.Empty(t, id)
 
 	// No nodes were created.
 	assert.Empty(t, testgraph.AllNodes(context.Background(), g))
@@ -319,7 +322,7 @@ func TestEnsureModuleNode(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 
-	mid := ensureModuleNode(context.Background(), g, "github.com/foo/bar", "go", "scip-go")
+	mid, _ := ensureModuleNode(context.Background(), g, "github.com/foo/bar", "go", "scip-go")
 	assert.Equal(t, wantModuleNodeID("go", "github.com/foo/bar"), mid)
 
 	node := testgraph.Node(context.Background(), g, mid)
@@ -337,8 +340,8 @@ func TestEnsureModuleNode_Idempotent(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 
-	mid1 := ensureModuleNode(context.Background(), g, "lodash", "typescript", "scip-typescript")
-	mid2 := ensureModuleNode(context.Background(), g, "lodash", "typescript", "scip-typescript")
+	mid1, _ := ensureModuleNode(context.Background(), g, "lodash", "typescript", "scip-typescript")
+	mid2, _ := ensureModuleNode(context.Background(), g, "lodash", "typescript", "scip-typescript")
 
 	assert.Equal(t, mid1, mid2)
 	assert.Len(t, testgraph.AllNodes(context.Background(), g), 1)
@@ -347,7 +350,8 @@ func TestEnsureModuleNode_Idempotent(t *testing.T) {
 func TestEnsureModuleNode_EmptyPathReturnsEmpty(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
-	assert.Empty(t, ensureModuleNode(context.Background(), g, "", "go", "scip-go"))
+	id, _ := ensureModuleNode(context.Background(), g, "", "go", "scip-go")
+	assert.Empty(t, id)
 	assert.Empty(t, testgraph.AllNodes(context.Background(), g))
 }
 
@@ -357,7 +361,7 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 	g := graph_memory.New()
 
 	// Java (Maven).
-	javaID := ensureExternalNode(context.Background(), g, "scip-java maven com.google.guava/guava 31.0.0 com.google.common.collect.ImmutableList.of().", "java", "scip-java")
+	javaID, _ := ensureExternalNode(context.Background(), g, "scip-java maven com.google.guava/guava 31.0.0 com.google.common.collect.ImmutableList.of().", "java", "scip-java")
 	javaExpected := wantExternalNodeID(basetypes.KindFunction, "of", "com.google.guava/guava", "java")
 	assert.Equal(t, javaExpected, javaID)
 
@@ -379,7 +383,7 @@ func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {
 	// kindForExternalSymbol falls back to KindFunction. This is a known limitation.
 	g := graph_memory.New()
 
-	nodeID := ensureExternalNode(context.Background(), g, "scip-python pypi flask 2.3.0 flask.Flask.", "python", "scip-python")
+	nodeID, _ := ensureExternalNode(context.Background(), g, "scip-python pypi flask 2.3.0 flask.Flask.", "python", "scip-python")
 	pyFlaskExpected := wantExternalNodeID(basetypes.KindFunction, "Flask", "flask", "python")
 	assert.Equal(t, pyFlaskExpected, nodeID)
 
@@ -394,7 +398,7 @@ func TestEnsureExternalNode_CSharpFieldHasTypeKind(t *testing.T) {
 	// C# properties/fields contain "#" symbols, should be inferred as KindType.
 	g := graph_memory.New()
 
-	nodeID := ensureExternalNode(context.Background(), g, "scip-dotnet nuget Newtonsoft.Json 13.0.0 Newtonsoft.Json.JsonSerializer#Settings.", "csharp", "scip-dotnet")
+	nodeID, _ := ensureExternalNode(context.Background(), g, "scip-dotnet nuget Newtonsoft.Json 13.0.0 Newtonsoft.Json.JsonSerializer#Settings.", "csharp", "scip-dotnet")
 	csharpExpected := wantExternalNodeID(basetypes.KindType, "Settings", "Newtonsoft.Json", "csharp")
 	assert.Equal(t, csharpExpected, nodeID)
 

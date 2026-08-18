@@ -2,12 +2,12 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -23,9 +23,9 @@ type enrichMetrics struct {
 }
 
 // applyImplementationLocations 将实现查询结果写入图。
-func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.ContextStore, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.ContextStore, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) error {
 	if locator == nil || iface == nil || result == nil {
-		return
+		return nil
 	}
 	lang := iface.Language
 	if lang == "" && len(p.languages) > 0 {
@@ -37,7 +37,10 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 		if implNode == nil {
 			continue
 		}
-		existing := enrich.FindMatchingEdge(ctx, g, implNode.ID, iface.ID, basetypes.EdgeImplements)
+		existing, err := enrich.FindMatchingEdge(ctx, g, implNode.ID, iface.ID, basetypes.EdgeImplements)
+		if err != nil {
+			return fmt.Errorf("find implementation edge: %w", err)
+		}
 		if existing != nil {
 			if existing.Confidence < 1.0 {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -64,6 +67,7 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 		enrich.AddSemanticEdge(ctx, g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 		result.EdgesAdded++
 	}
+	return nil
 }
 
 // applyReferenceLocations 将引用查询结果写入图。
@@ -80,9 +84,9 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 //	两个阶段独立处理，产生 calls + references 重复边。由于 calls 的语义精度高于
 //	references（调用?引用），若 (from, to) 之间已存在 EdgeCalls 边，则跳过
 //	冗余的 references 边。
-func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.ContextStore, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.ContextStore, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) error {
 	if caller == nil || edge == nil || target == nil || result == nil {
-		return
+		return nil
 	}
 	lang := target.Language
 	if lang == "" && len(p.languages) > 0 {
@@ -131,11 +135,19 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			refKind = basetypes.EdgeCalls
 		}
 		// 去重：若 (from, to) 已存在 EdgeCalls 边，则跳过 references 边
-		if refKind == basetypes.EdgeReferences &&
-			enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, basetypes.EdgeCalls) != nil {
-			continue
+		if refKind == basetypes.EdgeReferences {
+			callsEdge, err := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, basetypes.EdgeCalls)
+			if err != nil {
+				return fmt.Errorf("find calls edge: %w", err)
+			}
+			if callsEdge != nil {
+				continue
+			}
 		}
-		existing := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
+		existing, err := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
+		if err != nil {
+			return fmt.Errorf("find reference edge: %w", err)
+		}
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -154,7 +166,11 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
 		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
 		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
-		for _, e := range graphread.OutEdges(ctx, g, fromNode.ID) {
+		edges, err := g.GetOutEdgesContext(ctx, fromNode.ID)
+		if err != nil {
+			return fmt.Errorf("read reference edges: %w", err)
+		}
+		for _, e := range edges {
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
@@ -167,7 +183,10 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 				}
 			}
 		}
-		existing = enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
+		existing, err = enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
+		if err != nil {
+			return fmt.Errorf("recheck reference edge: %w", err)
+		}
 		if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
 			continue
 		}
@@ -209,6 +228,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		enrich.ConfirmEdgeInStore(ctx, g, edge, p.Name())
 		result.EdgesConfirmed++
 	}
+	return nil
 }
 
 // hierarchyCallLine 根据调用范围确定目标行号。
@@ -225,29 +245,43 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 
 // addOverrideEdges 批量生成子类方法指向父类同名方法的 EdgeOverrides 重写边。
 // 通过 EdgeMemberOf 反向查找父类所有方法，仅匹配同名方法。
-func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
+func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) error {
 	if child == nil || parent == nil || child.ID == parent.ID {
-		return
+		return nil
 	}
 	parentMethods := map[string]*basetypes.Node{}
-	for _, e := range graphread.InEdges(ctx, g, parent.ID) {
+	parentEdges, err := g.GetInEdgesContext(ctx, parent.ID)
+	if err != nil {
+		return fmt.Errorf("read parent member edges: %w", err)
+	}
+	for _, e := range parentEdges {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := graphread.Node(ctx, g, e.From)
+		m, err := g.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return fmt.Errorf("read parent method: %w", err)
+		}
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
 		parentMethods[m.Name] = m
 	}
 	if len(parentMethods) == 0 {
-		return
+		return nil
 	}
-	for _, e := range graphread.InEdges(ctx, g, child.ID) {
+	childEdges, err := g.GetInEdgesContext(ctx, child.ID)
+	if err != nil {
+		return fmt.Errorf("read child member edges: %w", err)
+	}
+	for _, e := range childEdges {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := graphread.Node(ctx, g, e.From)
+		m, err := g.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return fmt.Errorf("read child method: %w", err)
+		}
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -255,7 +289,10 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 		if !ok || pm.ID == m.ID {
 			continue
 		}
-		existing := enrich.FindMatchingEdge(ctx, g, m.ID, pm.ID, basetypes.EdgeOverrides)
+		existing, err := enrich.FindMatchingEdge(ctx, g, m.ID, pm.ID, basetypes.EdgeOverrides)
+		if err != nil {
+			return fmt.Errorf("find override edge: %w", err)
+		}
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(origin) {
 				enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, provider, origin)
@@ -270,4 +307,5 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 			result.EdgesAdded++
 		}
 	}
+	return nil
 }

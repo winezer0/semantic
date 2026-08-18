@@ -2,11 +2,11 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 )
 
@@ -19,9 +19,13 @@ type nodeLocator struct {
 // newNodeLocator 基于图创建节点定位器。
 // 仅索引已解析的真实节点（NODE:: 前缀），过滤 UNRS 占位符节点，
 // 避免后续匹配阶段将 UNRS 占位符当作有效的 from/to 目标返回。
-func newNodeLocator(ctx context.Context, g memstore.ContextStore, languages []string) *nodeLocator {
+func newNodeLocator(ctx context.Context, g memstore.ContextStore, languages []string) (*nodeLocator, error) {
 	idx := &nodeLocator{byFile: make(map[string][]*basetypes.Node), byFileName: make(map[string]map[string][]*basetypes.Node)}
-	for _, n := range graphread.AllNodes(ctx, g) {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read graph nodes: %w", err)
+	}
+	for _, n := range nodes {
 		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}
@@ -44,7 +48,7 @@ func newNodeLocator(ctx context.Context, g memstore.ContextStore, languages []st
 		}
 		nameIdx[n.Name] = append(nameIdx[n.Name], n)
 	}
-	return idx
+	return idx, nil
 }
 
 // matchLocation 将 LSP Location 匹配到图节点。

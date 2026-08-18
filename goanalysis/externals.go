@@ -2,11 +2,11 @@ package goanalysis
 
 import (
 	"context"
+	"fmt"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/graphread"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -75,47 +75,60 @@ func newExternalsAttribution(ctx context.Context, g memstore.ContextStore, roots
 // Returns empty string for built-in types/universe-scope objects (no Pkg) or unsupported obj types.
 //
 // Each external symbol gets an EdgeDependsOnModule edge pointing to its owning module node after creation.
-func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
+func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 	if obj == nil || obj.Pkg() == nil {
-		return ""
+		return "", nil
 	}
 	if id, ok := e.extByObj[obj]; ok {
-		return id
+		return id, nil
 	}
 
 	importPath := obj.Pkg().Path()
 	if importPath == "" {
-		return ""
+		return "", nil
 	}
 	pkg, ok := e.pkgByPath[importPath]
 	if !ok {
 		e.missingPkgInfo++
-		return ""
+		return "", nil
 	}
-	moduleID := e.ensureModuleNode(pkg)
+	moduleID, err := e.ensureModuleNode(pkg)
+	if err != nil {
+		return "", fmt.Errorf("ensure module node: %w", err)
+	}
 	if moduleID == "" {
-		return ""
+		return "", nil
 	}
 
 	kind := externalNodeKind(obj)
 	if kind == "" {
-		return ""
+		return "", nil
 	}
 
 	nodeID := externalNodeID(importPath, obj, pkg)
 	if nodeID == "" {
-		return ""
+		return "", nil
 	}
-	if existing := e.findExistingExternalNode(importPath, obj); existing != "" {
+	if existing, err := e.findExistingExternalNode(importPath, obj); err != nil {
+		return "", fmt.Errorf("find existing external node: %w", err)
+	} else if existing != "" {
 		e.extByObj[obj] = existing
-		e.ensureModuleEdge(existing, importPath, pkg, moduleID)
-		return existing
+		if err := e.ensureModuleEdge(existing, importPath, pkg, moduleID); err != nil {
+			return "", fmt.Errorf("ensure module edge: %w", err)
+		}
+		return existing, nil
 	}
 
-	if existing := graphread.Node(e.ctx, e.g, nodeID); existing == nil {
-		e.g.AddNodeContext(e.ctx, buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider))
+	existing, err := e.g.GetNodeContext(e.ctx, nodeID)
+	if err != nil {
+		return "", fmt.Errorf("read external node %q: %w", nodeID, err)
+	}
+	if existing == nil {
+		if err := e.g.AddNodeContext(e.ctx, buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider)); err != nil {
+			return "", fmt.Errorf("add external node: %w", err)
+		}
 		e.nodesAdded++
-		e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
+		if err := e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
 			From:            nodeID,
 			To:              moduleID,
 			Kind:            basetypes.EdgeDependsOnModule,
@@ -128,27 +141,37 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 			Meta: map[string]any{
 				basetypes.MetaSemanticSource: e.provider,
 			},
-		})
+		}); err != nil {
+			return "", fmt.Errorf("add external module edge: %w", err)
+		}
 		e.edgesAdded++
 		e.modulesLinked++
 	}
 	e.extByObj[obj] = nodeID
-	return nodeID
+	return nodeID, nil
 }
 
 // findExistingExternalNode reuses a parser/resolver-created external node in the
 // active repository scope. Without this lookup, semantic enrichment creates an
 // unscoped duplicate and rewrites edges away from the node used by the indexer.
-func (e *externalsAttribution) findExistingExternalNode(importPath string, obj types.Object) string {
+func (e *externalsAttribution) findExistingExternalNode(importPath string, obj types.Object) (string, error) {
 	kind := externalNodeKind(obj)
 	if kind == "" || obj == nil {
-		return ""
+		return "", nil
 	}
 	var candidates []*basetypes.Node
 	if e.repoPrefix != "" {
-		candidates = graphread.NodesByNameInRepo(e.ctx, e.g, obj.Name(), e.repoPrefix)
+		var err error
+		candidates, err = e.g.FindNodesByNameInRepoContext(e.ctx, obj.Name(), e.repoPrefix)
+		if err != nil {
+			return "", fmt.Errorf("find external nodes in repo: %w", err)
+		}
 	} else {
-		candidates = graphread.NodesByName(e.ctx, e.g, obj.Name())
+		var err error
+		candidates, err = e.g.FindNodesByNameContext(e.ctx, obj.Name())
+		if err != nil {
+			return "", fmt.Errorf("find external nodes: %w", err)
+		}
 	}
 	wantType := ""
 	if kind == basetypes.KindMethod {
@@ -163,15 +186,19 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 		if wantType != "" && node.TypeName != wantType {
 			continue
 		}
-		return node.ID
+		return node.ID, nil
 	}
-	return ""
+	return "", nil
 }
 
-func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *packages.Package, moduleID string) {
-	for _, edge := range graphread.OutEdges(e.ctx, e.g, nodeID) {
+func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *packages.Package, moduleID string) error {
+	edges, err := e.g.GetOutEdgesContext(e.ctx, nodeID)
+	if err != nil {
+		return fmt.Errorf("read module edges for %q: %w", nodeID, err)
+	}
+	for _, edge := range edges {
 		if edge != nil && edge.Kind == basetypes.EdgeDependsOnModule && edge.To == moduleID {
-			return
+			return nil
 		}
 	}
 	e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
@@ -182,4 +209,5 @@ func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *
 		Meta:   map[string]any{basetypes.MetaSemanticSource: e.provider},
 	})
 	e.edgesAdded++
+	return nil
 }

@@ -2,13 +2,13 @@ package semmgr
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
 )
@@ -43,7 +43,11 @@ func (m *Manager) EnrichAll(ctx context.Context, g memstore.ContextStore, roots 
 			continue
 		}
 
-		results = m.runEnrichForProvider(ctx, g, roots, lang, provider, results)
+		var err error
+		results, err = m.runEnrichForProvider(ctx, g, roots, lang, provider, results)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Finally execute supplemental semantic services (SupplementalProvider), which do not
@@ -57,7 +61,11 @@ func (m *Manager) EnrichAll(ctx context.Context, g memstore.ContextStore, roots 
 		if len(langs) == 0 {
 			continue
 		}
-		results = m.runEnrichForProvider(ctx, g, roots, langs[0], p, results)
+		var err error
+		results, err = m.runEnrichForProvider(ctx, g, roots, langs[0], p, results)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return results, nil
@@ -75,13 +83,17 @@ func (m *Manager) EnrichAllWithData(ctx context.Context, nodes []*basetypes.Node
 // and collects the results. Extracted as a standalone function so that both service types
 // (pre-registered built-in services and LSP-routed services) in EnrichAll reuse the same
 // logging and lastResults caching logic, eliminating duplicate code.
-func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextStore, roots map[string]string, lang string, provider semtypes.Provider, results []*semtypes.EnrichResult) []*semtypes.EnrichResult {
+func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextStore, roots map[string]string, lang string, provider semtypes.Provider, results []*semtypes.EnrichResult) ([]*semtypes.EnrichResult, error) {
 	// Iterate all pending repositories.
 	for repoName, repoRoot := range roots {
 		start := time.Now()
 
 		// Check if the repo root has graph nodes matching the provider's language; skip if not.
-		if !m.hasLanguageInRepo(ctx, g, provider, repoRoot) {
+		hasLanguage, err := m.hasLanguageInRepo(ctx, g, provider, repoRoot)
+		if err != nil {
+			return nil, fmt.Errorf("inspect repository language %q: %w", repoName, err)
+		}
+		if !hasLanguage {
 			m.logger.Debug("semantic enrichment skipped — no matching language files in repo",
 				zap.String("provider", provider.Name()),
 				zap.String("language", lang),
@@ -101,7 +113,6 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 		// Services implementing the RepoScopedProvider interface use this prefix to scope files
 		// and only process the current repository's source code.
 		var result *semtypes.EnrichResult
-		var err error
 		// Type-assert whether the service implements the multi-repo isolation interface RepoScopedProvider.
 		if rsp, ok := provider.(semtypes.RepoScopedProvider); ok {
 			result, err = rsp.EnrichRepo(ctx, g, repoName, repoRoot)
@@ -115,7 +126,7 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 				zap.String("language", lang),
 				zap.Error(err),
 			)
-			continue
+			return nil, fmt.Errorf("semantic enrichment failed for %q: %w", repoName, err)
 		}
 
 		if result != nil {
@@ -138,7 +149,7 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 			)
 		}
 	}
-	return results
+	return results, nil
 }
 
 // EnrichFile performs incremental semantic enrichment for a single file change
@@ -203,10 +214,10 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 // Used to quickly skip irrelevant repositories before semantic enrichment, avoiding unnecessary
 // SCIP/LSP subprocess spawning. Empty graph (zero nodes) is not filtered and left to the Provider
 // to decide.
-func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore, provider semtypes.Provider, repoRoot string) bool {
+func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore, provider semtypes.Provider, repoRoot string) (bool, error) {
 	providerLangs := provider.Languages()
 	if len(providerLangs) == 0 {
-		return false
+		return false, nil
 	}
 	langSet := make(map[string]bool, len(providerLangs))
 	for _, l := range providerLangs {
@@ -214,10 +225,13 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 	}
 
 	normRoot := filepath.Clean(repoRoot) + string(filepath.Separator)
-	nodes := graphread.AllNodes(ctx, g)
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read graph nodes: %w", err)
+	}
 	if len(nodes) == 0 {
 		// Empty graph: no node info to judge, let the Provider handle it.
-		return true
+		return true, nil
 	}
 	for _, n := range nodes {
 		if !langSet[strings.ToLower(n.Language)] {
@@ -230,7 +244,7 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 		}
 		cleaned := filepath.Clean(abs)
 		if strings.HasPrefix(cleaned, normRoot) {
-			return true
+			return true, nil
 		}
 		// Fallback: if FilePath is relative to repoRoot but contains ../ causing boundary escape,
 		// try joining the cleaned FilePath directly under normRoot.
@@ -248,10 +262,10 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 			if relClean != "" {
 				abs2 := filepath.Join(repoRoot, relClean)
 				if strings.HasPrefix(filepath.Clean(abs2), normRoot) {
-					return true
+					return true, nil
 				}
 			}
 		}
 	}
-	return false
+	return false, nil
 }

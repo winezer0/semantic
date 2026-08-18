@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
@@ -135,57 +136,63 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 }
 
 // FindMatchingEdge finds an existing edge between two nodes with the specified relationship type.
-func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	edges, _ := g.GetOutEdgesContext(ctx, from)
+func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from string, to string, kind basetypes.EdgeKind) (*basetypes.Edge, error) {
+	edges, err := g.GetOutEdgesContext(ctx, from)
+	if err != nil {
+		return nil, fmt.Errorf("read outgoing edges for %q: %w", from, err)
+	}
 	for _, e := range edges {
 		if e.To == to && e.Kind == kind {
-			return e
+			return e, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // FindEdgeByTarget finds any edge from the specified source to the target node (regardless of relationship type).
-func FindEdgeByTarget(ctx context.Context, g memstore.ContextStore, from, to string) *basetypes.Edge {
-	edges, _ := g.GetOutEdgesContext(ctx, from)
+func FindEdgeByTarget(ctx context.Context, g memstore.ContextStore, from, to string) (*basetypes.Edge, error) {
+	edges, err := g.GetOutEdgesContext(ctx, from)
+	if err != nil {
+		return nil, fmt.Errorf("read outgoing edges for %q: %w", from, err)
+	}
 	for _, e := range edges {
 		if e.To == to {
-			return e
+			return e, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // NodesByLanguage filters and returns all nodes in the code graph belonging to the specified language.
-func NodesByLanguage(ctx context.Context, g memstore.ContextStore, language string) []*basetypes.Node {
+func NodesByLanguage(ctx context.Context, g memstore.ContextStore, language string) ([]*basetypes.Node, error) {
 	var result []*basetypes.Node
 	nodes, err := g.AllNodesContext(ctx)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read all nodes: %w", err)
 	}
 	for _, n := range nodes {
 		if n.Language == language {
 			result = append(result, n)
 		}
 	}
-	return result
+	return result, nil
 }
 
 // EdgesByLanguage returns all edges whose source node belongs to the specified language.
-func EdgesByLanguage(ctx context.Context, g memstore.ContextStore, language string) []*basetypes.Edge {
+func EdgesByLanguage(ctx context.Context, g memstore.ContextStore, language string) ([]*basetypes.Edge, error) {
 	var result []*basetypes.Edge
 	edges, err := g.AllEdgesContext(ctx)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read all edges: %w", err)
 	}
 	for _, e := range edges {
 		fromNode, err := g.GetNodeContext(ctx, e.From)
 		if err != nil {
-			return nil
+			return nil, fmt.Errorf("read edge source node %q: %w", e.From, err)
 		}
 		if fromNode != nil && fromNode.Language == language {
 			result = append(result, e)
 		}
 	}
-	return result
+	return result, nil
 }

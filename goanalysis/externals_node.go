@@ -1,9 +1,8 @@
 package goanalysis
 
 import (
+	"fmt"
 	"go/types"
-
-	"github.com/winezer0/semantic/graphread"
 
 	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
@@ -200,19 +199,23 @@ func isMajorVersion(s string) bool {
 
 // ensureModuleNode creates a KindModule node for package pkg, returning the module node ID.
 // Standard library shares one module::go:stdlib node; module-cache packages get individual nodes; main module packages return "".
-func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
+func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, error) {
 	if pkg == nil {
-		return ""
+		return "", nil
 	}
 	importPath := pkg.PkgPath
 	if id, ok := e.moduleByPath[importPath]; ok {
-		return id
+		return id, nil
 	}
 
 	if pkg.Module == nil {
 		if !e.stdlibCreated {
-			if existing := graphread.Node(e.ctx, e.g, stdlibModuleID); existing == nil {
-				e.g.AddNodeContext(e.ctx, &basetypes.Node{
+			existing, err := e.g.GetNodeContext(e.ctx, stdlibModuleID)
+			if err != nil {
+				return "", fmt.Errorf("read stdlib module node: %w", err)
+			}
+			if existing == nil {
+				if err := e.g.AddNodeContext(e.ctx, &basetypes.Node{
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
 					Name:     basetypes.ModulePathStdlib,
@@ -226,18 +229,20 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 						basetypes.MetaModuleKind:     basetypes.ModuleKindStdlib,
 						basetypes.MetaSemanticSource: e.provider,
 					},
-				})
+				}); err != nil {
+					return "", fmt.Errorf("add stdlib module node: %w", err)
+				}
 				e.nodesAdded++
 			}
 			e.stdlibCreated = true
 		}
 		e.moduleByPath[importPath] = stdlibModuleID
-		return stdlibModuleID
+		return stdlibModuleID, nil
 	}
 
 	if pkg.Module.Main {
 		e.moduleByPath[importPath] = ""
-		return ""
+		return "", nil
 	}
 
 	mod := pkg.Module
@@ -245,7 +250,11 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 		mod = mod.Replace
 	}
 	moduleID := goModuleNodeID(mod.Path, mod.Version)
-	if existing := graphread.Node(e.ctx, e.g, moduleID); existing == nil {
+	existing, err := e.g.GetNodeContext(e.ctx, moduleID)
+	if err != nil {
+		return "", fmt.Errorf("read module node: %w", err)
+	}
+	if existing == nil {
 		meta := map[string]any{
 			"ecosystem":                  basetypes.LanguageGo,
 			"path":                       mod.Path,
@@ -258,7 +267,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 			meta[basetypes.MetaReplace] = mod.Path + "@" + mod.Version
 			meta[basetypes.MetaReplacedPath] = pkg.Module.Path
 		}
-		e.g.AddNodeContext(e.ctx, &basetypes.Node{
+		if err := e.g.AddNodeContext(e.ctx, &basetypes.Node{
 			ID:       moduleID,
 			Kind:     basetypes.KindModule,
 			Name:     shortModulePath(mod.Path),
@@ -266,9 +275,11 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 			Language: basetypes.LanguageGo,
 			Source:   basetypes.SourceDep,
 			Meta:     meta,
-		})
+		}); err != nil {
+			return "", fmt.Errorf("add module node: %w", err)
+		}
 		e.nodesAdded++
 	}
 	e.moduleByPath[importPath] = moduleID
-	return moduleID
+	return moduleID, nil
 }

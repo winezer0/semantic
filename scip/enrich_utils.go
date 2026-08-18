@@ -2,6 +2,7 @@ package scip
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,8 +56,11 @@ func extractTypeFromDocs(docs []string) string {
 }
 
 // findContainingNode finds the code node with the smallest scope (innermost) in the current file that contains the given line number.
-func findContainingNode(ctx context.Context, g memstore.ContextStore, filePath string, line int) *basetypes.Node {
-	nodes := graphread.FileNodes(ctx, g, filePath)
+func findContainingNode(ctx context.Context, g memstore.ContextStore, filePath string, line int) (*basetypes.Node, error) {
+	nodes, err := g.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil, fmt.Errorf("read file nodes: %w", err)
+	}
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
@@ -71,7 +75,7 @@ func findContainingNode(ctx context.Context, g memstore.ContextStore, filePath s
 			}
 		}
 	}
-	return best
+	return best, nil
 }
 
 // inferEdgeKind infers the semantic edge type based on the types of the source reference node and the target definition node.

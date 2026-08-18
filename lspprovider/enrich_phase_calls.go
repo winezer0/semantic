@@ -2,11 +2,11 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -36,18 +36,22 @@ import (
 //     方案B：检测目标是否有同名方法在更精准的类中 → 追加 dispatched_via 元数据标记
 //     方案C：外部分析时按 origin 级别过滤边（lsp_resolved 优先于 lsp_dispatch）
 //     当前默认采用 OriginLSPResolved，待方案A/B/C落定后按需调整。
-func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) bool {
+func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) (bool, error) {
 	// D9: 能力检查 — 不支持 callHierarchy 的 LSP 直接跳过，由 Definition 兜底处理
 	if !p.Supports("textDocument/prepareCallHierarchy") {
 		if p.logger != nil {
 			p.logger.Debug("LSP does not support callHierarchy, skipping phase",
 				zap.String("provider", p.Name()))
 		}
-		return false
+		return false, nil
 	}
 
 	edgesBefore := result.EdgesConfirmed + result.EdgesAdded
-	for _, n := range graphread.AllNodes(ctx, g) {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read call hierarchy nodes: %w", err)
+	}
+	for _, n := range nodes {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -69,18 +73,22 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 			calls, err := p.OutgoingCalls(absRoot, item)
 			if err == nil {
 				for _, c := range calls {
-					p.recordHierarchyCall(ctx, g, absRoot, loc, n, c.To, c.FromRanges, true, result)
+					if err := p.recordHierarchyCall(ctx, g, absRoot, loc, n, c.To, c.FromRanges, true, result); err != nil {
+						return false, err
+					}
 				}
 			}
 			incoming, err := p.IncomingCalls(absRoot, item)
 			if err == nil {
 				for _, ic := range incoming {
-					p.recordHierarchyCall(ctx, g, absRoot, loc, n, ic.From, ic.FromRanges, false, result)
+					if err := p.recordHierarchyCall(ctx, g, absRoot, loc, n, ic.From, ic.FromRanges, false, result); err != nil {
+						return false, err
+					}
 				}
 			}
 		}
 	}
-	return (result.EdgesConfirmed + result.EdgesAdded) > edgesBefore
+	return (result.EdgesConfirmed + result.EdgesAdded) > edgesBefore, nil
 }
 
 // recordHierarchyCall 将单次调用层级结果写入图。
@@ -89,33 +97,37 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 //   - 跳过接口类型节点：LSP call hierarchy 可能将方法所属的接口类型声明作为目标返回，
 //     但接口类型本身不可被调用（被调用的是接口上的方法），应过滤 KindInterface 目标
 //     以避免产生形如 RunByInterface --calls--> VulnRunner 的无效边。
-func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextStore, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
+func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextStore, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) error {
 	if loc == nil || n == nil || result == nil {
-		return
+		return nil
 	}
 	otherNode := loc.matchCallHierarchyItem(absRoot, other)
 	if otherNode == nil {
-		return
+		return nil
 	}
 	if otherNode.Kind == basetypes.KindInterface {
-		return
+		return nil
 	}
 	if n.Kind == basetypes.KindInterface {
-		return
+		return nil
 	}
 	from, to := n, otherNode
 	if !asOutgoing {
 		from, to = otherNode, n
 	}
 	if from.ID == to.ID {
-		return
+		return nil
+	}
+	outEdges, err := g.GetOutEdgesContext(ctx, from.ID)
+	if err != nil {
+		return fmt.Errorf("read call edges: %w", err)
 	}
 	if p.logger != nil {
 		p.logger.Debug("recordHierarchyCall",
 			zap.String("from", from.Name),
 			zap.String("to", to.Name),
 			zap.Bool("asOutgoing", asOutgoing),
-			zap.Int("fromOutEdges", len(graphread.OutEdges(ctx, g, from.ID))),
+			zap.Int("fromOutEdges", len(outEdges)),
 		)
 	}
 	// 解析策略层，为认领提供 ExpectedKinds 等 hint
@@ -125,20 +137,23 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	}
 	st := lspstrategy.Resolve(p.Name(), lang)
 	edgeLine := hierarchyCallLine(callRanges, from.StartLine)
-	existing := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, basetypes.EdgeCalls)
+	existing, err := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, basetypes.EdgeCalls)
+	if err != nil {
+		return fmt.Errorf("find call edge: %w", err)
+	}
 	if existing != nil {
 		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 		}
-		return
+		return nil
 	}
 
 	// 缺陷修复: 精确 ID 匹配失败后,尝试按 name 语义匹配 UNRS stub
 	// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
 	// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
 	toMeta := basetypes.ParseUnifiedNodeID(to.ID)
-	for _, e := range graphread.OutEdges(ctx, g, from.ID) {
+	for _, e := range outEdges {
 		if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
 			continue
 		}
@@ -152,7 +167,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 			result.SemanticUpgrades++
-			return
+			return nil
 		}
 	}
 
@@ -171,8 +186,9 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	if upgraded != nil {
 		enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 		result.EdgesConfirmed++
-		return
+		return nil
 	}
 	enrich.AddSemanticEdge(ctx, g, from.ID, to.ID, basetypes.EdgeCalls, from.FilePath, edgeLine, p.Name(), basetypes.OriginLSPResolved)
 	result.EdgesAdded++
+	return nil
 }

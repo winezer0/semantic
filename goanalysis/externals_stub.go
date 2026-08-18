@@ -1,9 +1,8 @@
 package goanalysis
 
 import (
+	"fmt"
 	"go/types"
-
-	"github.com/winezer0/semantic/graphread"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
@@ -16,45 +15,58 @@ import (
 //  2. Fuzzy/legacy match — match against a canonical unresolved target or legacy UNRS::*.Write pattern
 //
 // Returns the upgraded edge on success, nil otherwise.
-func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath string, obj types.Object, newTarget string, line int) *basetypes.Edge {
-	if edge := e.claimByExactStub(callerID, importPath, obj, newTarget); edge != nil {
-		return edge
+func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
+	if edge, err := e.claimByExactStub(callerID, importPath, obj, newTarget); err != nil {
+		return nil, fmt.Errorf("claim exact stub: %w", err)
+	} else if edge != nil {
+		return edge, nil
 	}
-	if edge := e.claimByLineAndName(callerID, obj, newTarget, line); edge != nil {
-		return edge
+	if edge, err := e.claimByLineAndName(callerID, obj, newTarget, line); err != nil {
+		return nil, fmt.Errorf("claim line stub: %w", err)
+	} else if edge != nil {
+		return edge, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // claimByExactStub matches the resolver's exact canonical stub target and upgrades it.
-func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) *basetypes.Edge {
+func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) (*basetypes.Edge, error) {
 	candidates := stubEdgeTargets(e.repoPrefix, importPath, obj)
 	for _, target := range candidates {
-		edge := enrich.FindEdgeByTarget(e.ctx, e.g, callerID, target)
+		edge, err := enrich.FindEdgeByTarget(e.ctx, e.g, callerID, target)
+		if err != nil {
+			return nil, fmt.Errorf("find stub edge: %w", err)
+		}
 		if edge == nil {
 			continue
 		}
 		oldTo := edge.To
 		edge.To = newTarget
-		e.g.ReindexEdgeContext(e.ctx, edge, oldTo)
+		if err := e.g.ReindexEdgeContext(e.ctx, edge, oldTo); err != nil {
+			return nil, fmt.Errorf("reindex claimed edge: %w", err)
+		}
 		enrich.ConfirmEdgeInStore(e.ctx, e.g, edge, e.provider)
 		e.edgesUpgraded++
-		return edge
+		return edge, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // claimByLineAndName matches stubs from the caller by line number and trailing name.
-func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Object, newTarget string, line int) *basetypes.Edge {
+func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
 	if line <= 0 {
-		return nil
+		return nil, nil
 	}
 	name := obj.Name()
 	if name == "" {
-		return nil
+		return nil, nil
 	}
 	expected := wantedEdgeKind(obj)
-	for _, edge := range graphread.OutEdges(e.ctx, e.g, callerID) {
+	edges, err := e.g.GetOutEdgesContext(e.ctx, callerID)
+	if err != nil {
+		return nil, fmt.Errorf("read caller edges: %w", err)
+	}
+	for _, edge := range edges {
 		if edge.Line != line {
 			continue
 		}
@@ -69,12 +81,14 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		}
 		oldTo := edge.To
 		edge.To = newTarget
-		e.g.ReindexEdgeContext(e.ctx, edge, oldTo)
+		if err := e.g.ReindexEdgeContext(e.ctx, edge, oldTo); err != nil {
+			return nil, fmt.Errorf("reindex claimed edge: %w", err)
+		}
 		enrich.ConfirmEdgeInStore(e.ctx, e.g, edge, e.provider)
 		e.edgesUpgraded++
-		return edge
+		return edge, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // wantedEdgeKind returns the expected EdgeKind for obj as determined by goanalysis.

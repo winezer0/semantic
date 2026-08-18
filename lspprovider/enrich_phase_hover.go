@@ -2,30 +2,34 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"go.uber.org/zap"
 )
 
 // enrichPhaseHover 执行悬停阶段：为 enrichable 节点补充 semantic_type 元数据。
 // 按文件分组并发处理，每个文件通过 AcquireDoc/ReleaseDoc 管理文档生命周期，文件内符号共享悬停并发池。
-func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore, absRoot string, metrics *enrichMetrics) {
+func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore, absRoot string, metrics *enrichMetrics) error {
 	// 筛选可增强且语言匹配的节点
 	var nodes []*basetypes.Node
-	for _, n := range graphread.AllNodes(ctx, g) {
+	nodesAll, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return fmt.Errorf("read hover nodes: %w", err)
+	}
+	for _, n := range nodesAll {
 		if isEnrichableNode(n) && p.languageMatches(n.Language) {
 			nodes = append(nodes, n)
 		}
 	}
 	fileList := collectFileTargets(nodes)
 	if len(fileList) == 0 {
-		return
+		return nil
 	}
 
 	fileSem := make(chan struct{}, p.maxParallel)
@@ -106,7 +110,9 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 	}
 	wg.Wait()
 	if len(stampedNodes) > 0 {
-		g.AddBatchContext(ctx, stampedNodes, nil)
+		if err := g.AddBatchContext(ctx, stampedNodes, nil); err != nil {
+			return fmt.Errorf("persist hover metadata: %w", err)
+		}
 	}
 
 	if p.logger != nil {
@@ -121,6 +127,7 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 			zap.String("first_node_file", firstNodeFile),
 		)
 	}
+	return nil
 }
 
 // extractTypeFromHover 从 LSP 悬停返回的 markdown 文本中提取纯净类型签名。

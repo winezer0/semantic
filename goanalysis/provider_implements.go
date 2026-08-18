@@ -2,17 +2,17 @@ package goanalysis
 
 import (
 	"context"
+	"fmt"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"golang.org/x/tools/go/packages"
 )
 
 // enrichImplements uses go/types type information to confirm existing EdgeImplements edges.
-func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) int {
+func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) (int, error) {
 	confirmed := 0
 
 	// Collect interface types from all loaded packages.
@@ -26,8 +26,15 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 	}
 
 	// Iterate existing EdgeImplements edges, confirm those with confidence < 1.0.
-	for e := range graphread.EdgesByKind(ctx, g, basetypes.EdgeImplements) {
-		fromNode := graphread.Node(ctx, g, e.From)
+	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImplements)
+	if err != nil {
+		return 0, fmt.Errorf("read implements edges: %w", err)
+	}
+	for _, e := range edges {
+		fromNode, err := g.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return 0, fmt.Errorf("read implements source node: %w", err)
+		}
 		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
@@ -41,11 +48,11 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 		}
 	}
 
-	return confirmed
+	return confirmed, nil
 }
 
 // addMissingImplements uses go/types to discover interface implementations that tree-sitter failed to identify.
-func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
+func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) (int, error) {
 	added := 0
 
 	// Collect interface types and concrete types.
@@ -82,9 +89,15 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 			}
 			// Check both T and *T.
 			if types.Implements(c.typ, i.iface) || types.Implements(types.NewPointer(c.typ), i.iface) {
-				existing := enrich.FindMatchingEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
+				existing, err := enrich.FindMatchingEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
+				if err != nil {
+					return 0, fmt.Errorf("find implements edge: %w", err)
+				}
 				if existing == nil {
-					cNode := graphread.Node(ctx, g, c.nodeID)
+					cNode, err := g.GetNodeContext(ctx, c.nodeID)
+					if err != nil {
+						return 0, fmt.Errorf("read concrete node: %w", err)
+					}
 					if cNode != nil {
 						if edge := enrich.AddSemanticEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
 							cNode.FilePath, cNode.StartLine, p.Name(), basetypes.OriginLSPDispatch); edge != nil {
@@ -96,5 +109,5 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 		}
 	}
 
-	return added
+	return added, nil
 }

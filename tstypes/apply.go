@@ -2,6 +2,7 @@ package tstypes
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	"github.com/winezer0/parser/basetypes"
@@ -37,7 +38,7 @@ func (a *applier) supertypeKinds() map[basetypes.NodeKind]bool {
 
 // buildIndex 根据单文件解析事实 facts 构建当前文件的快速查询索引 fileIndex，
 // 用于后续匹配继承关系、导入别名、类型节点、函数/方法节点，提升关联匹配效率。
-func (a *applier) buildIndex(facts *fileFacts) *fileIndex {
+func (a *applier) buildIndex(facts *fileFacts) (*fileIndex, error) {
 	idx := &fileIndex{
 		facts:   facts,
 		imports: make(map[string]string, len(facts.imports)),
@@ -53,7 +54,10 @@ func (a *applier) buildIndex(facts *fileFacts) *fileIndex {
 			idx.imports[imp.Local] = imp.Path
 		}
 	}
-	nodes, _ := a.g.GetFileNodesContext(a.ctx, facts.file)
+	nodes, err := a.g.GetFileNodesContext(a.ctx, facts.file)
+	if err != nil {
+		return nil, fmt.Errorf("read file nodes %q: %w", facts.file, err)
+	}
 	for _, n := range nodes {
 		if receiverTypeKinds[n.Kind] {
 			if _, dup := idx.types[n.Name]; !dup {
@@ -69,21 +73,27 @@ func (a *applier) buildIndex(facts *fileFacts) *fileIndex {
 			idx.funcs = append(idx.funcs, n)
 		}
 	}
-	return idx
+	return idx, nil
 }
 
 // applyAll 批量将全部文件的AST解析事实落地写入图存储，整体分为三大有序执行阶段：
 // 1. supers（继承关系）→ 2. metas（元数据）→ 3. calls（调用关系）。
 // 严格顺序约束：调用解析需要依赖继承关系和类型元数据。
-func (a *applier) applyAll(all []*fileFacts, res *semtypes.EnrichResult) {
+func (a *applier) applyAll(all []*fileFacts, res *semtypes.EnrichResult) error {
 	sort.Slice(all, func(i, j int) bool { return all[i].file < all[j].file })
 	idxs := make([]*fileIndex, len(all))
 	for i, facts := range all {
-		idxs[i] = a.buildIndex(facts)
+		idx, err := a.buildIndex(facts)
+		if err != nil {
+			return err
+		}
+		idxs[i] = idx
 	}
 	for i, facts := range all {
 		for _, sf := range facts.supers {
-			a.applySuper(idxs[i], sf, res)
+			if err := a.applySuper(idxs[i], sf, res); err != nil {
+				return err
+			}
 		}
 	}
 	for i, facts := range all {
@@ -93,9 +103,12 @@ func (a *applier) applyAll(all []*fileFacts, res *semtypes.EnrichResult) {
 	}
 	for i, facts := range all {
 		for _, cf := range facts.calls {
-			a.applyCall(idxs[i], cf, res)
+			if err := a.applyCall(idxs[i], cf, res); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 // flush 将缓存的修改节点批量提交至图存储；
@@ -114,29 +127,38 @@ func (a *applier) flush() {
 // --- 调用关系落地处理模块 ------------------------------------------------
 
 // applyCall 处理单条函数调用事实，解析调用接收者类型、查找目标方法，成功匹配后创建/更新调用关联边
-func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichResult) {
+func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichResult) error {
 	recvType := cf.recvType
 	if recvType == "" && cf.recvPendingCallee != "" {
 		recvType = a.callableReturnType(idx, cf.recvPendingCallee)
 	}
 	var typeNode *basetypes.Node
 	if recvType != "" {
-		typeNode = a.resolveTypeNode(idx, recvType)
+		var err error
+		typeNode, err = a.resolveTypeNode(idx, recvType)
+		if err != nil {
+			return err
+		}
 	} else if cf.recvIdent != "" {
-		typeNode = a.resolveTypeNode(idx, cf.recvIdent)
+		var err error
+		typeNode, err = a.resolveTypeNode(idx, cf.recvIdent)
+		if err != nil {
+			return err
+		}
 	}
 	if typeNode == nil {
-		return
+		return nil
 	}
 	target := a.methodOn(typeNode, cf.method, 0)
 	if target == nil {
-		return
+		return nil
 	}
 	caller := idx.enclosingCallable(cf.line)
 	if caller == nil || caller.ID == target.ID {
-		return
+		return nil
 	}
 	a.upgradeOrCreateCall(caller, target, cf, idx.facts.file, res)
+	return nil
 }
 
 // upgradeOrCreateCall 根据AST解析结果落地调用关联边。三段式策略：
@@ -182,14 +204,17 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 // --- 父类/父接口继承关系 ------------------------------------------------
 
 // applySuper 处理单条继承/实现语义事实，生成或更新类型与父类型之间的extends/implements关联边
-func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichResult) {
+func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichResult) error {
 	typeNode, ok := idx.superTypes[sf.typeName]
 	if !ok {
-		return
+		return nil
 	}
-	superNode := a.resolveSuperNode(idx, sf.superName)
+	superNode, err := a.resolveSuperNode(idx, sf.superName)
+	if err != nil {
+		return err
+	}
 	if superNode == nil || superNode.ID == typeNode.ID {
-		return
+		return nil
 	}
 	kind := sf.kind
 	if kind == "" {
@@ -205,7 +230,7 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			if a.confirmAST(e) {
 				res.EdgesConfirmed++
 			}
-			return
+			return nil
 		}
 	}
 	// 第二遍：查找可 retarget 的现有 extends/implements 边。
@@ -226,16 +251,17 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			a.g.ReindexEdgeContext(a.ctx, e, oldTo)
 			a.confirmAST(e)
 			res.EdgesConfirmed++
-			return
+			return nil
 		}
 		// 边类型自身发生变化（C# base list场景）：删除旧边，新建正确类型的边
 		a.g.RemoveEdgeContext(a.ctx, e.From, e.To, e.Kind)
 		a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
 		res.EdgesAdded++
-		return
+		return nil
 	}
 	a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
 	res.EdgesAdded++
+	return nil
 }
 
 // isUnresolvableStub 判断边目标是否为无法通过名称匹配的 stub：

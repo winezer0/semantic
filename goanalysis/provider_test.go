@@ -151,19 +151,19 @@ func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
 	})
 
 	pos := token.Position{Filename: "/repo/main.go", Line: 17}
-	got := findContainingFunc(context.Background(), g, "/repo", pos)
+	got, _ := findContainingFunc(context.Background(), g, "/repo", pos)
 	require.NotNil(t, got)
 	assert.Equal(t, "main.go::Inner", got.ID)
 
 	// Line 25 is inside Outer only.
 	pos.Line = 25
-	got = findContainingFunc(context.Background(), g, "/repo", pos)
+	got, _ = findContainingFunc(context.Background(), g, "/repo", pos)
 	require.NotNil(t, got)
 	assert.Equal(t, "main.go::Outer", got.ID)
 
 	// Line 5 is in neither.
 	pos.Line = 5
-	got = findContainingFunc(context.Background(), g, "/repo", pos)
+	got, _ = findContainingFunc(context.Background(), g, "/repo", pos)
 	assert.Nil(t, got)
 }
 

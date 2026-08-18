@@ -2,16 +2,20 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 )
 
 // enrichPhaseImpl 执行实现关系查询阶段：遍历所有接口类型节点，查询 LSP implementations 并写入 implements 边。
-func (p *Provider) enrichPhaseImpl(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
-	for _, n := range graphread.AllNodes(ctx, g) {
+func (p *Provider) enrichPhaseImpl(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return fmt.Errorf("read interface nodes: %w", err)
+	}
+	for _, n := range nodes {
 		if n == nil || n.Kind != basetypes.KindInterface || !p.languageMatches(n.Language) {
 			continue
 		}
@@ -26,6 +30,9 @@ func (p *Provider) enrichPhaseImpl(ctx context.Context, g memstore.ContextStore,
 		if err != nil || len(impls) == 0 {
 			continue
 		}
-		p.applyImplementationLocations(ctx, g, absRoot, loc, n, impls, result)
+		if err := p.applyImplementationLocations(ctx, g, absRoot, loc, n, impls, result); err != nil {
+			return fmt.Errorf("apply implementation locations: %w", err)
+		}
 	}
+	return nil
 }

@@ -162,7 +162,7 @@ func TestEnrichFromIndex(t *testing.T) {
 		},
 	}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	// Verify: Foo covered by SCIP (definition + type), Bar covered by SCIP (definition).
 	require.Equal(t, 2, result.SymbolsCovered, "Foo and Bar definitions must be covered")
@@ -210,7 +210,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	// Definitions must still be mapped (coverage stats).
 	require.Equal(t, 2, result.SymbolsCovered, "definitions must still be mapped")
@@ -250,7 +250,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered, "both function definitions must be covered")
 	require.Equal(t, 1, result.EdgesConfirmed, "the INFERRED calls edge must be confirmed")
@@ -299,7 +299,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "implements edge must be added")
@@ -342,7 +342,7 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 0, result.EdgesConfirmed, "no existing edge to confirm")
@@ -418,7 +418,7 @@ func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "calls edge must be added based on SymbolRoles_Call")
@@ -452,7 +452,7 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "references edge must be added based on SymbolRoles_Type")
@@ -485,7 +485,7 @@ func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "implements edge must be added based on SymbolRoles_Implementation")
@@ -519,7 +519,7 @@ func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 		},
 	}}}
 
-	result := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
+	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "interface method declaration occurrence should still produce calls edge")

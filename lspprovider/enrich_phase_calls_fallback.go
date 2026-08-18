@@ -2,11 +2,11 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
 )
@@ -18,21 +18,28 @@ import (
 // 遍历所有 function/method 节点的 outgoing 低置信度 calls 边（来自 AST 阶段的 stub），
 // 通过 definition 查询定位目标定义位置，将 stub 边升级为精确的 calls 边。
 // 如果 AST 阶段未生成 stub 边，则跳过（无从降级查询）。
-func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Call definition fallback started", "provider", p.Name())
 	}
 
 	// 收集所有需要降级查询的 calls 未决边
 	var targets []enrichTarget
-	for _, e := range graphread.AllEdges(ctx, g) {
+	edges, err := g.AllEdgesContext(ctx)
+	if err != nil {
+		return fmt.Errorf("read unresolved call edges: %w", err)
+	}
+	for _, e := range edges {
 		if e == nil || e.Kind != basetypes.EdgeCalls || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := graphread.Node(ctx, g, e.From)
+		fromNode, err := g.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return fmt.Errorf("read call source node: %w", err)
+		}
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}
@@ -47,7 +54,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		if p.logger != nil {
 			p.logger.Debug("call definition fallback: no unresolved calls edges found")
 		}
-		return
+		return nil
 	}
 
 	for _, t := range targets {
@@ -88,7 +95,10 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
 
 			// 添加新的精确边
-			existing := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
+			existing, err := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
+			if err != nil {
+				return fmt.Errorf("find fallback call edge: %w", err)
+			}
 			if existing != nil {
 				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -132,4 +142,5 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			"added", result.EdgesAdded,
 		)
 	}
+	return nil
 }

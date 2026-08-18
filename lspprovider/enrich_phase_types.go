@@ -2,11 +2,11 @@ package lspprovider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -14,16 +14,20 @@ import (
 )
 
 // enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 和 overrides 边。
-func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
 	// D9: 能力检查 — 不支持 typeHierarchy 的 LSP 直接跳过
 	if !p.Supports("textDocument/prepareTypeHierarchy") {
 		if p.logger != nil {
 			p.logger.Debug("LSP does not support typeHierarchy, skipping phase",
 				zap.String("provider", p.Name()))
 		}
-		return
+		return nil
 	}
-	for _, n := range graphread.AllNodes(ctx, g) {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return fmt.Errorf("read type hierarchy nodes: %w", err)
+	}
+	for _, n := range nodes {
 		if n.Kind != basetypes.KindType && n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -44,31 +48,36 @@ func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.Cont
 		for _, item := range items {
 			supers, _ := p.Supertypes(absRoot, item)
 			for _, s := range supers {
-				p.linkTypeHierarchy(ctx, g, absRoot, loc, n, s, true, result)
+				if err := p.linkTypeHierarchy(ctx, g, absRoot, loc, n, s, true, result); err != nil {
+					return err
+				}
 			}
 			subs, _ := p.Subtypes(absRoot, item)
 			for _, s := range subs {
-				p.linkTypeHierarchy(ctx, g, absRoot, loc, n, s, false, result)
+				if err := p.linkTypeHierarchy(ctx, g, absRoot, loc, n, s, false, result); err != nil {
+					return err
+				}
 			}
 		}
 	}
+	return nil
 }
 
 // linkTypeHierarchy 将单次类型层级结果写入图。
-func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStore, absRoot string, loc *nodeLocator, cur *basetypes.Node, other lspclient.TypeHierarchyItem, asSupertype bool, result *semtypes.EnrichResult) {
+func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStore, absRoot string, loc *nodeLocator, cur *basetypes.Node, other lspclient.TypeHierarchyItem, asSupertype bool, result *semtypes.EnrichResult) error {
 	if loc == nil || cur == nil || result == nil {
-		return
+		return nil
 	}
 	otherNode := loc.matchTypeHierarchyItem(absRoot, other)
 	if otherNode == nil {
-		return
+		return nil
 	}
 	from, to := cur, otherNode
 	if !asSupertype {
 		from, to = otherNode, cur
 	}
 	if from.ID == to.ID {
-		return
+		return nil
 	}
 	// 通过策略层确定类型层级关系的边类型（extends/implements）
 	lang := cur.Language
@@ -82,7 +91,10 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 		FromNode:     from,
 		ToNode:       to,
 	})
-	existing := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, kind)
+	existing, err := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, kind)
+	if err != nil {
+		return fmt.Errorf("find type relation edge: %w", err)
+	}
 	if existing != nil {
 		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
@@ -108,5 +120,8 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 			result.EdgesAdded++
 		}
 	}
-	addOverrideEdges(ctx, g, from, to, p.Name(), basetypes.OriginLSPDispatch, result)
+	if err := addOverrideEdges(ctx, g, from, to, p.Name(), basetypes.OriginLSPDispatch, result); err != nil {
+		return fmt.Errorf("add override edges: %w", err)
+	}
+	return nil
 }

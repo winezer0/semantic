@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -12,13 +13,16 @@ import (
 // MatchNodeByFileLine matches a Gortex code node by file path + line number.
 // Core matching logic for SCIP and LSP semantic resolution results.
 // Priority: find the innermost node (most precise symbol) that contains the line and has the smallest range.
-func MatchNodeByFileLine(ctx context.Context, g memstore.ContextStore, filePath string, line int) *basetypes.Node {
+func MatchNodeByFileLine(ctx context.Context, g memstore.ContextStore, filePath string, line int) (*basetypes.Node, error) {
 	return MatchNodeByFileLineAndKinds(ctx, g, filePath, line, nil)
 }
 
 // MatchNodeByFileLineAndKinds matches a Gortex code node by file path, line number, and expected node kinds.
-func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, filePath string, line int, expectedKinds []basetypes.NodeKind) *basetypes.Node {
-	nodes, _ := g.GetFileNodesContext(ctx, filePath)
+func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, filePath string, line int, expectedKinds []basetypes.NodeKind) (*basetypes.Node, error) {
+	nodes, err := g.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil, fmt.Errorf("read file nodes %q: %w", filePath, err)
+	}
 
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
@@ -38,7 +42,7 @@ func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, f
 		}
 	}
 	if best != nil {
-		return best
+		return best, nil
 	}
 
 	bestDist := int(^uint(0) >> 1)
@@ -63,9 +67,9 @@ func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, f
 		}
 	}
 	if bestDist <= 2 {
-		return best
+		return best, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // IsExpectedKind checks whether the node kind is in the expected kinds list.
@@ -83,20 +87,22 @@ func IsExpectedKind(k basetypes.NodeKind, expectedKinds []basetypes.NodeKind) bo
 }
 
 // MatchNodeByQualName matches a Gortex node by fully qualified name (pkg.class.function).
-func MatchNodeByQualName(ctx context.Context, g memstore.ContextStore, qualName string) *basetypes.Node {
-	node, _ := g.GetNodeByQualNameContext(ctx, qualName)
-	return node
+func MatchNodeByQualName(ctx context.Context, g memstore.ContextStore, qualName string) (*basetypes.Node, error) {
+	return g.GetNodeByQualNameContext(ctx, qualName)
 }
 
 // MatchNodeByNameInFile matches a node by short name within a specific file.
-func MatchNodeByNameInFile(ctx context.Context, g memstore.ContextStore, name, filePath string) *basetypes.Node {
-	nodes, _ := g.GetFileNodesContext(ctx, filePath)
+func MatchNodeByNameInFile(ctx context.Context, g memstore.ContextStore, name, filePath string) (*basetypes.Node, error) {
+	nodes, err := g.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil, fmt.Errorf("read file nodes %q: %w", filePath, err)
+	}
 	for _, n := range nodes {
 		if n.Name == name {
-			return n
+			return n, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // NormalizeFilePath converts an absolute path to a relative path from the repo root.
