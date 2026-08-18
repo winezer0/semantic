@@ -13,7 +13,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semmgr"
 )
 
@@ -164,8 +163,12 @@ type edgeMatch struct {
 	Kind     basetypes.EdgeKind
 }
 
-func findEdge(store memstore.ContextStore, m edgeMatch) *basetypes.Edge {
-	for _, e := range graphread.AllEdges(context.Background(), store) {
+func findEdge(store memstore.ContextStore, m edgeMatch) (*basetypes.Edge, error) {
+	edges, err := store.AllEdgesContext(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range edges {
 		if e == nil || e.Kind != m.Kind {
 			continue
 		}
@@ -183,14 +186,18 @@ func findEdge(store memstore.ContextStore, m edgeMatch) *basetypes.Edge {
 		if m.ToKind != "" && tn.NodeKind != m.ToKind {
 			continue
 		}
-		return e
+		return e, nil
 	}
-	return nil
+	return nil, nil
 }
 
 func assertEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	t.Helper()
-	if findEdge(store, m) == nil {
+	e, err := findEdge(store, m)
+	if err != nil {
+		t.Fatalf("read graph edges: %v", err)
+	}
+	if e == nil {
 		t.Errorf("edge not found: %s(%s) --%s--> %s(%s)",
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
 	}
@@ -198,7 +205,11 @@ func assertEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 
 func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	t.Helper()
-	if findEdge(store, m) == nil {
+	e, err := findEdge(store, m)
+	if err != nil {
+		t.Fatalf("read graph edges: %v", err)
+	}
+	if e == nil {
 		t.Skipf("LSP did not produce expected edge: %s(%s) --%s--> %s(%s)",
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
 	}
@@ -215,7 +226,11 @@ func assertExternalSymbolEdge(t *testing.T, store memstore.ContextStore,
 	pkgName, typeName, method, expectedPrefix string) {
 
 	t.Helper()
-	for _, e := range graphread.AllEdges(context.Background(), store) {
+	edges, err := store.AllEdgesContext(context.Background())
+	if err != nil {
+		t.Fatalf("read graph edges: %v", err)
+	}
+	for _, e := range edges {
 		if e == nil || string(e.Kind) != kind {
 			continue
 		}

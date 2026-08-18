@@ -132,7 +132,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if node == nil {
 				symName := st.ExtractSymbolName(occ.Symbol)
 				if symName != "" {
-					node = matchNodeByNameAndKinds(ctx, g, symName, relPath, expectedKinds)
+					node, err = matchNodeByNameAndKinds(ctx, g, symName, relPath, expectedKinds)
+					if err != nil {
+						return nil, fmt.Errorf("match definition node by name: %w", err)
+					}
 				}
 			}
 			if node != nil {
@@ -229,7 +232,9 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 					continue
 				}
 			}
-			if existing := claimSCIPEdge(ctx, g, refNode.ID, defNodeID, refLine, p.Name()); existing != nil {
+			if existing, err := claimSCIPEdge(ctx, g, refNode.ID, defNodeID, refLine, p.Name()); err != nil {
+				return nil, fmt.Errorf("claim SCIP edge: %w", err)
+			} else if existing != nil {
 				result.EdgesConfirmed++
 				continue
 			}

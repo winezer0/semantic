@@ -364,7 +364,8 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 		Line: 8, Confidence: 0.7,
 	})
 
-	result := claimSCIPEdge(context.Background(), g, "from", "to", 7, "scip-go")
+	result, err := claimSCIPEdge(context.Background(), g, "from", "to", 7, "scip-go")
+	require.NoError(t, err)
 	assert.Nil(t, result, "should not claim edge with different line")
 
 	edges := testgraph.OutEdges(context.Background(), g, "from")
@@ -385,7 +386,8 @@ func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 		Line: 8, Confidence: 0.7,
 	})
 
-	result := claimSCIPEdge(context.Background(), g, "from", "ext::go:pkg::Foo", 8, "scip-go")
+	result, err := claimSCIPEdge(context.Background(), g, "from", "ext::go:pkg::Foo", 8, "scip-go")
+	require.NoError(t, err)
 	assert.Nil(t, result, "ambiguous top-score candidates should not be claimed")
 
 	edges := testgraph.OutEdges(context.Background(), g, "from")
