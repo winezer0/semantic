@@ -37,3 +37,4 @@ go.work.sum
 /testdata-semantic/reports
 /testdata/cs/obj
 /testdata/rust/target
+/testdata-parser/reports
