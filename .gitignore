@@ -33,7 +33,7 @@ go.work.sum
 /.idea
 /.omo
 /testdata-parser-old
-/testdata-parser/reports-gopls
-/testdata-parser/reports
+/testdata-semantic/reports-gopls
+/testdata-semantic/reports
 /testdata/cs/obj
 /testdata/rust/target
