@@ -120,8 +120,5 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 			result.EdgesAdded++
 		}
 	}
-	if err := addOverrideEdges(ctx, g, from, to, p.Name(), basetypes.OriginLSPDispatch, result); err != nil {
-		return fmt.Errorf("add override edges: %w", err)
-	}
 	return nil
 }
