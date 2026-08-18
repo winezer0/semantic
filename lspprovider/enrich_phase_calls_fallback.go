@@ -24,14 +24,14 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 
 	// 收集所有需要降级查询的 calls 未决边
 	var targets []enrichTarget
-	for _, e := range memstore.MustReadAllEdges(context.Background(), g) {
+	for _, e := range memstore.MustReadAllEdges(ctx, g) {
 		if e == nil || e.Kind != basetypes.EdgeCalls || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
+		fromNode := memstore.MustReadNode(ctx, g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}
@@ -87,7 +87,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
 
 			// 添加新的精确边
-			existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
+			existing := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
 			if existing != nil {
 				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())

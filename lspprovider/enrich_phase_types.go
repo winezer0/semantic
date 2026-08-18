@@ -22,7 +22,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.Cont
 		}
 		return
 	}
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n.Kind != basetypes.KindType && n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -81,7 +81,7 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 		FromNode:     from,
 		ToNode:       to,
 	})
-	existing := enrich.FindMatchingEdge(g, from.ID, to.ID, kind)
+	existing := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, kind)
 	if existing != nil {
 		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)

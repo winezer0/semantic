@@ -17,7 +17,7 @@ import (
 func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore, absRoot string, metrics *enrichMetrics) {
 	// 筛选可增强且语言匹配的节点
 	var nodes []*basetypes.Node
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if isEnrichableNode(n) && p.languageMatches(n.Language) {
 			nodes = append(nodes, n)
 		}

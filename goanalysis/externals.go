@@ -111,7 +111,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 		return existing
 	}
 
-	if existing := memstore.MustReadNode(context.Background(), e.g, nodeID); existing == nil {
+	if existing := memstore.MustReadNode(e.ctx, e.g, nodeID); existing == nil {
 		e.g.AddNodeContext(e.ctx, buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider))
 		e.nodesAdded++
 		e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
@@ -145,9 +145,9 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 	}
 	var candidates []*basetypes.Node
 	if e.repoPrefix != "" {
-		candidates = memstore.MustReadNodesByNameInRepo(context.Background(), e.g, obj.Name(), e.repoPrefix)
+		candidates = memstore.MustReadNodesByNameInRepo(e.ctx, e.g, obj.Name(), e.repoPrefix)
 	} else {
-		candidates = memstore.MustReadNodesByName(context.Background(), e.g, obj.Name())
+		candidates = memstore.MustReadNodesByName(e.ctx, e.g, obj.Name())
 	}
 	wantType := ""
 	if kind == basetypes.KindMethod {
@@ -168,7 +168,7 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 }
 
 func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *packages.Package, moduleID string) {
-	for _, edge := range memstore.MustReadOutEdges(context.Background(), e.g, nodeID) {
+	for _, edge := range memstore.MustReadOutEdges(e.ctx, e.g, nodeID) {
 		if edge != nil && edge.Kind == basetypes.EdgeDependsOnModule && edge.To == moduleID {
 			return
 		}

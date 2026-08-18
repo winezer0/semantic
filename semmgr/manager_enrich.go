@@ -213,7 +213,7 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 	}
 
 	normRoot := filepath.Clean(repoRoot) + string(filepath.Separator)
-	nodes := memstore.MustReadAllNodes(context.Background(), g)
+	nodes := memstore.MustReadAllNodes(ctx, g)
 	if len(nodes) == 0 {
 		// Empty graph: no node info to judge, let the Provider handle it.
 		return true

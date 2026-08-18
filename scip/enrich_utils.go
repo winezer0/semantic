@@ -185,17 +185,17 @@ func claimSCIPEdge(ctx context.Context, g memstore.ContextStore, fromID, toID st
 // 3. Only confirms when there is a unique top-score candidate; otherwise returns nil for the caller to add a new edge.
 func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, toID string, line int, provider string, kinds []basetypes.EdgeKind) *basetypes.Edge {
 	resolvedSymbol := extractNodeIDSymbol(toID)
-	targetKind := nodeKindFromID(g, toID)
+	targetKind := nodeKindFromID(ctx, g, toID)
 	var best *basetypes.Edge
 	bestScore := 0
 	bestCount := 0
 
-	for _, edge := range memstore.MustReadOutEdges(context.Background(), g, fromID) {
+	for _, edge := range memstore.MustReadOutEdges(ctx, g, fromID) {
 		if len(kinds) > 0 && !edgeKindAllowed(edge.Kind, kinds) {
 			continue
 		}
 
-		score := scoreSCIPEdgeCandidate(g, edge, toID, line, resolvedSymbol, targetKind)
+		score := scoreSCIPEdgeCandidate(ctx, g, edge, toID, line, resolvedSymbol, targetKind)
 		if score == 0 {
 			continue
 		}
@@ -225,13 +225,13 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 
 // scoreSCIPEdgeCandidate scores a claim candidate edge.
 // Higher scores indicate a greater likelihood that this edge corresponds to the parser pre-generated edge for the current SCIP relationship.
-func scoreSCIPEdgeCandidate(g memstore.ContextStore, edge *basetypes.Edge, toID string, line int, resolvedSymbol string, targetKind basetypes.NodeKind) int {
+func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge, toID string, line int, resolvedSymbol string, targetKind basetypes.NodeKind) int {
 	if edge == nil {
 		return 0
 	}
 
 	if targetKind == basetypes.KindFunction || targetKind == basetypes.KindMethod {
-		edgeTargetKind := nodeKindFromID(g, edge.To)
+		edgeTargetKind := nodeKindFromID(ctx, g, edge.To)
 		if !isCallableKind(edgeTargetKind) && !isUnresolvedNodeID(edge.To) {
 			return 0
 		}
@@ -284,9 +284,9 @@ func scoreSCIPEdgeCandidate(g memstore.ContextStore, edge *basetypes.Edge, toID 
 }
 
 // nodeKindFromID reads the node type from the graph by node ID; external and unresolved symbols are extracted via the unified format.
-func nodeKindFromID(g memstore.ContextStore, nodeID string) basetypes.NodeKind {
+func nodeKindFromID(ctx context.Context, g memstore.ContextStore, nodeID string) basetypes.NodeKind {
 	if g != nil {
-		if node := memstore.MustReadNode(context.Background(), g, nodeID); node != nil {
+		if node := memstore.MustReadNode(ctx, g, nodeID); node != nil {
 			return node.Kind
 		}
 	}

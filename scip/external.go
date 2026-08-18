@@ -162,7 +162,7 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 	}
 	result := externalNodeResult{nodeID: nodeID}
 
-	if existing := memstore.MustReadNode(context.Background(), g, nodeID); existing != nil {
+	if existing := memstore.MustReadNode(ctx, g, nodeID); existing != nil {
 		return result
 	}
 	source := externalSource(lang, pkgPath)
@@ -183,7 +183,7 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 	// Create external symbol node + EdgeDependsOnModule edge.
 	modulePath := extractModuleFromSCIPSymbol(symbol)
 	moduleID := ensureModuleNode(ctx, g, modulePath, lang, provider)
-	if moduleID == "" || hasEdge(g, nodeID, moduleID, basetypes.EdgeDependsOnModule) {
+	if moduleID == "" || hasEdge(ctx, g, nodeID, moduleID, basetypes.EdgeDependsOnModule) {
 		return result
 	}
 	g.AddEdgeContext(ctx, &basetypes.Edge{
@@ -204,8 +204,8 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 	return result
 }
 
-func hasEdge(g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) bool {
-	for _, edge := range memstore.MustReadOutEdges(context.Background(), g, from) {
+func hasEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) bool {
+	for _, edge := range memstore.MustReadOutEdges(ctx, g, from) {
 		if edge.To == to && edge.Kind == kind {
 			return true
 		}
@@ -234,7 +234,7 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 		nodeName = modulePath
 	}
 
-	if existing := memstore.MustReadNode(context.Background(), g, moduleID); existing != nil {
+	if existing := memstore.MustReadNode(ctx, g, moduleID); existing != nil {
 		return moduleID
 	}
 

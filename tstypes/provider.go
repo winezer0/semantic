@@ -86,7 +86,7 @@ func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repo
 	res := p.newEnrichResult()
 
 	var fileNode *basetypes.Node
-	for _, n := range memstore.MustReadFileNodes(context.Background(), g, filePath) {
+	for _, n := range memstore.MustReadFileNodes(ctx, g, filePath) {
 		if n.Kind == basetypes.KindFile {
 			fileNode = n
 			break
@@ -164,12 +164,12 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 }
 
 // countCoverage 统计语义覆盖率指标：统计该语言全部符号总数、本次解析文件覆盖的符号数，计算覆盖率百分比写入EnrichResult
-func (p *Provider) countCoverage(g memstore.ContextStore, analyzed map[string]bool, res *semtypes.EnrichResult) {
+func (p *Provider) countCoverage(ctx context.Context, g memstore.ContextStore, analyzed map[string]bool, res *semtypes.EnrichResult) {
 	langs := make(map[string]bool, len(p.spec.Languages))
 	for _, l := range p.spec.Languages {
 		langs[l] = true
 	}
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if !langs[n.Language] || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}

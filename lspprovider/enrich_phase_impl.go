@@ -10,7 +10,7 @@ import (
 
 // enrichPhaseImpl 执行实现关系查询阶段：遍历所有接口类型节点，查询 LSP implementations 并写入 implements 边。
 func (p *Provider) enrichPhaseImpl(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n == nil || n.Kind != basetypes.KindInterface || !p.languageMatches(n.Language) {
 			continue
 		}

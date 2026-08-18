@@ -12,13 +12,13 @@ import (
 )
 
 // findContainingFunc finds the innermost function/method node containing the given position.
-func findContainingFunc(g memstore.ContextStore, absRoot string, pos token.Position) *basetypes.Node {
+func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position) *basetypes.Node {
 	relPath := relativePath(pos.Filename, absRoot)
 	if relPath == "" {
 		return nil
 	}
 
-	nodes := memstore.MustReadFileNodes(context.Background(), g, filepath.ToSlash(filepath.Clean(relPath)))
+	nodes := memstore.MustReadFileNodes(ctx, g, filepath.ToSlash(filepath.Clean(relPath)))
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {

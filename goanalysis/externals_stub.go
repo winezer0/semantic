@@ -1,7 +1,6 @@
 package goanalysis
 
 import (
-	"context"
 	"go/types"
 
 	"github.com/winezer0/parser/memstore"
@@ -31,7 +30,7 @@ func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath s
 func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) *basetypes.Edge {
 	candidates := stubEdgeTargets(e.repoPrefix, importPath, obj)
 	for _, target := range candidates {
-		edge := enrich.FindEdgeByTarget(e.g, callerID, target)
+		edge := enrich.FindEdgeByTarget(e.ctx, e.g, callerID, target)
 		if edge == nil {
 			continue
 		}
@@ -55,7 +54,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		return nil
 	}
 	expected := wantedEdgeKind(obj)
-	for _, edge := range memstore.MustReadOutEdges(context.Background(), e.g, callerID) {
+	for _, edge := range memstore.MustReadOutEdges(e.ctx, e.g, callerID) {
 		if edge.Line != line {
 			continue
 		}

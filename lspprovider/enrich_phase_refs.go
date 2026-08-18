@@ -28,7 +28,7 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			toNode := memstore.MustReadNode(context.Background(), g, target.edge.To)
+			toNode := memstore.MustReadNode(ctx, g, target.edge.To)
 			if toNode == nil {
 				return
 			}
@@ -55,13 +55,13 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 }
 
 // findEdgeSourceNode 通过 locator 从边信息中定位源节点。
-func findEdgeSourceNode(g memstore.ContextStore, loc *nodeLocator, e *basetypes.Edge) *basetypes.Node {
+func findEdgeSourceNode(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, e *basetypes.Edge) *basetypes.Node {
 	if loc == nil || e == nil {
 		return nil
 	}
 	n := loc.matchPathRangeName(e.SourceFile, e.Line, e.Line, e.From)
 	if n == nil {
-		n = memstore.MustReadNode(context.Background(), g, e.From)
+		n = memstore.MustReadNode(ctx, g, e.From)
 	}
 	return n
 }

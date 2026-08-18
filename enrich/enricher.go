@@ -135,8 +135,8 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 }
 
 // FindMatchingEdge finds an existing edge between two nodes with the specified relationship type.
-func FindMatchingEdge(g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	edges := memstore.MustReadOutEdges(context.Background(), g, from)
+func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	edges := memstore.MustReadOutEdges(ctx, g, from)
 	for _, e := range edges {
 		if e.To == to && e.Kind == kind {
 			return e
@@ -146,8 +146,8 @@ func FindMatchingEdge(g memstore.ContextStore, from, to string, kind basetypes.E
 }
 
 // FindEdgeByTarget finds any edge from the specified source to the target node (regardless of relationship type).
-func FindEdgeByTarget(g memstore.ContextStore, from, to string) *basetypes.Edge {
-	edges := memstore.MustReadOutEdges(context.Background(), g, from)
+func FindEdgeByTarget(ctx context.Context, g memstore.ContextStore, from, to string) *basetypes.Edge {
+	edges := memstore.MustReadOutEdges(ctx, g, from)
 	for _, e := range edges {
 		if e.To == to {
 			return e
@@ -157,9 +157,9 @@ func FindEdgeByTarget(g memstore.ContextStore, from, to string) *basetypes.Edge 
 }
 
 // NodesByLanguage filters and returns all nodes in the code graph belonging to the specified language.
-func NodesByLanguage(g memstore.ContextStore, language string) []*basetypes.Node {
+func NodesByLanguage(ctx context.Context, g memstore.ContextStore, language string) []*basetypes.Node {
 	var result []*basetypes.Node
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n.Language == language {
 			result = append(result, n)
 		}
@@ -168,10 +168,10 @@ func NodesByLanguage(g memstore.ContextStore, language string) []*basetypes.Node
 }
 
 // EdgesByLanguage returns all edges whose source node belongs to the specified language.
-func EdgesByLanguage(g memstore.ContextStore, language string) []*basetypes.Edge {
+func EdgesByLanguage(ctx context.Context, g memstore.ContextStore, language string) []*basetypes.Edge {
 	var result []*basetypes.Edge
-	for _, e := range memstore.MustReadAllEdges(context.Background(), g) {
-		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
+	for _, e := range memstore.MustReadAllEdges(ctx, g) {
+		fromNode := memstore.MustReadNode(ctx, g, e.From)
 		if fromNode != nil && fromNode.Language == language {
 			result = append(result, e)
 		}

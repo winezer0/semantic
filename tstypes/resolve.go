@@ -1,7 +1,6 @@
 package tstypes
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 
@@ -68,7 +67,7 @@ func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[s
 // 使用全局搜索而非按仓库过滤，因为类型可能来自不同包（跨包引用由导入提示做精准匹配）。
 // 多仓库场景下若候选超过一个，优先返回与当前文件同仓库的节点。
 func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetypes.NodeKind]bool) []*basetypes.Node {
-	raw := memstore.MustReadNodesByName(context.Background(), a.g, name)
+	raw := memstore.MustReadNodesByName(a.ctx, a.g, name)
 	lang := a.languageSet()
 	var out []*basetypes.Node
 	for _, c := range raw {
@@ -164,14 +163,14 @@ func (a *applier) methodOn(typeNode *basetypes.Node, method string, depth int) *
 		return nil
 	}
 	var fromIDs []string
-	for _, e := range memstore.MustReadInEdges(context.Background(), a.g, typeNode.ID) {
+	for _, e := range memstore.MustReadInEdges(a.ctx, a.g, typeNode.ID) {
 		if e.Kind == basetypes.EdgeMemberOf {
 			fromIDs = append(fromIDs, e.From)
 		}
 	}
 	var matches []*basetypes.Node
 	if len(fromIDs) > 0 {
-		for _, n := range memstore.MustReadNodesByIDs(context.Background(), a.g, fromIDs) {
+		for _, n := range memstore.MustReadNodesByIDs(a.ctx, a.g, fromIDs) {
 			if n.Kind == basetypes.KindMethod && n.Name == method {
 				matches = append(matches, n)
 			}
@@ -181,11 +180,11 @@ func (a *applier) methodOn(typeNode *basetypes.Node, method string, depth int) *
 	case 1:
 		return matches[0]
 	case 0:
-		for _, e := range memstore.MustReadOutEdges(context.Background(), a.g, typeNode.ID) {
+		for _, e := range memstore.MustReadOutEdges(a.ctx, a.g, typeNode.ID) {
 			if e.Kind != basetypes.EdgeExtends || basetypes.IsUnresolvedTarget(e.To) {
 				continue
 			}
-			parent := memstore.MustReadNode(context.Background(), a.g, e.To)
+			parent := memstore.MustReadNode(a.ctx, a.g, e.To)
 			if parent == nil || (parent.Kind != basetypes.KindType && parent.Kind != basetypes.KindInterface) {
 				continue
 			}
@@ -209,7 +208,7 @@ func (a *applier) callableReturnType(idx *fileIndex, callee string) string {
 		}
 	}
 	if match == nil {
-		raw := memstore.MustReadNodesByName(context.Background(), a.g, callee)
+		raw := memstore.MustReadNodesByName(a.ctx, a.g, callee)
 		lang := a.languageSet()
 		for _, c := range raw {
 			if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {

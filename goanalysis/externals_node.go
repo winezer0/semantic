@@ -1,7 +1,6 @@
 package goanalysis
 
 import (
-	"context"
 	"go/types"
 
 	"github.com/winezer0/parser/memstore"
@@ -212,7 +211,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 
 	if pkg.Module == nil {
 		if !e.stdlibCreated {
-			if existing := memstore.MustReadNode(context.Background(), e.g, stdlibModuleID); existing == nil {
+			if existing := memstore.MustReadNode(e.ctx, e.g, stdlibModuleID); existing == nil {
 				e.g.AddNodeContext(e.ctx, &basetypes.Node{
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
@@ -246,7 +245,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 		mod = mod.Replace
 	}
 	moduleID := goModuleNodeID(mod.Path, mod.Version)
-	if existing := memstore.MustReadNode(context.Background(), e.g, moduleID); existing == nil {
+	if existing := memstore.MustReadNode(e.ctx, e.g, moduleID); existing == nil {
 		meta := map[string]any{
 			"ecosystem":                  basetypes.LanguageGo,
 			"path":                       mod.Path,

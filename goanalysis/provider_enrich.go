@@ -63,9 +63,11 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	// run concurrently with other repos' enrichment. loadPackages (the expensive
 	// go/packages load) already ran outside the lock above, so it can still overlap
 	// between repos; only in-memory graph construction is serialized.
-	rmu := g.ResolveMutex()
-	rmu.Lock()
-	defer rmu.Unlock()
+	release, err := g.AcquireResolution(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 
 	// Build symbol map: go/types objects → Gortex node IDs
 	symMap := symbolmap.NewSymbolMap()
@@ -139,9 +141,9 @@ func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, 
 
 			expectedKinds := inferExpectedKindsFromObj(obj)
 
-			node := enrich.MatchNodeByFileLineAndKinds(g, relPath, pos.Line, expectedKinds)
+			node := enrich.MatchNodeByFileLineAndKinds(ctx, g, relPath, pos.Line, expectedKinds)
 			if node == nil {
-				node = enrich.MatchNodeByNameInFile(g, ident.Name, relPath)
+				node = enrich.MatchNodeByNameInFile(ctx, g, ident.Name, relPath)
 			}
 			if node != nil {
 				objID := objectID(obj)
@@ -172,7 +174,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 
 			// Find the Gortex node containing this reference (caller).
-			callerNode := findContainingFunc(g, absRoot, pos)
+			callerNode := findContainingFunc(ctx, g, absRoot, pos)
 			if callerNode == nil {
 				continue
 			}
@@ -192,7 +194,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			if callerNode.ID == targetNodeID {
 				continue
 			}
-			if redundantInterfaceDispatch(g, callerNode.ID, targetNodeID, pos.Line) {
+			if redundantInterfaceDispatch(ctx, g, callerNode.ID, targetNodeID, pos.Line) {
 				continue
 			}
 
@@ -204,7 +206,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					result.EdgesConfirmed++
 					continue
 				}
-				existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
+				existing := enrich.FindEdgeByTarget(ctx, g, callerNode.ID, targetNodeID)
 				if existing != nil {
 					if existing.Confidence < 1.0 {
 						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -223,7 +225,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 
 			// Check if the edge already exists.
-			existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
+			existing := enrich.FindEdgeByTarget(ctx, g, callerNode.ID, targetNodeID)
 			if existing != nil {
 				if existing.Confidence < 1.0 {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -247,20 +249,20 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 // go/types when the parser already recorded the interface dispatch at the same
 // call site. Keeping both edges makes the concrete implementation look like a
 // direct call and causes shortest-path queries to bypass the interface.
-func redundantInterfaceDispatch(g memstore.ContextStore, callerID, targetID string, line int) bool {
-	target := memstore.MustReadNode(context.Background(), g, targetID)
+func redundantInterfaceDispatch(ctx context.Context, g memstore.ContextStore, callerID, targetID string, line int) bool {
+	target := memstore.MustReadNode(ctx, g, targetID)
 	if target == nil || target.Kind != basetypes.KindMethod || target.Name == "" {
 		return false
 	}
-	for _, edge := range memstore.MustReadOutEdges(context.Background(), g, callerID) {
+	for _, edge := range memstore.MustReadOutEdges(ctx, g, callerID) {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == targetID || edge.Line != line {
 			continue
 		}
-		candidate := memstore.MustReadNode(context.Background(), g, edge.To)
+		candidate := memstore.MustReadNode(ctx, g, edge.To)
 		if candidate == nil || candidate.Kind != basetypes.KindMethod || candidate.Name != target.Name {
 			continue
 		}
-		if candidate.TypeName != "" && hasInterfaceType(g, candidate.TypeName, candidate.RepoPrefix) {
+		if candidate.TypeName != "" && hasInterfaceType(ctx, g, candidate.TypeName, candidate.RepoPrefix) {
 			return true
 		}
 	}
@@ -269,8 +271,8 @@ func redundantInterfaceDispatch(g memstore.ContextStore, callerID, targetID stri
 
 // hasInterfaceType reports whether a repository contains an interface with a
 // matching short name.
-func hasInterfaceType(g memstore.ContextStore, name, repoPrefix string) bool {
-	for _, node := range memstore.MustReadNodesByNameInRepo(context.Background(), g, name, repoPrefix) {
+func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPrefix string) bool {
+	for _, node := range memstore.MustReadNodesByNameInRepo(ctx, g, name, repoPrefix) {
 		if node != nil && node.Kind == basetypes.KindInterface {
 			return true
 		}
@@ -293,7 +295,7 @@ func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextSto
 			if !ok {
 				continue
 			}
-			node := memstore.MustReadNode(context.Background(), g, nodeID)
+			node := memstore.MustReadNode(ctx, g, nodeID)
 			if node == nil {
 				continue
 			}
@@ -345,9 +347,9 @@ func repoGoNodes(ctx context.Context, g memstore.ContextStore, repoPrefix string
 		}
 		return out
 	}
-	out := filter(memstore.MustReadRepoNodes(context.Background(), g, repoPrefix))
+	out := filter(memstore.MustReadRepoNodes(ctx, g, repoPrefix))
 	if len(out) == 0 && repoPrefix == "" {
-		return filter(memstore.MustReadAllNodes(context.Background(), g))
+		return filter(memstore.MustReadAllNodes(ctx, g))
 	}
 	return out
 }

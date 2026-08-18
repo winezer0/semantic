@@ -36,7 +36,7 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 		if implNode == nil {
 			continue
 		}
-		existing := enrich.FindMatchingEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements)
+		existing := enrich.FindMatchingEdge(ctx, g, implNode.ID, iface.ID, basetypes.EdgeImplements)
 		if existing != nil {
 			if existing.Confidence < 1.0 {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -131,10 +131,10 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		}
 		// 去重：若 (from, to) 已存在 EdgeCalls 边，则跳过 references 边
 		if refKind == basetypes.EdgeReferences &&
-			enrich.FindMatchingEdge(g, fromNode.ID, target.ID, basetypes.EdgeCalls) != nil {
+			enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, basetypes.EdgeCalls) != nil {
 			continue
 		}
-		existing := enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
+		existing := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -153,7 +153,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
 		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
 		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
-		for _, e := range memstore.MustReadOutEdges(context.Background(), g, fromNode.ID) {
+		for _, e := range memstore.MustReadOutEdges(ctx, g, fromNode.ID) {
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
@@ -166,7 +166,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 				}
 			}
 		}
-		existing = enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
+		existing = enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
 		if existing != nil && existing.Origin == basetypes.OriginLSPResolved {
 			continue
 		}
@@ -229,11 +229,11 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 		return
 	}
 	parentMethods := map[string]*basetypes.Node{}
-	for _, e := range memstore.MustReadInEdges(context.Background(), g, parent.ID) {
+	for _, e := range memstore.MustReadInEdges(ctx, g, parent.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := memstore.MustReadNode(context.Background(), g, e.From)
+		m := memstore.MustReadNode(ctx, g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -242,11 +242,11 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 	if len(parentMethods) == 0 {
 		return
 	}
-	for _, e := range memstore.MustReadInEdges(context.Background(), g, child.ID) {
+	for _, e := range memstore.MustReadInEdges(ctx, g, child.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := memstore.MustReadNode(context.Background(), g, e.From)
+		m := memstore.MustReadNode(ctx, g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -254,7 +254,7 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 		if !ok || pm.ID == m.ID {
 			continue
 		}
-		existing := enrich.FindMatchingEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides)
+		existing := enrich.FindMatchingEdge(ctx, g, m.ID, pm.ID, basetypes.EdgeOverrides)
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(origin) {
 				enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, provider, origin)

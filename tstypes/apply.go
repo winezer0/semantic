@@ -53,7 +53,7 @@ func (a *applier) buildIndex(facts *fileFacts) *fileIndex {
 			idx.imports[imp.Local] = imp.Path
 		}
 	}
-	for _, n := range memstore.MustReadFileNodes(context.Background(), a.g, facts.file) {
+	for _, n := range memstore.MustReadFileNodes(a.ctx, a.g, facts.file) {
 		if receiverTypeKinds[n.Kind] {
 			if _, dup := idx.types[n.Name]; !dup {
 				idx.types[n.Name] = n
@@ -146,7 +146,7 @@ func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichRes
 //	  - 不可覆盖（已有 LSP/编译器级边）→ 不阻塞，追加第二条边共存
 //	Fallback — 无匹配边 → 新建调用边。
 func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFact, file string, res *semtypes.EnrichResult) {
-	outs := memstore.MustReadOutEdges(context.Background(), a.g, caller.ID)
+	outs := memstore.MustReadOutEdges(a.ctx, a.g, caller.ID)
 	for _, e := range outs {
 		if e.Kind == basetypes.EdgeCalls && e.To == target.ID {
 			if a.confirmAST(e) {
@@ -198,7 +198,7 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			kind = basetypes.EdgeExtends
 		}
 	}
-	outs := memstore.MustReadOutEdges(context.Background(), a.g, typeNode.ID)
+	outs := memstore.MustReadOutEdges(a.ctx, a.g, typeNode.ID)
 	for _, e := range outs {
 		if e.Kind == kind && e.To == superNode.ID {
 			if a.confirmAST(e) {
@@ -278,7 +278,7 @@ func (a *applier) applyMeta(idx *fileIndex, mf metaFact, res *semtypes.EnrichRes
 
 // findMember 在当前文件内查找归属指定所有者、名称匹配的字段/变量节点，依靠节点Meta中receiver标识匹配所有者
 func (a *applier) findMember(idx *fileIndex, owner, name string) *basetypes.Node {
-	for _, n := range memstore.MustReadFileNodes(context.Background(), a.g, idx.facts.file) {
+	for _, n := range memstore.MustReadFileNodes(a.ctx, a.g, idx.facts.file) {
 		if n.Name != name {
 			continue
 		}

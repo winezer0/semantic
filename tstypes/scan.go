@@ -38,7 +38,7 @@ func languageFiles(ctx context.Context, g memstore.ContextStore, spec *langspec.
 		langs[l] = true
 	}
 	var out []fileRef
-	for n := range memstore.MustReadNodesByKind(context.Background(), g, basetypes.KindFile) {
+	for n := range memstore.MustReadNodesByKind(ctx, g, basetypes.KindFile) {
 		if !langs[n.Language] {
 			continue
 		}

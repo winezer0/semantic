@@ -122,7 +122,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			}
 			line := occ.StartLine()
 			expectedKinds := st.ExpectedDefinitionKinds(occ.Symbol)
-			node := enrich.MatchNodeByFileLineAndKinds(g, relPath, line, expectedKinds)
+			node := enrich.MatchNodeByFileLineAndKinds(ctx, g, relPath, line, expectedKinds)
 			if node == nil {
 				symName := st.ExtractSymbolName(occ.Symbol)
 				if symName != "" {
@@ -146,7 +146,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		}
 	}
 
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}
@@ -215,7 +215,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			// Infer edge type via strategy layer based on SCIP SymbolRoles and symbol characteristics.
-			targetNode := memstore.MustReadNode(context.Background(), g, defNodeID)
+			targetNode := memstore.MustReadNode(ctx, g, defNodeID)
 			targetKind := basetypes.KindFunction
 			if targetNode != nil {
 				targetKind = targetNode.Kind
@@ -225,7 +225,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			// Avoid adding duplicate edges of the same type.
-			if enrich.FindMatchingEdge(g, refNode.ID, defNodeID, kind) != nil {
+			if enrich.FindMatchingEdge(ctx, g, refNode.ID, defNodeID, kind) != nil {
 				continue
 			}
 			enrich.AddSemanticEdge(ctx, g, refNode.ID, defNodeID, kind, relPath, refLine, p.Name(), basetypes.OriginLSPResolved)
@@ -248,7 +248,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if !ok {
 				continue
 			}
-			existing := enrich.FindMatchingEdge(g, implID, ifaceID, basetypes.EdgeImplements)
+			existing := enrich.FindMatchingEdge(ctx, g, implID, ifaceID, basetypes.EdgeImplements)
 			if existing != nil {
 				if existing.Confidence < 1.0 {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
@@ -256,7 +256,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				}
 				continue
 			}
-			implNode := memstore.MustReadNode(context.Background(), g, implID)
+			implNode := memstore.MustReadNode(ctx, g, implID)
 			if implNode == nil {
 				continue
 			}
@@ -285,7 +285,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if !ok {
 				continue
 			}
-			node := memstore.MustReadNode(context.Background(), g, nodeID)
+			node := memstore.MustReadNode(ctx, g, nodeID)
 			if node == nil {
 				continue
 			}
@@ -311,7 +311,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.ContextStore, result *semtypes.EnrichResult) {
 	// Collect all interfaces and their method signatures.
 	interfaceMethods := make(map[string][]string)
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -326,7 +326,7 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 
 	// Collect methods implemented by each type.
 	typeMethods := make(map[string][]string)
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n.Kind != basetypes.KindType {
 			continue
 		}
@@ -342,8 +342,8 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 	for ifaceID, ifaceMethods := range interfaceMethods {
 		for typeID, tMethods := range typeMethods {
 			if implementsAll(tMethods, ifaceMethods) {
-				if existing := enrich.FindMatchingEdge(g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
-					node := memstore.MustReadNode(context.Background(), g, typeID)
+				if existing := enrich.FindMatchingEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
+					node := memstore.MustReadNode(ctx, g, typeID)
 					if node != nil {
 						enrich.AddSemanticEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 						result.EdgesAdded++

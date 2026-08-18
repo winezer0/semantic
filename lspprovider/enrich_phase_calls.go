@@ -46,7 +46,7 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 	}
 
 	edgesBefore := result.EdgesConfirmed + result.EdgesAdded
-	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(ctx, g) {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -114,7 +114,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 			zap.String("from", from.Name),
 			zap.String("to", to.Name),
 			zap.Bool("asOutgoing", asOutgoing),
-			zap.Int("fromOutEdges", len(memstore.MustReadOutEdges(context.Background(), g, from.ID))),
+			zap.Int("fromOutEdges", len(memstore.MustReadOutEdges(ctx, g, from.ID))),
 		)
 	}
 	// 解析策略层，为认领提供 ExpectedKinds 等 hint
@@ -124,7 +124,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	}
 	st := lspstrategy.Resolve(p.Name(), lang)
 	edgeLine := hierarchyCallLine(callRanges, from.StartLine)
-	existing := enrich.FindMatchingEdge(g, from.ID, to.ID, basetypes.EdgeCalls)
+	existing := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, basetypes.EdgeCalls)
 	if existing != nil {
 		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
@@ -137,7 +137,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
 	// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
 	toMeta := basetypes.ParseUnifiedNodeID(to.ID)
-	for _, e := range memstore.MustReadOutEdges(context.Background(), g, from.ID) {
+	for _, e := range memstore.MustReadOutEdges(ctx, g, from.ID) {
 		if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
 			continue
 		}

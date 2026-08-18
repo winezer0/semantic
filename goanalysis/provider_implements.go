@@ -25,8 +25,8 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 	}
 
 	// Iterate existing EdgeImplements edges, confirm those with confidence < 1.0.
-	for e := range memstore.MustReadEdgesByKind(context.Background(), g, basetypes.EdgeImplements) {
-		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
+	for e := range memstore.MustReadEdgesByKind(ctx, g, basetypes.EdgeImplements) {
+		fromNode := memstore.MustReadNode(ctx, g, e.From)
 		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
@@ -81,9 +81,9 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 			}
 			// Check both T and *T.
 			if types.Implements(c.typ, i.iface) || types.Implements(types.NewPointer(c.typ), i.iface) {
-				existing := enrich.FindMatchingEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
+				existing := enrich.FindMatchingEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
 				if existing == nil {
-					cNode := memstore.MustReadNode(context.Background(), g, c.nodeID)
+					cNode := memstore.MustReadNode(ctx, g, c.nodeID)
 					if cNode != nil {
 						if edge := enrich.AddSemanticEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
 							cNode.FilePath, cNode.StartLine, p.Name(), basetypes.OriginLSPDispatch); edge != nil {
