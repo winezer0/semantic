@@ -157,8 +157,7 @@ func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichRes
 	if caller == nil || caller.ID == target.ID {
 		return nil
 	}
-	a.upgradeOrCreateCall(caller, target, cf, idx.facts.file, res)
-	return nil
+	return a.upgradeOrCreateCall(caller, target, cf, idx.facts.file, res)
 }
 
 // upgradeOrCreateCall 根据AST解析结果落地调用关联边。三段式策略：
@@ -168,14 +167,14 @@ func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichRes
 //	  - 可覆盖（claimable）→ 重定向至新目标
 //	  - 不可覆盖（已有 LSP/编译器级边）→ 不阻塞，追加第二条边共存
 //	Fallback — 无匹配边 → 新建调用边。
-func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFact, file string, res *semtypes.EnrichResult) {
+func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFact, file string, res *semtypes.EnrichResult) error {
 	outs, _ := a.g.GetOutEdgesContext(a.ctx, caller.ID)
 	for _, e := range outs {
 		if e.Kind == basetypes.EdgeCalls && e.To == target.ID {
 			if a.confirmAST(e) {
 				res.EdgesConfirmed++
 			}
-			return
+			return nil
 		}
 	}
 	for _, e := range outs {
@@ -190,15 +189,18 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 			// 同时继续往下走到 addASTEdge 追加第二条边，使两种可能性共存。
 			break
 		}
-		oldTo := e.To
+		oldKey := basetypes.EdgeKeyOf(e)
 		e.To = target.ID
-		a.g.ReindexEdgeContext(a.ctx, e, oldTo)
+		if err := a.g.ReindexEdgeByKeyContext(a.ctx, oldKey, e); err != nil {
+			return fmt.Errorf("reindex call edge: %w", err)
+		}
 		a.confirmAST(e)
 		res.EdgesConfirmed++
-		return
+		return nil
 	}
 	a.addASTEdge(caller.ID, target.ID, basetypes.EdgeCalls, file, cf.line)
 	res.EdgesAdded++
+	return nil
 }
 
 // --- 父类/父接口继承关系 ------------------------------------------------
@@ -246,9 +248,11 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			continue
 		}
 		if e.Kind == kind {
-			oldTo := e.To
+			oldKey := basetypes.EdgeKeyOf(e)
 			e.To = superNode.ID
-			a.g.ReindexEdgeContext(a.ctx, e, oldTo)
+			if err := a.g.ReindexEdgeByKeyContext(a.ctx, oldKey, e); err != nil {
+				return err
+			}
 			a.confirmAST(e)
 			res.EdgesConfirmed++
 			return nil

@@ -233,10 +233,10 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 		return nil, nil
 	}
 
-	oldTo := best.To
+	oldKey := basetypes.EdgeKeyOf(best)
 	best.To = toID
-	if oldTo != toID {
-		if err := g.ReindexEdgeContext(ctx, best, oldTo); err != nil {
+	if oldKey.To != toID {
+		if err := g.ReindexEdgeByKeyContext(ctx, oldKey, best); err != nil {
 			return nil, err
 		}
 	}

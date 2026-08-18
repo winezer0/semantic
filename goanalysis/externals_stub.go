@@ -40,9 +40,9 @@ func (e *externalsAttribution) claimByExactStub(callerID string, importPath stri
 		if edge == nil {
 			continue
 		}
-		oldTo := edge.To
+		oldKey := basetypes.EdgeKeyOf(edge)
 		edge.To = newTarget
-		if err := e.g.ReindexEdgeContext(e.ctx, edge, oldTo); err != nil {
+		if err := e.g.ReindexEdgeByKeyContext(e.ctx, oldKey, edge); err != nil {
 			return nil, fmt.Errorf("reindex claimed edge: %w", err)
 		}
 		enrich.ConfirmEdgeInStore(e.ctx, e.g, edge, e.provider)
@@ -79,9 +79,9 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		if !stubTargetTrailingNameMatches(edge.To, name) {
 			continue
 		}
-		oldTo := edge.To
+		oldKey := basetypes.EdgeKeyOf(edge)
 		edge.To = newTarget
-		if err := e.g.ReindexEdgeContext(e.ctx, edge, oldTo); err != nil {
+		if err := e.g.ReindexEdgeByKeyContext(e.ctx, oldKey, edge); err != nil {
 			return nil, fmt.Errorf("reindex claimed edge: %w", err)
 		}
 		enrich.ConfirmEdgeInStore(e.ctx, e.g, edge, e.provider)

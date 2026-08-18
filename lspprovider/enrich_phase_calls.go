@@ -161,9 +161,11 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		// 匹配逻辑: 名称 + (文件匹配 或 UNRS stub 无文件信息)
 		if eTo.Name == toMeta.Name && (eTo.FilePath == toMeta.FilePath || eTo.FilePath == "" || toMeta.FilePath == "") {
 			// 找到 UNRS stub → 升级:修改目标为 LSP 解析的精确节点
-			oldTo := e.To
+			oldKey := basetypes.EdgeKeyOf(e)
 			e.To = to.ID
-			g.ReindexEdgeContext(ctx, e, oldTo)
+			if err := g.ReindexEdgeByKeyContext(ctx, oldKey, e); err != nil {
+				return fmt.Errorf("reindex call edge: %w", err)
+			}
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 			result.SemanticUpgrades++

@@ -63,9 +63,9 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 		best.ConfidenceLabel = basetypes.ConfLabelExtracted
 		return best
 	}
-	oldTo := best.To
+	oldKey := basetypes.EdgeKeyOf(best)
 	best.To = spec.NewTargetID
-	if err := g.ReindexEdgeContext(ctx, best, oldTo); err != nil {
+	if err := g.ReindexEdgeByKeyContext(ctx, oldKey, best); err != nil {
 		return nil
 	}
 	return best
