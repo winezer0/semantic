@@ -307,7 +307,7 @@ func (EnglishGreeter) Greet() string {
 		ID: "implementation.go::EnglishGreeter", Kind: basetypes.KindType, Name: "EnglishGreeter",
 		FilePath: "implementation.go", StartLine: 7, EndLine: 7, Language: basetypes.LanguageGo,
 	})
-	result, err := p.Enrich(g, root)
+	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	assert.Empty(t, result.Diagnostics)
 	assert.NotNil(t, findImplementationEdge(g, "implementation.go::EnglishGreeter", "contract.go::Greeter"))
@@ -333,7 +333,7 @@ func Broken( {
 }
 
 func findImplementationEdge(g *graph_memory.MemoryStore, from, to string) *basetypes.Edge {
-	for _, edge := range graph_memory.ReadOutEdges(context.Background(), g, from) {
+	for _, edge := range graph_memory.MustReadOutEdges(context.Background(), g, from) {
 		if edge.Kind == basetypes.EdgeImplements && edge.To == to {
 			return edge
 		}
@@ -364,7 +364,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	})
 
 	p := newTestProvider(t)
-	result, err := p.Enrich(g, root)
+	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
@@ -372,7 +372,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	assert.Equal(t, 1, result.EdgesConfirmed, "the INFERRED Caller→Hello edge must be confirmed")
 
 	// Verify the edge was upgraded in place.
-	edges := graph_memory.ReadOutEdges(context.Background(), g, "pkg/b/b.go::Caller")
+	edges := graph_memory.MustReadOutEdges(context.Background(), g, "pkg/b/b.go::Caller")
 	require.NotEmpty(t, edges)
 	var confirmed *basetypes.Edge
 	for _, e := range edges {
@@ -407,11 +407,11 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 	// No pre-seeded edge — the provider must discover the call.
 
 	p := newTestProvider(t)
-	result, err := p.Enrich(g, root)
+	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	require.Equal(t, 1, result.EdgesAdded, "the missing Caller→Hello edge must be added")
 
-	edges := graph_memory.ReadOutEdges(context.Background(), g, "pkg/b/b.go::Caller")
+	edges := graph_memory.MustReadOutEdges(context.Background(), g, "pkg/b/b.go::Caller")
 	var added *basetypes.Edge
 	for _, e := range edges {
 		if e.To == "pkg/a/a.go::Hello" && e.Kind == basetypes.EdgeCalls {
@@ -458,11 +458,11 @@ func (e EnglishGreeter) Greet() string {
 	})
 
 	p := newTestProvider(t)
-	result, err := p.Enrich(g, root)
+	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.EdgesAdded, 1, "the EnglishGreeter→Greeter implements edge and any reference edges must be added")
 
-	edges := graph_memory.ReadOutEdges(context.Background(), g, "main.go::EnglishGreeter")
+	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::EnglishGreeter")
 	var impl *basetypes.Edge
 	for _, e := range edges {
 		if e.To == "main.go::Greeter" && e.Kind == basetypes.EdgeImplements {
@@ -508,10 +508,10 @@ func (c Counter) Increment() int {
 	})
 
 	p := newTestProvider(t)
-	_, err := p.Enrich(g, root)
+	_, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 
-	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, "main.go::Counter") {
+	for _, e := range graph_memory.MustReadOutEdges(context.Background(), g, "main.go::Counter") {
 		if e.Kind == basetypes.EdgeImplements && e.To == "main.go::Reader" {
 			t.Fatalf("Counter does not implement Reader; provider must not synthesize this edge")
 		}
@@ -536,11 +536,11 @@ func F() (int, error) {
 	})
 
 	p := newTestProvider(t)
-	result, err := p.Enrich(g, root)
+	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.NodesEnriched, 1, "F should have semantic_type enriched")
 
-	node := graph_memory.ReadNode(context.Background(), g, "main.go::F")
+	node := graph_memory.MustReadNode(context.Background(), g, "main.go::F")
 	require.NotNil(t, node)
 	require.NotNil(t, node.Meta)
 	semType, ok := node.Meta[basetypes.MetaSemanticType].(string)

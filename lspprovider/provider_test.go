@@ -184,14 +184,14 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 		FilePath: "main.go", StartLine: 3, EndLine: 3, Language: "go",
 	})
 	done := make(chan error, 1)
-	go func() { _, err := p.Enrich(g, repoRoot); done <- err }()
+	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-	node := graph_memory.ReadNode(context.Background(), g, "main.go::F")
+	node := graph_memory.MustReadNode(context.Background(), g, "main.go::F")
 	require.NotNil(t, node.Meta)
 	require.Equal(t, "func F() string", node.Meta[basetypes.MetaSemanticType])
 	require.Equal(t, "lsp-fake-lsp", node.Meta[basetypes.MetaSemanticSource])
@@ -221,7 +221,7 @@ func TestLSPProvider_FiltersByLanguage(t *testing.T) {
 		FilePath: "main.py", StartLine: 1, EndLine: 1, Language: "python",
 	})
 	done := make(chan error, 1)
-	go func() { _, err := p.Enrich(g, repoRoot); done <- err }()
+	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)

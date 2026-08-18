@@ -2,6 +2,7 @@ package lspprovider
 
 import (
 	"context"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -16,21 +17,21 @@ import (
 // 遍历所有 function/method 节点的 outgoing 低置信度 calls 边（来自 AST 阶段的 stub），
 // 通过 definition 查询定位目标定义位置，将 stub 边升级为精确的 calls 边。
 // 如果 AST 阶段未生成 stub 边，则跳过（无从降级查询）。
-func (p *Provider) enrichPhaseCallDefFallback(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Call definition fallback started", "provider", p.Name())
 	}
 
 	// 收集所有需要降级查询的 calls 未决边
 	var targets []enrichTarget
-	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
+	for _, e := range memstore.MustReadAllEdges(context.Background(), g) {
 		if e == nil || e.Kind != basetypes.EdgeCalls || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := memstore.ReadNode(context.Background(), g, e.From)
+		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}
@@ -83,13 +84,13 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.ContextStore, loc *node
 			}
 
 			// 删除旧的未决边（仅删除一次）
-			g.RemoveEdge(t.edge.From, t.edge.To, t.edge.Kind)
+			g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
 
 			// 添加新的精确边
 			existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
 			if existing != nil {
 				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdgeInStore(g, existing, p.Name())
+					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 					result.EdgesConfirmed++
 				}
 			} else {
@@ -105,16 +106,16 @@ func (p *Provider) enrichPhaseCallDefFallback(g memstore.ContextStore, loc *node
 					Kind:     basetypes.EdgeCalls,
 					Line:     t.edge.Line,
 				})
-				upgraded := enrich.ClaimBestStubCandidate(g, spec)
+				upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
 				if upgraded == nil {
 					spec.Line = 0
-					upgraded = enrich.ClaimBestStubCandidate(g, spec)
+					upgraded = enrich.ClaimBestStubCandidate(ctx, g, spec)
 				}
 				if upgraded != nil {
-					enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
+					enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 					result.EdgesConfirmed++
 				} else {
-					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, basetypes.EdgeCalls, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
+					enrich.AddSemanticEdge(ctx, g, t.edge.From, defNode.ID, basetypes.EdgeCalls, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesAdded++
 				}
 			}

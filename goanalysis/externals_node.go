@@ -2,8 +2,9 @@ package goanalysis
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"go/types"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
@@ -211,8 +212,8 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 
 	if pkg.Module == nil {
 		if !e.stdlibCreated {
-			if existing := memstore.ReadNode(context.Background(), e.g, stdlibModuleID); existing == nil {
-				e.g.AddNode(&basetypes.Node{
+			if existing := memstore.MustReadNode(context.Background(), e.g, stdlibModuleID); existing == nil {
+				e.g.AddNodeContext(e.ctx, &basetypes.Node{
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
 					Name:     basetypes.ModulePathStdlib,
@@ -245,7 +246,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 		mod = mod.Replace
 	}
 	moduleID := goModuleNodeID(mod.Path, mod.Version)
-	if existing := memstore.ReadNode(context.Background(), e.g, moduleID); existing == nil {
+	if existing := memstore.MustReadNode(context.Background(), e.g, moduleID); existing == nil {
 		meta := map[string]any{
 			"ecosystem":                  basetypes.LanguageGo,
 			"path":                       mod.Path,
@@ -258,7 +259,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) string {
 			meta[basetypes.MetaReplace] = mod.Path + "@" + mod.Version
 			meta[basetypes.MetaReplacedPath] = pkg.Module.Path
 		}
-		e.g.AddNode(&basetypes.Node{
+		e.g.AddNodeContext(e.ctx, &basetypes.Node{
 			ID:       moduleID,
 			Kind:     basetypes.KindModule,
 			Name:     shortModulePath(mod.Path),

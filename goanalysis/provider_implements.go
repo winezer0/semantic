@@ -11,7 +11,7 @@ import (
 )
 
 // enrichImplements uses go/types type information to confirm existing EdgeImplements edges.
-func (p *Provider) enrichImplements(g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) int {
+func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) int {
 	confirmed := 0
 
 	// Collect interface types from all loaded packages.
@@ -25,8 +25,8 @@ func (p *Provider) enrichImplements(g memstore.ContextStore, pkgs []*packages.Pa
 	}
 
 	// Iterate existing EdgeImplements edges, confirm those with confidence < 1.0.
-	for e := range memstore.ReadEdgesByKind(context.Background(), g, basetypes.EdgeImplements) {
-		fromNode := memstore.ReadNode(context.Background(), g, e.From)
+	for e := range memstore.MustReadEdgesByKind(context.Background(), g, basetypes.EdgeImplements) {
+		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
 		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
@@ -35,7 +35,7 @@ func (p *Provider) enrichImplements(g memstore.ContextStore, pkgs []*packages.Pa
 		}
 
 		if _, ok := ifaceTypes[e.To]; ok {
-			enrich.ConfirmEdgeInStore(g, e, p.Name())
+			enrich.ConfirmEdgeInStore(ctx, g, e, p.Name())
 			confirmed++
 		}
 	}
@@ -44,7 +44,7 @@ func (p *Provider) enrichImplements(g memstore.ContextStore, pkgs []*packages.Pa
 }
 
 // addMissingImplements uses go/types to discover interface implementations that tree-sitter failed to identify.
-func (p *Provider) addMissingImplements(g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
+func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
 	added := 0
 
 	// Collect interface types and concrete types.
@@ -83,9 +83,9 @@ func (p *Provider) addMissingImplements(g memstore.ContextStore, pkgs []*package
 			if types.Implements(c.typ, i.iface) || types.Implements(types.NewPointer(c.typ), i.iface) {
 				existing := enrich.FindMatchingEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
 				if existing == nil {
-					cNode := memstore.ReadNode(context.Background(), g, c.nodeID)
+					cNode := memstore.MustReadNode(context.Background(), g, c.nodeID)
 					if cNode != nil {
-						if edge := enrich.AddSemanticEdge(g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
+						if edge := enrich.AddSemanticEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
 							cNode.FilePath, cNode.StartLine, p.Name(), basetypes.OriginLSPDispatch); edge != nil {
 							added++
 						}

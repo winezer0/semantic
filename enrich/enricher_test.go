@@ -33,7 +33,7 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
 
-	e := AddSemanticEdge(
+	e := AddSemanticEdge(context.Background(),
 		g, "a.go::Foo", "b.go::Bar", basetypes.EdgeCalls,
 		"a.go", 10, "test", basetypes.OriginLSPResolved,
 	)
@@ -44,7 +44,7 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 
 	// Verify it's in the graph.
-	edges := graph_memory.ReadOutEdges(context.Background(), g, "a.go::Foo")
+	edges := graph_memory.MustReadOutEdges(context.Background(), g, "a.go::Foo")
 	require.Len(t, edges, 1)
 	assert.Equal(t, "b.go::Bar", edges[0].To)
 }
@@ -63,7 +63,7 @@ func TestAddSemanticEdgeWithOriginRejectsInvalidInput(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			edge := AddSemanticEdge(
+			edge := AddSemanticEdge(context.Background(),
 				test.graph, "a", "b", basetypes.EdgeCalls,
 				"a.go", 1, "test", test.origin,
 			)
@@ -80,10 +80,10 @@ func TestRefuteEdge(t *testing.T) {
 	g.AddEdge(&basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls, Confidence: 0.5})
 
 	e := &basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls}
-	removed := RefuteEdge(g, e)
+	removed := RefuteEdge(context.Background(), g, e)
 
 	assert.True(t, removed)
-	assert.Empty(t, graph_memory.ReadOutEdges(context.Background(), g, "a.go::Foo"))
+	assert.Empty(t, graph_memory.MustReadOutEdges(context.Background(), g, "a.go::Foo"))
 }
 
 func TestFindMatchingEdge(t *testing.T) {

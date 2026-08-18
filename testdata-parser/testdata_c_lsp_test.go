@@ -31,9 +31,9 @@ func TestDataCLSP(t *testing.T) {
 
 	nodes, edges := parseDir(t, repoRoot, "c")
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
+	before := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
 
-	results, err := mgr.EnrichAll(g, map[string]string{"": absRoot})
+	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
 	if err != nil {
 		t.Logf("EnrichAll: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestDataCLSP(t *testing.T) {
 		t.Skip("LSP returned no results")
 	}
 
-	after := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
+	after := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

@@ -37,9 +37,9 @@ func TestDataJavaTSTypes(t *testing.T) {
 	absRoot := filepath.Join(repoRoot, "testdata", "java")
 	nodes, edges := parseDir(t, repoRoot, "java")
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
+	before := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
 
-	results, err := mgr.EnrichAll(g, map[string]string{"": absRoot})
+	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
 	if err != nil {
 		t.Logf("EnrichAll: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestDataJavaTSTypes(t *testing.T) {
 		t.Skip("TSTypes no results for java")
 	}
 
-	after := cloneEdges(memstore.ReadAllEdges(context.Background(), g))
+	after := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

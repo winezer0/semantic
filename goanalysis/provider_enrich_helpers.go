@@ -18,7 +18,7 @@ func findContainingFunc(g memstore.ContextStore, absRoot string, pos token.Posit
 		return nil
 	}
 
-	nodes := memstore.ReadFileNodes(context.Background(), g, filepath.ToSlash(filepath.Clean(relPath)))
+	nodes := memstore.MustReadFileNodes(context.Background(), g, filepath.ToSlash(filepath.Clean(relPath)))
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {

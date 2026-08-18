@@ -2,10 +2,11 @@ package testsemmgr
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/semmgr"
@@ -48,7 +49,7 @@ func TestDataGoSCIP(t *testing.T) {
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
 
-	results, enrichErr := mgr.EnrichAll(g, map[string]string{"": tmpDir})
+	results, enrichErr := mgr.EnrichAll(context.Background(), g, map[string]string{"": tmpDir})
 	if enrichErr != nil {
 		t.Logf("EnrichAll error: %v", enrichErr)
 	}
@@ -80,14 +81,14 @@ func TestDataGoSCIP(t *testing.T) {
 
 	// Count edges by kind.
 	edgeKinds := make(map[basetypes.EdgeKind]int)
-	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
+	for _, e := range memstore.MustReadAllEdges(context.Background(), g) {
 		edgeKinds[e.Kind]++
 	}
 	for kind, count := range edgeKinds {
 		t.Logf("  kind=%s count=%d", kind, count)
 	}
 
-	t.Logf("  total nodes: %d, total edges: %d", len(memstore.ReadAllNodes(context.Background(), g)), len(memstore.ReadAllEdges(context.Background(), g)))
+	t.Logf("  total nodes: %d, total edges: %d", len(memstore.MustReadAllNodes(context.Background(), g)), len(memstore.MustReadAllEdges(context.Background(), g)))
 }
 
 func copyDirContents(t *testing.T, src, dst string) {

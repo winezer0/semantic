@@ -1,6 +1,7 @@
 package semmgr
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,7 +27,7 @@ func (m *mockProvider) Available() bool                  { return m.available }
 func (m *mockProvider) HealthCheck(absRoot string) error { return nil }
 func (m *mockProvider) Close() error                     { m.closed = true; return nil }
 
-func (m *mockProvider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
+func (m *mockProvider) Enrich(_ context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	if m.enrichFunc != nil {
 		return m.enrichFunc(g, repoRoot)
 	}
@@ -39,7 +40,7 @@ func (m *mockProvider) Enrich(g memstore.ContextStore, repoRoot string) (*semtyp
 	}, nil
 }
 
-func (m *mockProvider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (m *mockProvider) EnrichFile(_ context.Context, g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
@@ -64,7 +65,7 @@ func TestManager_EnrichAll(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "main.go::main", Kind: basetypes.KindFunction, Name: "main", FilePath: "main.go", Language: "go"})
 
 	roots := map[string]string{"default": "/tmp/test"}
-	results, err := mgr.EnrichAll(g, roots)
+	results, err := mgr.EnrichAll(context.Background(), g, roots)
 	require.NoError(t, err)
 	assert.Len(t, results, 1)
 	assert.Equal(t, "test-go", results[0].Provider)
@@ -108,7 +109,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 
 	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
-	_, err := mgr.EnrichAll(g, roots)
+	_, err := mgr.EnrichAll(context.Background(), g, roots)
 	require.NoError(t, err)
 
 	assert.True(t, highCalled, "high-priority provider should run")
@@ -134,7 +135,7 @@ func TestManager_UnavailableProvider(t *testing.T) {
 
 	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
-	results, err := mgr.EnrichAll(g, roots)
+	results, err := mgr.EnrichAll(context.Background(), g, roots)
 	require.NoError(t, err)
 	assert.Len(t, results, 0)
 }
@@ -153,7 +154,7 @@ func TestManager_Disabled(t *testing.T) {
 
 	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
-	results, err := mgr.EnrichAll(g, roots)
+	results, err := mgr.EnrichAll(context.Background(), g, roots)
 	require.NoError(t, err)
 	assert.Nil(t, results)
 }

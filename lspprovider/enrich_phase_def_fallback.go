@@ -16,21 +16,21 @@ import (
 // 或者虽然支持但未能成功提取的边，
 // 遍历所有未决边（unresolved），通过 textDocument/definition 查询目标定义，
 // 从而提取 calls 和 extends 边。
-func (p *Provider) enrichPhaseDefinitionFallback(g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Definition fallback started", "provider", p.Name())
 	}
 
 	// 收集所有需要降级查询的未决边
 	var targets []enrichTarget
-	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
+	for _, e := range memstore.MustReadAllEdges(context.Background(), g) {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := memstore.ReadNode(context.Background(), g, e.From)
+		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}
@@ -94,17 +94,17 @@ func (p *Provider) enrichPhaseDefinitionFallback(g memstore.ContextStore, loc *n
 
 				// 找到目标节点，升级边
 				// 先删除旧的未决边（仅删除一次）
-				g.RemoveEdge(t.edge.From, t.edge.To, t.edge.Kind)
+				g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
 
 				// 添加新的精确边
 				existing := enrich.FindMatchingEdge(g, t.edge.From, defNode.ID, t.edge.Kind)
 				if existing != nil {
 					if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-						enrich.ConfirmEdgeInStore(g, existing, p.Name())
+						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 						result.EdgesConfirmed++
 					}
 				} else {
-					enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
+					enrich.AddSemanticEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesAdded++
 				}
 				// Continue checking remaining definitions instead of breaking on first match

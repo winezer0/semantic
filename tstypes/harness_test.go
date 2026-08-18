@@ -55,7 +55,7 @@ func buildFixture(t *testing.T, files map[string]string) (*graph_memory.MemorySt
 func nodeByNameKind(t *testing.T, g *graph_memory.MemoryStore, name string, kind basetypes.NodeKind) *basetypes.Node {
 	t.Helper()
 	var found *basetypes.Node
-	for _, n := range graph_memory.ReadNodesByName(context.Background(), g, name) {
+	for _, n := range graph_memory.MustReadNodesByName(context.Background(), g, name) {
 		if n.Kind != kind {
 			continue
 		}
@@ -73,7 +73,7 @@ func nodeByNameKind(t *testing.T, g *graph_memory.MemoryStore, name string, kind
 // callEdgeTo returns the first calls-edge from the caller whose target
 // id is exactly to.
 func callEdgeTo(g *graph_memory.MemoryStore, fromID, to string) *basetypes.Edge {
-	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, fromID) {
+	for _, e := range graph_memory.MustReadOutEdges(context.Background(), g, fromID) {
 		if e.Kind == basetypes.EdgeCalls && e.To == to {
 			return e
 		}
@@ -85,7 +85,7 @@ func callEdgeTo(g *graph_memory.MemoryStore, fromID, to string) *basetypes.Edge 
 // trailing name matches.
 func callEdgesNamed(g *graph_memory.MemoryStore, fromID, name string) []*basetypes.Edge {
 	var out []*basetypes.Edge
-	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, fromID) {
+	for _, e := range graph_memory.MustReadOutEdges(context.Background(), g, fromID) {
 		if e.Kind == basetypes.EdgeCalls && trailingNameMatches(e.To, name) {
 			out = append(out, e)
 		}
@@ -95,7 +95,7 @@ func callEdgesNamed(g *graph_memory.MemoryStore, fromID, name string) []*basetyp
 
 // edgeBetween returns the edge of the given kind between two node ids.
 func edgeBetween(g *graph_memory.MemoryStore, fromID string, kind basetypes.EdgeKind, toID string) *basetypes.Edge {
-	for _, e := range graph_memory.ReadOutEdges(context.Background(), g, fromID) {
+	for _, e := range graph_memory.MustReadOutEdges(context.Background(), g, fromID) {
 		if e.Kind == kind && e.To == toID {
 			return e
 		}

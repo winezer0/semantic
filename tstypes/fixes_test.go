@@ -2,8 +2,9 @@ package tstypes
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"testing"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/tstypes/lang/csharp"
@@ -30,13 +31,13 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	greeter := nodeByNameKind(t, g, "Greeter", basetypes.KindInterface)
 
 	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 
 	// Exactly one supertype edge from Impl, and it is implements→Greeter.
 	var supers []*basetypes.Edge
-	for _, e := range memstore.ReadOutEdges(context.Background(), g, impl.ID) {
+	for _, e := range memstore.MustReadOutEdges(context.Background(), g, impl.ID) {
 		if e.Kind == basetypes.EdgeExtends || e.Kind == basetypes.EdgeImplements {
 			supers = append(supers, e)
 		}
@@ -51,13 +52,13 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	// The original stub target's inEdges bucket must hold no leftover
 	// reference to the (now-retargeted) edge. The in-place kind flip left
 	// one behind because removeEdgeFromBucket was handed the post-flip key.
-	if stale := memstore.ReadInEdges(context.Background(), g, "UNRS::Greeter"); len(stale) != 0 {
+	if stale := memstore.MustReadInEdges(context.Background(), g, "UNRS::Greeter"); len(stale) != 0 {
 		t.Fatalf("stub UNRS::Greeter retains %d stale in-edge(s): %v", len(stale), stale)
 	}
 
 	// The resolved interface must carry exactly the one implements in-edge.
 	implCount := 0
-	for _, e := range memstore.ReadInEdges(context.Background(), g, greeter.ID) {
+	for _, e := range memstore.MustReadInEdges(context.Background(), g, greeter.ID) {
 		if e.Kind == basetypes.EdgeImplements {
 			implCount++
 		}
@@ -97,7 +98,7 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
@@ -146,7 +147,7 @@ public class App {
 		Meta:            map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
 	})
 
-	a := newApplier(g, java.JavaSpec(), "java-types")
+	a := newApplier(context.Background(), g, java.JavaSpec(), "java-types")
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
 		t.Fatal("seed edge missing")

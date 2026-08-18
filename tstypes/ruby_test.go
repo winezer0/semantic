@@ -2,8 +2,9 @@ package tstypes
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"testing"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -44,7 +45,7 @@ end
 `,
 	})
 	p := NewProvider(ruby.RubySpec(), zap.NewNop())
-	res, err := p.Enrich(g, dir)
+	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ end
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "ruby-types")
 	if res.EdgesConfirmed+res.EdgesAdded == 0 {
@@ -82,17 +83,17 @@ end
 `,
 	})
 	p := NewProvider(ruby.RubySpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("self.helper not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("self.helper not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("@worker.run not resolved through ivar type; edges: %v", memstore.ReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("@worker.run not resolved through ivar type; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -108,14 +109,14 @@ end
 `,
 	})
 	p := NewProvider(ruby.RubySpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	sub := nodeByNameKind(t, g, "Sub", basetypes.KindType)
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
 	e := edgeBetween(g, sub.ID, basetypes.EdgeExtends, svc.ID)
 	if e == nil {
-		t.Fatalf("extends edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, sub.ID))
+		t.Fatalf("extends edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, sub.ID))
 	}
 	assertASTProvenance(t, e, "ruby-types")
 }
@@ -139,14 +140,14 @@ end
 `,
 	})
 	p := NewProvider(ruby.RubySpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
 	mod := nodeByNameKind(t, g, "Greeter", basetypes.KindPackage)
 	e := edgeBetween(g, impl.ID, basetypes.EdgeImplements, mod.ID)
 	if e == nil {
-		t.Fatalf("implements edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("implements edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, e, "ruby-types")
 }
@@ -171,7 +172,7 @@ end
 `,
 	})
 	p := NewProvider(ruby.RubySpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)

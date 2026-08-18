@@ -14,6 +14,7 @@ import (
 // applier 承载单次语义增强流程中所有对图存储的读写操作。
 // 单协程串行执行，避免原地修改关联边时产生数据竞争。
 type applier struct {
+	ctx          context.Context
 	g            memstore.ContextStore
 	spec         *langspec.LangSpec
 	provider     string
@@ -21,8 +22,8 @@ type applier struct {
 }
 
 // newApplier 创建applier实例，初始化待提交节点缓存
-func newApplier(g memstore.ContextStore, spec *langspec.LangSpec, provider string) *applier {
-	return &applier{g: g, spec: spec, provider: provider, stampedNodes: make(map[string]*basetypes.Node)}
+func newApplier(ctx context.Context, g memstore.ContextStore, spec *langspec.LangSpec, provider string) *applier {
+	return &applier{ctx: ctx, g: g, spec: spec, provider: provider, stampedNodes: make(map[string]*basetypes.Node)}
 }
 
 // supertypeKinds 返回父类/父接口允许匹配的节点类型集合：
@@ -52,7 +53,7 @@ func (a *applier) buildIndex(facts *fileFacts) *fileIndex {
 			idx.imports[imp.Local] = imp.Path
 		}
 	}
-	for _, n := range memstore.ReadFileNodes(context.Background(), a.g, facts.file) {
+	for _, n := range memstore.MustReadFileNodes(context.Background(), a.g, facts.file) {
 		if receiverTypeKinds[n.Kind] {
 			if _, dup := idx.types[n.Name]; !dup {
 				idx.types[n.Name] = n
@@ -106,7 +107,7 @@ func (a *applier) flush() {
 	for _, n := range a.stampedNodes {
 		nodes = append(nodes, n)
 	}
-	a.g.AddBatch(nodes, nil)
+	a.g.AddBatchContext(a.ctx, nodes, nil)
 }
 
 // --- 调用关系落地处理模块 ------------------------------------------------
@@ -145,7 +146,7 @@ func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichRes
 //	  - 不可覆盖（已有 LSP/编译器级边）→ 不阻塞，追加第二条边共存
 //	Fallback — 无匹配边 → 新建调用边。
 func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFact, file string, res *semtypes.EnrichResult) {
-	outs := memstore.ReadOutEdges(context.Background(), a.g, caller.ID)
+	outs := memstore.MustReadOutEdges(context.Background(), a.g, caller.ID)
 	for _, e := range outs {
 		if e.Kind == basetypes.EdgeCalls && e.To == target.ID {
 			if a.confirmAST(e) {
@@ -168,7 +169,7 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 		}
 		oldTo := e.To
 		e.To = target.ID
-		a.g.ReindexEdge(e, oldTo)
+		a.g.ReindexEdgeContext(a.ctx, e, oldTo)
 		a.confirmAST(e)
 		res.EdgesConfirmed++
 		return
@@ -197,7 +198,7 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			kind = basetypes.EdgeExtends
 		}
 	}
-	outs := memstore.ReadOutEdges(context.Background(), a.g, typeNode.ID)
+	outs := memstore.MustReadOutEdges(context.Background(), a.g, typeNode.ID)
 	for _, e := range outs {
 		if e.Kind == kind && e.To == superNode.ID {
 			if a.confirmAST(e) {
@@ -221,13 +222,13 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 		if e.Kind == kind {
 			oldTo := e.To
 			e.To = superNode.ID
-			a.g.ReindexEdge(e, oldTo)
+			a.g.ReindexEdgeContext(a.ctx, e, oldTo)
 			a.confirmAST(e)
 			res.EdgesConfirmed++
 			return
 		}
 		// 边类型自身发生变化（C# base list场景）：删除旧边，新建正确类型的边
-		a.g.RemoveEdge(e.From, e.To, e.Kind)
+		a.g.RemoveEdgeContext(a.ctx, e.From, e.To, e.Kind)
 		a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
 		res.EdgesAdded++
 		return
@@ -277,7 +278,7 @@ func (a *applier) applyMeta(idx *fileIndex, mf metaFact, res *semtypes.EnrichRes
 
 // findMember 在当前文件内查找归属指定所有者、名称匹配的字段/变量节点，依靠节点Meta中receiver标识匹配所有者
 func (a *applier) findMember(idx *fileIndex, owner, name string) *basetypes.Node {
-	for _, n := range memstore.ReadFileNodes(context.Background(), a.g, idx.facts.file) {
+	for _, n := range memstore.MustReadFileNodes(context.Background(), a.g, idx.facts.file) {
 		if n.Name != name {
 			continue
 		}

@@ -1,6 +1,8 @@
 package semtypes
 
 import (
+	"context"
+
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -14,5 +16,5 @@ import (
 // 1. Service implements this interface → calls EnrichRepo with repo prefix (empty string in single-repo mode)
 // 2. Not implemented → degrades to base interface Enrich
 type RepoScopedProvider interface {
-	EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot string) (*EnrichResult, error)
+	EnrichRepo(ctx context.Context, g memstore.ContextStore, repoPrefix, repoRoot string) (*EnrichResult, error)
 }

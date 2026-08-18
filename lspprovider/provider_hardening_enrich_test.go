@@ -2,6 +2,7 @@ package lspprovider
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -154,7 +155,7 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 	defer cleanup()
 
 	done := make(chan error, 1)
-	go func() { _, err := p.Enrich(g, repoRoot); done <- err }()
+	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)
@@ -203,7 +204,7 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 	defer cleanup()
 
 	done := make(chan error, 1)
-	go func() { _, err := p.Enrich(g, repoRoot); done <- err }()
+	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)
@@ -259,7 +260,7 @@ func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
 	defer cleanup()
 
 	done := make(chan error, 1)
-	go func() { _, err := p.Enrich(g, repoRoot); done <- err }()
+	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)

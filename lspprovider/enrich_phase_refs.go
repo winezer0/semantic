@@ -2,15 +2,16 @@ package lspprovider
 
 import (
 	"context"
+	"sync"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/semtypes"
-	"sync"
 )
 
 // enrichPhaseReferences 执行引用确认阶段：对低置信边做 references 查询，确认已有边或补充新的 references 边。
-func (p *Provider) enrichPhaseReferences(g memstore.ContextStore, loc *nodeLocator, absRoot string, targets []enrichTarget, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, targets []enrichTarget, result *semtypes.EnrichResult) {
 	type referenceResult struct {
 		target enrichTarget
 		node   *basetypes.Node
@@ -27,7 +28,7 @@ func (p *Provider) enrichPhaseReferences(g memstore.ContextStore, loc *nodeLocat
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			toNode := memstore.ReadNode(context.Background(), g, target.edge.To)
+			toNode := memstore.MustReadNode(context.Background(), g, target.edge.To)
 			if toNode == nil {
 				return
 			}
@@ -49,7 +50,7 @@ func (p *Provider) enrichPhaseReferences(g memstore.ContextStore, loc *nodeLocat
 	close(results)
 
 	for item := range results {
-		p.applyReferenceLocations(g, loc, absRoot, item.target.node, item.target.edge, item.node, item.refs, result)
+		p.applyReferenceLocations(ctx, g, loc, absRoot, item.target.node, item.target.edge, item.node, item.refs, result)
 	}
 }
 
@@ -60,7 +61,7 @@ func findEdgeSourceNode(g memstore.ContextStore, loc *nodeLocator, e *basetypes.
 	}
 	n := loc.matchPathRangeName(e.SourceFile, e.Line, e.Line, e.From)
 	if n == nil {
-		n = memstore.ReadNode(context.Background(), g, e.From)
+		n = memstore.MustReadNode(context.Background(), g, e.From)
 	}
 	return n
 }

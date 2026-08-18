@@ -2,8 +2,9 @@ package goanalysis
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"go/types"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
@@ -36,8 +37,8 @@ func (e *externalsAttribution) claimByExactStub(callerID string, importPath stri
 		}
 		oldTo := edge.To
 		edge.To = newTarget
-		e.g.ReindexEdge(edge, oldTo)
-		enrich.ConfirmEdgeInStore(e.g, edge, e.provider)
+		e.g.ReindexEdgeContext(e.ctx, edge, oldTo)
+		enrich.ConfirmEdgeInStore(e.ctx, e.g, edge, e.provider)
 		e.edgesUpgraded++
 		return edge
 	}
@@ -54,7 +55,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		return nil
 	}
 	expected := wantedEdgeKind(obj)
-	for _, edge := range memstore.ReadOutEdges(context.Background(), e.g, callerID) {
+	for _, edge := range memstore.MustReadOutEdges(context.Background(), e.g, callerID) {
 		if edge.Line != line {
 			continue
 		}
@@ -69,8 +70,8 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		}
 		oldTo := edge.To
 		edge.To = newTarget
-		e.g.ReindexEdge(edge, oldTo)
-		enrich.ConfirmEdgeInStore(e.g, edge, e.provider)
+		e.g.ReindexEdgeContext(e.ctx, edge, oldTo)
+		enrich.ConfirmEdgeInStore(e.ctx, e.g, edge, e.provider)
 		e.edgesUpgraded++
 		return edge
 	}

@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -27,7 +28,7 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 		IsResolved: true,
 	}.ToNodeID()
 
-	claimed := ClaimBestStubCandidate(g, ClaimSpec{
+	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID:      "main.c::main",
 		Kind:        basetypes.EdgeCalls,
 		NewTargetID: newTarget,
@@ -43,7 +44,7 @@ func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Line: 12})
 
-	claimed := ClaimBestStubCandidate(g, ClaimSpec{
+	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID: "main.c::main",
 		Kind:   basetypes.EdgeCalls,
 		NewTargetID: basetypes.ToNode{
@@ -67,7 +68,7 @@ func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 20})
 
-	claimed := ClaimBestStubCandidate(g, ClaimSpec{
+	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID: "main.c::main",
 		Kind:   basetypes.EdgeCalls,
 		NewTargetID: basetypes.ToNode{

@@ -35,7 +35,7 @@ func TestCSharp_DeclaredParamTypeResolvesCall(t *testing.T) {
 `,
 	})
 	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
-	res, err := p.Enrich(g, dir)
+	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,17 +43,17 @@ func TestCSharp_DeclaredParamTypeResolvesCall(t *testing.T) {
 	caller := nodeByNameKind(t, g, "Handle", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "Run", basetypes.KindMethod)
 	t.Logf("caller=%s target=%s", caller.ID, target.ID)
-	svcNodes := graph_memory.ReadNodesByName(context.Background(), g, "Svc")
+	svcNodes := graph_memory.MustReadNodesByName(context.Background(), g, "Svc")
 	t.Logf("Svc nodes: %d", len(svcNodes))
 	for _, n := range svcNodes {
 		t.Logf("  Svc: ID=%s Kind=%s", n.ID, n.Kind)
-		for _, e := range memstore.ReadInEdges(context.Background(), g, n.ID) {
+		for _, e := range memstore.MustReadInEdges(context.Background(), g, n.ID) {
 			t.Logf("    in-edge: From=%s Kind=%s", e.From, e.Kind)
 		}
 	}
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "csharp-types")
 	if res.EdgesConfirmed+res.EdgesAdded == 0 {
@@ -82,18 +82,18 @@ func TestCSharp_ConstructorInferenceResolvesCall(t *testing.T) {
 `,
 	})
 	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	declared := nodeByNameKind(t, g, "Declared", basetypes.KindMethod)
 	run := nodeByNameKind(t, g, "Run", basetypes.KindMethod)
 	if callEdgeTo(g, declared.ID, run.ID) == nil {
-		t.Fatalf("declared-type call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, declared.ID))
+		t.Fatalf("declared-type call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, declared.ID))
 	}
 	inferred := nodeByNameKind(t, g, "Inferred", basetypes.KindMethod)
 	stop := nodeByNameKind(t, g, "Stop", basetypes.KindMethod)
 	if callEdgeTo(g, inferred.ID, stop.ID) == nil {
-		t.Fatalf("var-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, inferred.ID))
+		t.Fatalf("var-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, inferred.ID))
 	}
 }
 
@@ -116,7 +116,7 @@ func TestCSharp_BaseListImplementsAndExtends(t *testing.T) {
 `,
 	})
 	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
@@ -125,13 +125,13 @@ func TestCSharp_BaseListImplementsAndExtends(t *testing.T) {
 
 	ee := edgeBetween(g, impl.ID, basetypes.EdgeExtends, svc.ID)
 	if ee == nil {
-		t.Fatalf("extends edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("extends edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, ee, "csharp-types")
 
 	ie := edgeBetween(g, impl.ID, basetypes.EdgeImplements, iface.ID)
 	if ie == nil {
-		t.Fatalf("implements edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("implements edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, ie, "csharp-types")
 }
@@ -159,21 +159,21 @@ func TestCSharp_ThisFieldAndPropertyReceivers(t *testing.T) {
 `,
 	})
 	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	direct := nodeByNameKind(t, g, "Direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "Helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("this.Helper() not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("this.Helper() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "Run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("this.worker.Run() not resolved through field type; edges: %v", memstore.ReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("this.worker.Run() not resolved through field type; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
 	}
 	stop := nodeByNameKind(t, g, "Stop", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, stop.ID) == nil {
-		t.Fatalf("this.Backup.Stop() not resolved through property type; edges: %v", memstore.ReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("this.Backup.Stop() not resolved through property type; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -200,7 +200,7 @@ func TestCSharp_AmbiguousReceiverStaysUntouched(t *testing.T) {
 `,
 	})
 	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "Main", basetypes.KindMethod)

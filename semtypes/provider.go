@@ -1,6 +1,8 @@
 package semtypes
 
 import (
+	"context"
+
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -29,11 +31,11 @@ type Provider interface {
 	// Enrich performs a full semantic enrichment for the specified repository root.
 	// Functions: upgrade edge confidence, supplement missing reference relationships, fill node metadata Meta.
 	// Execution timing: after tree-sitter syntax tree indexing and basic parsing are complete.
-	Enrich(g memstore.ContextStore, repoRoot string) (*EnrichResult, error)
+	Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*EnrichResult, error)
 
 	// EnrichFile performs incremental semantic enrichment for a single changed file and its direct dependencies.
 	// Triggered by file watch mode for incremental updates; returns nil if the service does not support incremental parsing.
-	EnrichFile(g memstore.ContextStore, repoRoot string, filePath string) (*EnrichResult, error)
+	EnrichFile(ctx context.Context, g memstore.ContextStore, repoRoot string, filePath string) (*EnrichResult, error)
 
 	// Close releases all resources held by the service: background daemon processes, temp files, network connections, etc.
 	Close() error

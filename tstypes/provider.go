@@ -61,19 +61,19 @@ func (p *Provider) Close() error { return nil }
 func (p *Provider) Supplemental() bool { return true }
 
 // Enrich 单仓库无仓库前缀场景的全仓库解析入口，内部调用EnrichRepo并传入空 repoPrefix
-func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
-	return p.EnrichRepo(g, "", repoRoot)
+func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
+	return p.EnrichRepo(ctx, g, "", repoRoot)
 }
 
 // EnrichRepo 多仓库/单仓库全量解析入口：多协程并发解析目标仓库下所有匹配语言文件，单协程串行落地修改图存储
-func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
 
-	files := languageFiles(g, p.spec, repoPrefix, repoRoot)
+	files := languageFiles(ctx, g, p.spec, repoPrefix, repoRoot)
 	if len(files) > 0 {
 		all := p.parseFiles(files)
-		p.enrichWithLock(g, all, res)
+		p.enrichWithLock(ctx, g, all, res)
 	}
 
 	res.DurationMs = time.Since(start).Milliseconds()
@@ -81,12 +81,12 @@ func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot stri
 }
 
 // EnrichFile 增量单文件解析入口，仅处理单个变更文件；文件路径为带仓库前缀的全局唯一图主键，自动绑定所属仓库
-func (p *Provider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
 
 	var fileNode *basetypes.Node
-	for _, n := range memstore.ReadFileNodes(context.Background(), g, filePath) {
+	for _, n := range memstore.MustReadFileNodes(context.Background(), g, filePath) {
 		if n.Kind == basetypes.KindFile {
 			fileNode = n
 			break
@@ -106,7 +106,7 @@ func (p *Provider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string
 		return nil, err
 	}
 	if facts != nil {
-		p.enrichWithLock(g, []*fileFacts{facts}, res)
+		p.enrichWithLock(ctx, g, []*fileFacts{facts}, res)
 	}
 
 	res.DurationMs = time.Since(start).Milliseconds()
@@ -169,7 +169,7 @@ func (p *Provider) countCoverage(g memstore.ContextStore, analyzed map[string]bo
 	for _, l := range p.spec.Languages {
 		langs[l] = true
 	}
-	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
 		if !langs[n.Language] || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}

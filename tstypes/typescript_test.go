@@ -2,8 +2,9 @@ package tstypes
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"testing"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/tstypes/lang/typescript"
@@ -33,14 +34,14 @@ export class App {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "handle", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "typescript-types")
 }
@@ -58,13 +59,13 @@ export function main(): void {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -83,12 +84,12 @@ export function main(): void {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	if len(callEdgesNamed(g, caller.ID, "run")) == 0 {
-		t.Fatalf("import-hinted call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("import-hinted call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -110,19 +111,19 @@ export class Impl extends Svc implements Greeter {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
 	iface := nodeByNameKind(t, g, "Greeter", basetypes.KindInterface)
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
 	if e := edgeBetween(g, impl.ID, basetypes.EdgeImplements, iface.ID); e == nil {
-		t.Fatalf("implements edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("implements edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	} else {
 		assertASTProvenance(t, e, "typescript-types")
 	}
 	if e := edgeBetween(g, impl.ID, basetypes.EdgeExtends, svc.ID); e == nil {
-		t.Fatalf("extends edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("extends edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	} else {
 		assertASTProvenance(t, e, "typescript-types")
 	}
@@ -149,17 +150,17 @@ export class App {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("this.helper() not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("this.helper() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("this.worker.run() not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("this.worker.run() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -181,13 +182,13 @@ export function main() {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("JS constructor-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("JS constructor-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -211,7 +212,7 @@ export function main(): void {
 `,
 	})
 	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)

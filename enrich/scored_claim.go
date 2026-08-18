@@ -21,7 +21,7 @@ type ClaimSpec struct {
 
 // ClaimBestStubCandidate claims a stub edge with the "unique highest score confirmation" strategy.
 // If a unique highest-score candidate exists, its target is upgraded to a real node and the edge is returned; otherwise nil.
-func ClaimBestStubCandidate(g memstore.ContextStore, spec ClaimSpec) *basetypes.Edge {
+func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec ClaimSpec) *basetypes.Edge {
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
 		return nil
 	}
@@ -32,7 +32,11 @@ func ClaimBestStubCandidate(g memstore.ContextStore, spec ClaimSpec) *basetypes.
 	var best *basetypes.Edge
 	bestScore := -1
 	ambiguous := false
-	for _, edge := range memstore.ReadOutEdges(context.Background(), g, spec.FromID) {
+	edges, err := memstore.ReadOutEdgesStrict(ctx, g, spec.FromID)
+	if err != nil {
+		return nil
+	}
+	for _, edge := range edges {
 		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge.To, edge.Source) {
 			continue
 		}
@@ -61,7 +65,9 @@ func ClaimBestStubCandidate(g memstore.ContextStore, spec ClaimSpec) *basetypes.
 	}
 	oldTo := best.To
 	best.To = spec.NewTargetID
-	g.ReindexEdge(best, oldTo)
+	if err := g.ReindexEdgeContext(ctx, best, oldTo); err != nil {
+		return nil
+	}
 	return best
 }
 

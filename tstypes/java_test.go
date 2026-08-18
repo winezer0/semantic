@@ -2,8 +2,9 @@ package tstypes
 
 import (
 	"context"
-	"github.com/winezer0/parser/memstore"
 	"testing"
+
+	"github.com/winezer0/parser/memstore"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/tstypes/lang/java"
@@ -44,7 +45,7 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	res, err := p.Enrich(g, dir)
+	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ public class App {
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("call edge %s -> %s not resolved; edges: %v", caller.ID, target.ID, memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("call edge %s -> %s not resolved; edges: %v", caller.ID, target.ID, memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "java-types")
 	if res.EdgesConfirmed+res.EdgesAdded == 0 {
@@ -77,13 +78,13 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -112,14 +113,14 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)
 	// 两个同名 Svc 各有 run 方法，无法用 nodeByNameKind 唯一定位
 	// 使用 callEdgesNamed 检查是否存在指向 run 的调用边
 	if len(callEdgesNamed(g, caller.ID, "run")) == 0 {
-		t.Fatalf("import-hinted call not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("import-hinted call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -140,7 +141,7 @@ public class Impl extends Svc implements Greeter {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
@@ -149,13 +150,13 @@ public class Impl extends Svc implements Greeter {
 
 	ie := edgeBetween(g, impl.ID, basetypes.EdgeImplements, iface.ID)
 	if ie == nil {
-		t.Fatalf("implements edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("implements edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, ie, "java-types")
 
 	ee := edgeBetween(g, impl.ID, basetypes.EdgeExtends, svc.ID)
 	if ee == nil {
-		t.Fatalf("extends edge missing; edges: %v", memstore.ReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("extends edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, ee, "java-types")
 }
@@ -185,13 +186,13 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("inherited method call did not resolve; edges: %v", memstore.ReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("inherited method call did not resolve; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -218,17 +219,17 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("this.helper() not resolved; edges: %v", memstore.ReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("this.helper() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("this.worker.run() not resolved through field type; edges: %v", memstore.ReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("this.worker.run() not resolved through field type; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -260,7 +261,7 @@ public class App {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.Enrich(g, dir); err != nil {
+	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)
@@ -295,7 +296,7 @@ public class Other {
 `,
 	})
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.EnrichFile(g, dir, "b/App.java"); err != nil {
+	if _, err := p.EnrichFile(context.Background(), g, dir, "b/App.java"); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)

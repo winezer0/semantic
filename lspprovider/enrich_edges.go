@@ -22,7 +22,7 @@ type enrichMetrics struct {
 }
 
 // applyImplementationLocations 将实现查询结果写入图。
-func (p *Provider) applyImplementationLocations(g memstore.ContextStore, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.ContextStore, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
 	if locator == nil || iface == nil || result == nil {
 		return
 	}
@@ -39,7 +39,7 @@ func (p *Provider) applyImplementationLocations(g memstore.ContextStore, absRoot
 		existing := enrich.FindMatchingEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements)
 		if existing != nil {
 			if existing.Confidence < 1.0 {
-				enrich.ConfirmEdgeInStore(g, existing, p.Name())
+				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 				result.EdgesConfirmed++
 			}
 			continue
@@ -50,17 +50,17 @@ func (p *Provider) applyImplementationLocations(g memstore.ContextStore, absRoot
 			ToNode:   iface,
 			Kind:     basetypes.EdgeImplements,
 		})
-		upgraded := enrich.ClaimBestStubCandidate(g, spec)
+		upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
 		if upgraded == nil {
 			spec.Line = implNode.StartLine
-			upgraded = enrich.ClaimBestStubCandidate(g, spec)
+			upgraded = enrich.ClaimBestStubCandidate(ctx, g, spec)
 		}
 		if upgraded != nil {
-			enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
+			enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 			result.EdgesConfirmed++
 			continue
 		}
-		enrich.AddSemanticEdge(g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
+		enrich.AddSemanticEdge(ctx, g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 		result.EdgesAdded++
 	}
 }
@@ -79,7 +79,7 @@ func (p *Provider) applyImplementationLocations(g memstore.ContextStore, absRoot
 //	两个阶段独立处理，产生 calls + references 重复边。由于 calls 的语义精度高于
 //	references（调用?引用），若 (from, to) 之间已存在 EdgeCalls 边，则跳过
 //	冗余的 references 边。
-func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.ContextStore, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
 	if caller == nil || edge == nil || target == nil || result == nil {
 		return
 	}
@@ -137,7 +137,7 @@ func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nod
 		existing := enrich.FindMatchingEdge(g, fromNode.ID, target.ID, refKind)
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-				enrich.ConfirmEdgeInStore(g, existing, p.Name())
+				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 				result.EdgesConfirmed++
 			}
 			continue
@@ -153,14 +153,14 @@ func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nod
 		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
 		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
 		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
-		for _, e := range memstore.ReadOutEdges(context.Background(), g, fromNode.ID) {
+		for _, e := range memstore.MustReadOutEdges(context.Background(), g, fromNode.ID) {
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
 			eTo := basetypes.ParseUnifiedNodeID(e.To)
 			if eTo.Name == targetMeta.Name && eTo.FilePath == targetMeta.FilePath {
 				if basetypes.OriginRank(e.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdgeInStoreWithOrigin(g, e, p.Name(), basetypes.OriginLSPResolved)
+					enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesConfirmed++
 					break
 				}
@@ -179,7 +179,7 @@ func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nod
 				// 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
 				if !basetypes.IsUnresolvedTarget(resolved.ID) {
 					// Remove the original dangling UNRS edge before switching to resolved target
-					g.RemoveEdge(edge.From, edge.To, edge.Kind)
+					g.RemoveEdgeContext(ctx, edge.From, edge.To, edge.Kind)
 					target = resolved
 				}
 			} else {
@@ -190,9 +190,9 @@ func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nod
 					Kind:     refKind,
 					Line:     refLine,
 				})
-				upgraded := enrich.ClaimBestStubCandidate(g, spec)
+				upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
 				if upgraded != nil {
-					enrich.ConfirmEdgeInStore(g, upgraded, p.Name())
+					enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 					result.EdgesConfirmed++
 					result.SemanticUpgrades++
 				}
@@ -201,11 +201,11 @@ func (p *Provider) applyReferenceLocations(g memstore.ContextStore, locator *nod
 			}
 		}
 
-		enrich.AddSemanticEdge(g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name(), basetypes.OriginLSPResolved)
+		enrich.AddSemanticEdge(ctx, g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name(), basetypes.OriginLSPResolved)
 		result.EdgesAdded++
 	}
 	if confirmed {
-		enrich.ConfirmEdgeInStore(g, edge, p.Name())
+		enrich.ConfirmEdgeInStore(ctx, g, edge, p.Name())
 		result.EdgesConfirmed++
 	}
 }
@@ -224,16 +224,16 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 
 // addOverrideEdges 批量生成子类方法指向父类同名方法的 EdgeOverrides 重写边。
 // 通过 EdgeMemberOf 反向查找父类所有方法，仅匹配同名方法。
-func addOverrideEdges(g memstore.ContextStore, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
+func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
 	if child == nil || parent == nil || child.ID == parent.ID {
 		return
 	}
 	parentMethods := map[string]*basetypes.Node{}
-	for _, e := range memstore.ReadInEdges(context.Background(), g, parent.ID) {
+	for _, e := range memstore.MustReadInEdges(context.Background(), g, parent.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := memstore.ReadNode(context.Background(), g, e.From)
+		m := memstore.MustReadNode(context.Background(), g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -242,11 +242,11 @@ func addOverrideEdges(g memstore.ContextStore, child, parent *basetypes.Node, pr
 	if len(parentMethods) == 0 {
 		return
 	}
-	for _, e := range memstore.ReadInEdges(context.Background(), g, child.ID) {
+	for _, e := range memstore.MustReadInEdges(context.Background(), g, child.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := memstore.ReadNode(context.Background(), g, e.From)
+		m := memstore.MustReadNode(context.Background(), g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -257,14 +257,14 @@ func addOverrideEdges(g memstore.ContextStore, child, parent *basetypes.Node, pr
 		existing := enrich.FindMatchingEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides)
 		if existing != nil {
 			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(origin) {
-				enrich.ConfirmEdgeInStoreWithOrigin(g, existing, provider, origin)
+				enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, provider, origin)
 				if result != nil {
 					result.EdgesConfirmed++
 				}
 			}
 			continue
 		}
-		enrich.AddSemanticEdge(g, m.ID, pm.ID, basetypes.EdgeOverrides, m.FilePath, m.StartLine, provider, origin)
+		enrich.AddSemanticEdge(ctx, g, m.ID, pm.ID, basetypes.EdgeOverrides, m.FilePath, m.StartLine, provider, origin)
 		if result != nil {
 			result.EdgesAdded++
 		}

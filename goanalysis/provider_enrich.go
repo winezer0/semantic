@@ -16,8 +16,8 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
-	return p.EnrichRepo(g, "", repoRoot)
+func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
+	return p.EnrichRepo(ctx, g, "", repoRoot)
 }
 
 // EnrichRepo runs the go/types enrichment pipeline, scoping graph scans to repoPrefix
@@ -26,7 +26,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 // repo, avoiding full-graph AllNodes/AllEdges traversal per repo during multi-repo warmup.
 // Implementing this interface makes the provider a semantic.RepoScopedProvider, dispatched by
 // the manager per repo prefix.
-func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
 	absRoot, err := filepath.Abs(repoRoot)
@@ -72,12 +72,12 @@ func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot stri
 	objToNode := make(map[types.Object]string) // types.Object → Gortex node ID
 
 	// Phase 1: map definitions
-	p.mapDefinitions(g, pkgs, fset, absRoot, symMap, objToNode, result)
+	p.mapDefinitions(ctx, g, pkgs, fset, absRoot, symMap, objToNode, result)
 
 	// Count total Go symbols in this repo via indexed repo-scoped scanning,
 	// rather than iterating AllNodes on the full graph (which in multi-repo graphs would
 	// incorrectly count other repos' Go nodes toward this repo's coverage).
-	for _, n := range repoGoNodes(g, repoPrefix) {
+	for _, n := range repoGoNodes(ctx, g, repoPrefix) {
 		if n.Kind != basetypes.KindFile && n.Kind != basetypes.KindImport {
 			result.SymbolsTotal++
 		}
@@ -93,13 +93,13 @@ func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot stri
 	// the parser directed these calls to stub strings held by non-entity nodes
 	// (`std::fmt::Println`, `dep::github.com/.../foo::Bar`);
 	// goanalysis upgrades them to real graph nodes with LSP-level provenance.
-	externals := newExternalsAttribution(g, pkgs, p.Name(), repoPrefix)
+	externals := newExternalsAttribution(ctx, g, pkgs, p.Name(), repoPrefix)
 
 	// Phase 2: process references — confirm/add edges. External symbols
 	// are routed through externals.resolveSymbol so calls into stdlib
 	// and module-cache packages land on real graph nodes, not
 	// the parser's stub strings.
-	p.processReferences(g, pkgs, fset, absRoot, objToNode, externals, result)
+	p.processReferences(ctx, g, pkgs, fset, absRoot, objToNode, externals, result)
 
 	// Stitch external symbol counts into the standard result. NodesEnriched
 	// was previously only incremented for intra-repo type metadata enrichment;
@@ -109,18 +109,18 @@ func (p *Provider) EnrichRepo(g memstore.ContextStore, repoPrefix, repoRoot stri
 	result.NodesEnriched += externals.nodesAdded
 
 	// Phase 3: interface implementation via go/types
-	result.EdgesConfirmed += p.enrichImplements(g, pkgs, objToNode)
-	result.EdgesAdded += p.addMissingImplements(g, pkgs, objToNode, absRoot)
+	result.EdgesConfirmed += p.enrichImplements(ctx, g, pkgs, objToNode)
+	result.EdgesAdded += p.addMissingImplements(ctx, g, pkgs, objToNode, absRoot)
 
 	// Phase 4: enrich node metadata with type information
-	p.enrichNodeMetadata(g, pkgs, objToNode, result)
+	p.enrichNodeMetadata(ctx, g, pkgs, objToNode, result)
 
 	result.DurationMs = time.Since(start).Milliseconds()
 	return result, nil
 }
 
 // mapDefinitions maps go/types definitions to Gortex nodes
-func (p *Provider) mapDefinitions(g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, symMap *symbolmap.SymbolMap, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
+func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, symMap *symbolmap.SymbolMap, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
@@ -154,7 +154,7 @@ func (p *Provider) mapDefinitions(g memstore.ContextStore, pkgs []*packages.Pack
 }
 
 // processReferences processes go/types references, confirming or adding edges
-func (p *Provider) processReferences(g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]string, externals *externalsAttribution, result *semtypes.EnrichResult) {
+func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]string, externals *externalsAttribution, result *semtypes.EnrichResult) {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
@@ -207,14 +207,14 @@ func (p *Provider) processReferences(g memstore.ContextStore, pkgs []*packages.P
 				existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
 				if existing != nil {
 					if existing.Confidence < 1.0 {
-						enrich.ConfirmEdgeInStore(g, existing, p.Name())
+						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 						result.EdgesConfirmed++
 					}
 					continue
 				}
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
-					if edge := enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
+					if edge := enrich.AddSemanticEdge(ctx, g, callerNode.ID, targetNodeID, kind,
 						relPath, pos.Line, p.Name(), basetypes.OriginLSPResolved); edge != nil {
 						result.EdgesAdded++
 					}
@@ -226,14 +226,14 @@ func (p *Provider) processReferences(g memstore.ContextStore, pkgs []*packages.P
 			existing := enrich.FindEdgeByTarget(g, callerNode.ID, targetNodeID)
 			if existing != nil {
 				if existing.Confidence < 1.0 {
-					enrich.ConfirmEdgeInStore(g, existing, p.Name())
+					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 					result.EdgesConfirmed++
 				}
 			} else {
 				// Determine edge kind.
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
-					if edge := enrich.AddSemanticEdge(g, callerNode.ID, targetNodeID, kind,
+					if edge := enrich.AddSemanticEdge(ctx, g, callerNode.ID, targetNodeID, kind,
 						relPath, pos.Line, p.Name(), basetypes.OriginLSPResolved); edge != nil {
 						result.EdgesAdded++
 					}
@@ -248,15 +248,15 @@ func (p *Provider) processReferences(g memstore.ContextStore, pkgs []*packages.P
 // call site. Keeping both edges makes the concrete implementation look like a
 // direct call and causes shortest-path queries to bypass the interface.
 func redundantInterfaceDispatch(g memstore.ContextStore, callerID, targetID string, line int) bool {
-	target := memstore.ReadNode(context.Background(), g, targetID)
+	target := memstore.MustReadNode(context.Background(), g, targetID)
 	if target == nil || target.Kind != basetypes.KindMethod || target.Name == "" {
 		return false
 	}
-	for _, edge := range memstore.ReadOutEdges(context.Background(), g, callerID) {
+	for _, edge := range memstore.MustReadOutEdges(context.Background(), g, callerID) {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == targetID || edge.Line != line {
 			continue
 		}
-		candidate := memstore.ReadNode(context.Background(), g, edge.To)
+		candidate := memstore.MustReadNode(context.Background(), g, edge.To)
 		if candidate == nil || candidate.Kind != basetypes.KindMethod || candidate.Name != target.Name {
 			continue
 		}
@@ -270,7 +270,7 @@ func redundantInterfaceDispatch(g memstore.ContextStore, callerID, targetID stri
 // hasInterfaceType reports whether a repository contains an interface with a
 // matching short name.
 func hasInterfaceType(g memstore.ContextStore, name, repoPrefix string) bool {
-	for _, node := range memstore.ReadNodesByNameInRepo(context.Background(), g, name, repoPrefix) {
+	for _, node := range memstore.MustReadNodesByNameInRepo(context.Background(), g, name, repoPrefix) {
 		if node != nil && node.Kind == basetypes.KindInterface {
 			return true
 		}
@@ -279,7 +279,7 @@ func hasInterfaceType(g memstore.ContextStore, name, repoPrefix string) bool {
 }
 
 // enrichNodeMetadata enriches node metadata with type information
-func (p *Provider) enrichNodeMetadata(g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
 	var stampedNodes []*basetypes.Node
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
@@ -293,7 +293,7 @@ func (p *Provider) enrichNodeMetadata(g memstore.ContextStore, pkgs []*packages.
 			if !ok {
 				continue
 			}
-			node := memstore.ReadNode(context.Background(), g, nodeID)
+			node := memstore.MustReadNode(context.Background(), g, nodeID)
 			if node == nil {
 				continue
 			}
@@ -323,11 +323,11 @@ func (p *Provider) enrichNodeMetadata(g memstore.ContextStore, pkgs []*packages.
 		}
 	}
 	if len(stampedNodes) > 0 {
-		g.AddBatch(stampedNodes, nil)
+		g.AddBatchContext(ctx, stampedNodes, nil)
 	}
 }
 
-func (p *Provider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	// go/types can load incrementally per package, but for simplicity
 	// we re-enrich the entire graph. The manager's debounce mechanism prevents thrashing.
 	return nil, nil
@@ -335,7 +335,7 @@ func (p *Provider) EnrichFile(g memstore.ContextStore, repoRoot, filePath string
 
 // repoGoNodes returns the repo's Go language nodes via indexed GetRepoNodes,
 // falling back to a language-filtered AllNodes traversal for the embedded single-repo ("") case (where GetRepoNodes may return empty).
-func repoGoNodes(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
+func repoGoNodes(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	filter := func(nodes []*basetypes.Node) []*basetypes.Node {
 		out := make([]*basetypes.Node, 0, len(nodes))
 		for _, n := range nodes {
@@ -345,9 +345,9 @@ func repoGoNodes(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 		}
 		return out
 	}
-	out := filter(memstore.ReadRepoNodes(context.Background(), g, repoPrefix))
+	out := filter(memstore.MustReadRepoNodes(context.Background(), g, repoPrefix))
 	if len(out) == 0 && repoPrefix == "" {
-		return filter(memstore.ReadAllNodes(context.Background(), g))
+		return filter(memstore.MustReadAllNodes(context.Background(), g))
 	}
 	return out
 }

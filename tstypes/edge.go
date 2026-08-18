@@ -26,7 +26,7 @@ func (a *applier) confirmAST(e *basetypes.Edge) bool {
 // persistConfirmedAST 统一写入AST来源完整属性包：来源类型、置信度、置信度标签、数据源元信息，
 // 兼容内存/磁盘存储后端；磁盘后端中边对象是副本，必须持久化全量属性避免修改丢失。
 func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
-	a.g.SetEdgeProvenance(e, basetypes.OriginASTResolved)
+	a.g.SetEdgeProvenanceContext(a.ctx, e, basetypes.OriginASTResolved)
 	if e.Confidence < astConfidence {
 		e.Confidence = astConfidence
 	}
@@ -41,7 +41,7 @@ func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
 // persistEdgeRow 持久化已更新的边全部属性。内存存储直接操作原对象无需额外处理；
 // 磁盘存储的边为分离副本，需调用后端接口同步置信度、标签、元数据等变更。
 func (a *applier) persistEdgeRow(e *basetypes.Edge) {
-	a.g.PersistEdgeAttributes(e)
+	a.g.PersistEdgeAttributesContext(a.ctx, e)
 }
 
 // addASTEdge 新建一条AST解析来源的关联边，填充固定AST置信度、来源标识、数据源，写入图存储并返回边对象。
@@ -59,7 +59,7 @@ func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file stri
 			basetypes.MetaSemanticSource: a.provider,
 		},
 	}
-	a.g.AddEdge(e)
+	a.g.AddEdgeContext(a.ctx, e)
 	return e
 }
 

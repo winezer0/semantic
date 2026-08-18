@@ -11,7 +11,7 @@ import (
 )
 
 // Enrich 核心语义增强入口，按阶段执行：hover → implementation → call hierarchy → type hierarchy → references。
-func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, err
@@ -24,7 +24,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 	if len(p.languages) > 0 {
 		result.Language = p.languages[0]
 	}
-	result.SymbolsTotal = p.countEnrichableSymbols(g)
+	result.SymbolsTotal = p.countEnrichableSymbols(ctx, g)
 	started := time.Now()
 
 	loc := newNodeLocator(g, p.languages)
@@ -36,7 +36,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.enrichPhaseHover(g, absRoot, metrics)
+		p.enrichPhaseHover(ctx, g, absRoot, metrics)
 	}()
 	wg.Wait()
 
@@ -44,7 +44,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.enrichPhaseImpl(g, loc, absRoot, result)
+		p.enrichPhaseImpl(ctx, g, loc, absRoot, result)
 	}()
 	wg.Wait()
 
@@ -53,7 +53,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		callHierarchyOK = p.enrichPhaseCallHierarchy(g, loc, absRoot, result)
+		callHierarchyOK = p.enrichPhaseCallHierarchy(ctx, g, loc, absRoot, result)
 	}()
 	wg.Wait()
 	// D7: callHierarchy 未产生有效结果时，通过 definition 补充 calls 边
@@ -61,7 +61,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			p.enrichPhaseCallDefFallback(g, loc, absRoot, result)
+			p.enrichPhaseCallDefFallback(ctx, g, loc, absRoot, result)
 		}()
 		wg.Wait()
 	}
@@ -70,7 +70,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.enrichPhaseTypeHierarchy(g, loc, absRoot, result)
+		p.enrichPhaseTypeHierarchy(ctx, g, loc, absRoot, result)
 	}()
 	wg.Wait()
 
@@ -78,16 +78,16 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.enrichPhaseDefinitionFallback(g, loc, absRoot, result)
+		p.enrichPhaseDefinitionFallback(ctx, g, loc, absRoot, result)
 	}()
 	wg.Wait()
 
 	// 阶段 5: 引用确认——对低置信边做 reference 确认
-	targets := p.collectEnrichTargets(g)
+	targets := p.collectEnrichTargets(ctx, g)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		p.enrichPhaseReferences(g, loc, absRoot, targets, result)
+		p.enrichPhaseReferences(ctx, g, loc, absRoot, targets, result)
 	}()
 	wg.Wait()
 
@@ -114,7 +114,7 @@ func (p *Provider) Enrich(g memstore.ContextStore, repoRoot string) (*semtypes.E
 }
 
 // EnrichFile 执行 LSP Provider 的单文件初始化增强。
-func (p *Provider) EnrichFile(_ memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(ctx context.Context, _ memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, err
@@ -137,9 +137,9 @@ func (p *Provider) EnrichFile(_ memstore.ContextStore, repoRoot, filePath string
 }
 
 // countEnrichableSymbols 统计可参与语义增强的符号总数。
-func (p *Provider) countEnrichableSymbols(g memstore.ContextStore) int {
+func (p *Provider) countEnrichableSymbols(ctx context.Context, g memstore.ContextStore) int {
 	count := 0
-	for _, n := range memstore.ReadAllNodes(context.Background(), g) {
+	for _, n := range memstore.MustReadAllNodes(context.Background(), g) {
 		if !isEnrichableNode(n) || !p.languageMatches(n.Language) {
 			continue
 		}
@@ -149,13 +149,13 @@ func (p *Provider) countEnrichableSymbols(g memstore.ContextStore) int {
 }
 
 // collectEnrichTargets 收集需要做 references 确认的低置信边目标。
-func (p *Provider) collectEnrichTargets(g memstore.ContextStore) []enrichTarget {
+func (p *Provider) collectEnrichTargets(ctx context.Context, g memstore.ContextStore) []enrichTarget {
 	targets := make([]enrichTarget, 0)
-	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
+	for _, e := range memstore.MustReadAllEdges(context.Background(), g) {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
-		fromNode := memstore.ReadNode(context.Background(), g, e.From)
+		fromNode := memstore.MustReadNode(context.Background(), g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}
