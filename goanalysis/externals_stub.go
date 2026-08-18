@@ -3,7 +3,7 @@ package goanalysis
 import (
 	"go/types"
 
-	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
@@ -54,7 +54,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 		return nil
 	}
 	expected := wantedEdgeKind(obj)
-	for _, edge := range memstore.MustReadOutEdges(e.ctx, e.g, callerID) {
+	for _, edge := range graphread.OutEdges(e.ctx, e.g, callerID) {
 		if edge.Line != line {
 			continue
 		}

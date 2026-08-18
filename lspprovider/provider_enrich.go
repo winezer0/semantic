@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 )
 
@@ -139,7 +140,7 @@ func (p *Provider) EnrichFile(ctx context.Context, _ memstore.ContextStore, repo
 // countEnrichableSymbols 统计可参与语义增强的符号总数。
 func (p *Provider) countEnrichableSymbols(ctx context.Context, g memstore.ContextStore) int {
 	count := 0
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if !isEnrichableNode(n) || !p.languageMatches(n.Language) {
 			continue
 		}
@@ -151,11 +152,11 @@ func (p *Provider) countEnrichableSymbols(ctx context.Context, g memstore.Contex
 // collectEnrichTargets 收集需要做 references 确认的低置信边目标。
 func (p *Provider) collectEnrichTargets(ctx context.Context, g memstore.ContextStore) []enrichTarget {
 	targets := make([]enrichTarget, 0)
-	for _, e := range memstore.MustReadAllEdges(ctx, g) {
+	for _, e := range graphread.AllEdges(ctx, g) {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
-		fromNode := memstore.MustReadNode(ctx, g, e.From)
+		fromNode := graphread.Node(ctx, g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}

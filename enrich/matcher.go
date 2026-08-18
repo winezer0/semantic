@@ -18,7 +18,7 @@ func MatchNodeByFileLine(ctx context.Context, g memstore.ContextStore, filePath 
 
 // MatchNodeByFileLineAndKinds matches a Gortex code node by file path, line number, and expected node kinds.
 func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, filePath string, line int, expectedKinds []basetypes.NodeKind) *basetypes.Node {
-	nodes := memstore.MustReadFileNodes(ctx, g, filePath)
+	nodes, _ := g.GetFileNodesContext(ctx, filePath)
 
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
@@ -84,12 +84,13 @@ func IsExpectedKind(k basetypes.NodeKind, expectedKinds []basetypes.NodeKind) bo
 
 // MatchNodeByQualName matches a Gortex node by fully qualified name (pkg.class.function).
 func MatchNodeByQualName(ctx context.Context, g memstore.ContextStore, qualName string) *basetypes.Node {
-	return memstore.MustReadNodeByQualName(ctx, g, qualName)
+	node, _ := g.GetNodeByQualNameContext(ctx, qualName)
+	return node
 }
 
 // MatchNodeByNameInFile matches a node by short name within a specific file.
 func MatchNodeByNameInFile(ctx context.Context, g memstore.ContextStore, name, filePath string) *basetypes.Node {
-	nodes := memstore.MustReadFileNodes(ctx, g, filePath)
+	nodes, _ := g.GetFileNodesContext(ctx, filePath)
 	for _, n := range nodes {
 		if n.Name == name {
 			return n

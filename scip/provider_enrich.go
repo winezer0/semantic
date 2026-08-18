@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/scipclient"
 	"github.com/winezer0/semantic/scipstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -146,7 +147,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		}
 	}
 
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}
@@ -215,7 +216,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			// Infer edge type via strategy layer based on SCIP SymbolRoles and symbol characteristics.
-			targetNode := memstore.MustReadNode(ctx, g, defNodeID)
+			targetNode := graphread.Node(ctx, g, defNodeID)
 			targetKind := basetypes.KindFunction
 			if targetNode != nil {
 				targetKind = targetNode.Kind
@@ -256,7 +257,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				}
 				continue
 			}
-			implNode := memstore.MustReadNode(ctx, g, implID)
+			implNode := graphread.Node(ctx, g, implID)
 			if implNode == nil {
 				continue
 			}
@@ -285,7 +286,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if !ok {
 				continue
 			}
-			node := memstore.MustReadNode(ctx, g, nodeID)
+			node := graphread.Node(ctx, g, nodeID)
 			if node == nil {
 				continue
 			}
@@ -311,7 +312,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.ContextStore, result *semtypes.EnrichResult) {
 	// Collect all interfaces and their method signatures.
 	interfaceMethods := make(map[string][]string)
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if n.Kind != basetypes.KindInterface {
 			continue
 		}
@@ -326,7 +327,7 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 
 	// Collect methods implemented by each type.
 	typeMethods := make(map[string][]string)
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if n.Kind != basetypes.KindType {
 			continue
 		}
@@ -343,7 +344,7 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 		for typeID, tMethods := range typeMethods {
 			if implementsAll(tMethods, ifaceMethods) {
 				if existing := enrich.FindMatchingEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements); existing == nil {
-					node := memstore.MustReadNode(ctx, g, typeID)
+					node := graphread.Node(ctx, g, typeID)
 					if node != nil {
 						enrich.AddSemanticEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name(), basetypes.OriginLSPDispatch)
 						result.EdgesAdded++

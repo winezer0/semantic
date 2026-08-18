@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 )
 
 // findContainingFunc finds the innermost function/method node containing the given position.
@@ -18,7 +19,7 @@ func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot st
 		return nil
 	}
 
-	nodes := memstore.MustReadFileNodes(ctx, g, filepath.ToSlash(filepath.Clean(relPath)))
+	nodes := graphread.FileNodes(ctx, g, filepath.ToSlash(filepath.Clean(relPath)))
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {

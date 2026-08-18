@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/java"
 	"go.uber.org/zap"
 )
@@ -123,9 +124,9 @@ public class App {
 	}
 	t.Logf("repoA enrich: edges_added=%d edges_confirmed=%d", resA.EdgesAdded, resA.EdgesConfirmed)
 	// Debug: check Svc node and its members
-	for _, n := range graph_memory.MustReadNodesByName(context.Background(), g, "Svc") {
+	for _, n := range testgraph.NodesByName(context.Background(), g, "Svc") {
 		t.Logf("Svc node: ID=%s Kind=%s File=%s RepoPrefix=%s", n.ID, n.Kind, n.FilePath, n.RepoPrefix)
-		for _, e := range graph_memory.MustReadInEdges(context.Background(), g, n.ID) {
+		for _, e := range testgraph.InEdges(context.Background(), g, n.ID) {
 			t.Logf("  in-edge: From=%s Kind=%s", e.From, e.Kind)
 		}
 	}
@@ -137,7 +138,7 @@ public class App {
 
 	// Repo A's main must call repoA Svc.run, and nothing in repo A may
 	// point at a repoB target.
-	mainA := graph_memory.MustReadNodesByName(context.Background(), g, "main")
+	mainA := testgraph.NodesByName(context.Background(), g, "main")
 	var mainANode *basetypes.Node
 	for _, n := range mainA {
 		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoA/") {
@@ -148,7 +149,7 @@ public class App {
 	if mainANode == nil {
 		t.Fatal("repo A main method not found")
 	}
-	runA := graph_memory.MustReadNodesByName(context.Background(), g, "run")
+	runA := testgraph.NodesByName(context.Background(), g, "run")
 	var runANode *basetypes.Node
 	for _, n := range runA {
 		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoA/") {
@@ -160,9 +161,9 @@ public class App {
 		t.Fatal("repo A run method not found")
 	}
 	if callEdgeTo(g, mainANode.ID, runANode.ID) == nil {
-		t.Fatalf("repo A call run() not resolved within repo A; edges: %v", graph_memory.MustReadOutEdges(context.Background(), g, mainANode.ID))
+		t.Fatalf("repo A call run() not resolved within repo A; edges: %v", testgraph.OutEdges(context.Background(), g, mainANode.ID))
 	}
-	for _, e := range graph_memory.MustReadOutEdges(context.Background(), g, mainANode.ID) {
+	for _, e := range testgraph.OutEdges(context.Background(), g, mainANode.ID) {
 		if strings.HasPrefix(e.To, "repoB/") {
 			t.Fatalf("repo A edge leaked into repo B target: %s -> %s", e.From, e.To)
 		}
@@ -170,7 +171,7 @@ public class App {
 
 	// Repo B's main must call repoB Svc.go, and nothing in repo B may
 	// point at a repoA target.
-	mainB := graph_memory.MustReadNodesByName(context.Background(), g, "main")
+	mainB := testgraph.NodesByName(context.Background(), g, "main")
 	var mainBNode *basetypes.Node
 	for _, n := range mainB {
 		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoB/") {
@@ -181,7 +182,7 @@ public class App {
 	if mainBNode == nil {
 		t.Fatal("repo B main method not found")
 	}
-	goB := graph_memory.MustReadNodesByName(context.Background(), g, "go")
+	goB := testgraph.NodesByName(context.Background(), g, "go")
 	var goBNode *basetypes.Node
 	for _, n := range goB {
 		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoB/") {
@@ -193,9 +194,9 @@ public class App {
 		t.Fatal("repo B go method not found")
 	}
 	if callEdgeTo(g, mainBNode.ID, goBNode.ID) == nil {
-		t.Fatalf("repo B call go() not resolved within repo B; edges: %v", graph_memory.MustReadOutEdges(context.Background(), g, mainBNode.ID))
+		t.Fatalf("repo B call go() not resolved within repo B; edges: %v", testgraph.OutEdges(context.Background(), g, mainBNode.ID))
 	}
-	for _, e := range graph_memory.MustReadOutEdges(context.Background(), g, mainBNode.ID) {
+	for _, e := range testgraph.OutEdges(context.Background(), g, mainBNode.ID) {
 		if strings.HasPrefix(e.To, "repoA/") {
 			t.Fatalf("repo B edge leaked into repo A target: %s -> %s", e.From, e.To)
 		}

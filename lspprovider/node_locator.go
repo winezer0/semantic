@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 )
 
@@ -20,7 +21,7 @@ type nodeLocator struct {
 // 避免后续匹配阶段将 UNRS 占位符当作有效的 from/to 目标返回。
 func newNodeLocator(ctx context.Context, g memstore.ContextStore, languages []string) *nodeLocator {
 	idx := &nodeLocator{byFile: make(map[string][]*basetypes.Node), byFileName: make(map[string]map[string][]*basetypes.Node)}
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}

@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/scipclient"
 )
 
@@ -55,7 +56,7 @@ func extractTypeFromDocs(docs []string) string {
 
 // findContainingNode finds the code node with the smallest scope (innermost) in the current file that contains the given line number.
 func findContainingNode(ctx context.Context, g memstore.ContextStore, filePath string, line int) *basetypes.Node {
-	nodes := memstore.MustReadFileNodes(ctx, g, filePath)
+	nodes := graphread.FileNodes(ctx, g, filePath)
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
@@ -150,7 +151,7 @@ func expectedDefinitionKinds(symbol string) []basetypes.NodeKind {
 
 // matchNodeByNameAndKinds matches a node in the given file by short symbol name and candidate types.
 func matchNodeByNameAndKinds(ctx context.Context, g memstore.ContextStore, name, filePath string, kinds []basetypes.NodeKind) *basetypes.Node {
-	nodes := memstore.MustReadFileNodes(ctx, g, filePath)
+	nodes := graphread.FileNodes(ctx, g, filePath)
 	for _, n := range nodes {
 		if n.Name != name {
 			continue
@@ -190,7 +191,7 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 	bestScore := 0
 	bestCount := 0
 
-	for _, edge := range memstore.MustReadOutEdges(ctx, g, fromID) {
+	for _, edge := range graphread.OutEdges(ctx, g, fromID) {
 		if len(kinds) > 0 && !edgeKindAllowed(edge.Kind, kinds) {
 			continue
 		}
@@ -286,7 +287,7 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 // nodeKindFromID reads the node type from the graph by node ID; external and unresolved symbols are extracted via the unified format.
 func nodeKindFromID(ctx context.Context, g memstore.ContextStore, nodeID string) basetypes.NodeKind {
 	if g != nil {
-		if node := memstore.MustReadNode(ctx, g, nodeID); node != nil {
+		if node := graphread.Node(ctx, g, nodeID); node != nil {
 			return node.Kind
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 )
 
 // parseSCIPExternalSymbol parses a SCIP external symbol identifier, extracting the package path and symbol name.
@@ -162,7 +163,7 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 	}
 	result := externalNodeResult{nodeID: nodeID}
 
-	if existing := memstore.MustReadNode(ctx, g, nodeID); existing != nil {
+	if existing := graphread.Node(ctx, g, nodeID); existing != nil {
 		return result
 	}
 	source := externalSource(lang, pkgPath)
@@ -205,7 +206,7 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 }
 
 func hasEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) bool {
-	for _, edge := range memstore.MustReadOutEdges(ctx, g, from) {
+	for _, edge := range graphread.OutEdges(ctx, g, from) {
 		if edge.To == to && edge.Kind == kind {
 			return true
 		}
@@ -234,7 +235,7 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 		nodeName = modulePath
 	}
 
-	if existing := memstore.MustReadNode(ctx, g, moduleID); existing != nil {
+	if existing := graphread.Node(ctx, g, moduleID); existing != nil {
 		return moduleID
 	}
 

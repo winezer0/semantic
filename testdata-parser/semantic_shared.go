@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semmgr"
 )
 
@@ -164,7 +165,7 @@ type edgeMatch struct {
 }
 
 func findEdge(store memstore.ContextStore, m edgeMatch) *basetypes.Edge {
-	for _, e := range memstore.MustReadAllEdges(context.Background(), store) {
+	for _, e := range graphread.AllEdges(context.Background(), store) {
 		if e == nil || e.Kind != m.Kind {
 			continue
 		}
@@ -214,7 +215,7 @@ func assertExternalSymbolEdge(t *testing.T, store memstore.ContextStore,
 	pkgName, typeName, method, expectedPrefix string) {
 
 	t.Helper()
-	for _, e := range memstore.MustReadAllEdges(context.Background(), store) {
+	for _, e := range graphread.AllEdges(context.Background(), store) {
 		if e == nil || string(e.Kind) != kind {
 			continue
 		}

@@ -86,7 +86,8 @@ func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repo
 	res := p.newEnrichResult()
 
 	var fileNode *basetypes.Node
-	for _, n := range memstore.MustReadFileNodes(ctx, g, filePath) {
+	nodes, _ := g.GetFileNodesContext(ctx, filePath)
+	for _, n := range nodes {
 		if n.Kind == basetypes.KindFile {
 			fileNode = n
 			break
@@ -169,7 +170,8 @@ func (p *Provider) countCoverage(ctx context.Context, g memstore.ContextStore, a
 	for _, l := range p.spec.Languages {
 		langs[l] = true
 	}
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	nodes, _ := g.AllNodesContext(ctx)
+	for _, n := range nodes {
 		if !langs[n.Language] || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
 			continue
 		}

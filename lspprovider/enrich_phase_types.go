@@ -6,6 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -22,7 +23,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.Cont
 		}
 		return
 	}
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if n.Kind != basetypes.KindType && n.Kind != basetypes.KindInterface {
 			continue
 		}

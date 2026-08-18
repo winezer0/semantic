@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/testgraph"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/tstypes/lang/python"
@@ -38,7 +38,7 @@ def handle(s: Svc):
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("annotated-param call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "python-types")
 }
@@ -63,7 +63,7 @@ def main():
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, target.ID) == nil {
-		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("constructor-inferred call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -110,7 +110,7 @@ def main():
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	// 两个同名 Svc 各有 run 方法，使用 callEdgesNamed 检查是否存在指向 run 的调用边
 	if len(callEdgesNamed(g, caller.ID, "run")) == 0 {
-		t.Fatalf("import-hinted call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("import-hinted call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -134,7 +134,7 @@ class Sub(Svc):
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
 	e := edgeBetween(g, sub.ID, basetypes.EdgeExtends, svc.ID)
 	if e == nil {
-		t.Fatalf("extends edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, sub.ID))
+		t.Fatalf("extends edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, sub.ID))
 	}
 	assertASTProvenance(t, e, "python-types")
 }
@@ -165,11 +165,11 @@ class App:
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("self.helper() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("self.helper() not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("self.worker.run() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("self.worker.run() not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, helper.ID))
 	}
 }
 

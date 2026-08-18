@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/testgraph"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -53,7 +53,7 @@ end
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("constructor-inferred call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("constructor-inferred call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "ruby-types")
 	if res.EdgesConfirmed+res.EdgesAdded == 0 {
@@ -89,11 +89,11 @@ end
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("self.helper not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("self.helper not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("@worker.run not resolved through ivar type; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("@worker.run not resolved through ivar type; edges: %v", testgraph.OutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -116,7 +116,7 @@ end
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
 	e := edgeBetween(g, sub.ID, basetypes.EdgeExtends, svc.ID)
 	if e == nil {
-		t.Fatalf("extends edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, sub.ID))
+		t.Fatalf("extends edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, sub.ID))
 	}
 	assertASTProvenance(t, e, "ruby-types")
 }
@@ -147,7 +147,7 @@ end
 	mod := nodeByNameKind(t, g, "Greeter", basetypes.KindPackage)
 	e := edgeBetween(g, impl.ID, basetypes.EdgeImplements, mod.ID)
 	if e == nil {
-		t.Fatalf("implements edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, impl.ID))
+		t.Fatalf("implements edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, e, "ruby-types")
 }

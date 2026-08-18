@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/testgraph"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/goanalysis"
@@ -79,7 +79,7 @@ func TestDataGoAnalysis(t *testing.T) {
 	nodes, edges := parseDir(t, tmp, "go")
 	t.Logf("Parsed: %d nodes, %d edges", len(nodes), len(edges))
 	g := newStore(nodes, edges)
-	before := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
+	before := cloneEdges(testgraph.AllEdges(context.Background(), g))
 
 	// Pass the module-rooted dir to goanalysis so go/packages finds go.mod
 	results, rerr := mgr.EnrichAll(context.Background(), g, map[string]string{"": modDir})
@@ -90,7 +90,7 @@ func TestDataGoAnalysis(t *testing.T) {
 		t.Skip("goanalysis: no enrichment results")
 	}
 
-	after := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
+	after := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

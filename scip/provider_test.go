@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/scipclient"
+	"github.com/winezer0/semantic/testgraph"
 	"go.uber.org/zap"
 )
 
@@ -169,7 +170,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	require.Equal(t, 1, result.EdgesConfirmed, "the INFERRED Bar→Foo edge must be confirmed")
 
 	// Verify the edge has been confirmed.
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::Bar")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::Bar")
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
 		if e.To == "main.go::Foo" && e.Kind == basetypes.EdgeCalls {
@@ -216,7 +217,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	assert.Equal(t, 0, result.EdgesConfirmed, "reference pass must be skipped")
 	assert.Equal(t, 0, result.EdgesAdded, "reference pass must be skipped")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "M.cs::Bar")
+	edges := testgraph.OutEdges(context.Background(), g, "M.cs::Bar")
 	require.NotEmpty(t, edges)
 	assert.Equal(t, 0.7, edges[0].Confidence, "INFERRED edge must stay unconfirmed")
 }
@@ -254,7 +255,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered, "both function definitions must be covered")
 	require.Equal(t, 1, result.EdgesConfirmed, "the INFERRED calls edge must be confirmed")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::Caller")
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
 		if e.To == "main.go::Target" && e.Kind == basetypes.EdgeCalls {
@@ -303,7 +304,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "implements edge must be added")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::MyStruct")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::MyStruct")
 	require.NotEmpty(t, edges)
 	found := false
 	for _, e := range edges {
@@ -347,7 +348,7 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	require.Equal(t, 0, result.EdgesConfirmed, "no existing edge to confirm")
 	require.Equal(t, 1, result.EdgesAdded, "new calls edge must be added")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::Caller")
 	require.Len(t, edges, 1)
 	assert.Equal(t, "main.go::Target", edges[0].To)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)
@@ -366,7 +367,7 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 	result := claimSCIPEdge(context.Background(), g, "from", "to", 7, "scip-go")
 	assert.Nil(t, result, "should not claim edge with different line")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "from")
+	edges := testgraph.OutEdges(context.Background(), g, "from")
 	require.Len(t, edges, 1)
 	assert.Equal(t, 0.7, edges[0].Confidence, "confidence should remain unchanged")
 }
@@ -387,7 +388,7 @@ func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 	result := claimSCIPEdge(context.Background(), g, "from", "ext::go:pkg::Foo", 8, "scip-go")
 	assert.Nil(t, result, "ambiguous top-score candidates should not be claimed")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "from")
+	edges := testgraph.OutEdges(context.Background(), g, "from")
 	require.Len(t, edges, 2)
 	assert.Equal(t, 0.7, edges[0].Confidence)
 	assert.Equal(t, 0.7, edges[1].Confidence)
@@ -422,7 +423,7 @@ func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "calls edge must be added based on SymbolRoles_Call")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::Caller")
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind, "edge kind should be calls")
 }
@@ -456,7 +457,7 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "references edge must be added based on SymbolRoles_Type")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::Func")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::Func")
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeReferences, edges[0].Kind, "edge kind should be references")
 }
@@ -489,7 +490,7 @@ func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "implements edge must be added based on SymbolRoles_Implementation")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::MyStruct")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::MyStruct")
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeImplements, edges[0].Kind, "edge kind should be implements")
 }
@@ -523,7 +524,7 @@ func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "interface method declaration occurrence should still produce calls edge")
 
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "main.go::GreetAndPrint")
+	edges := testgraph.OutEdges(context.Background(), g, "main.go::GreetAndPrint")
 	require.Len(t, edges, 1)
 	assert.Equal(t, "main.go::Greeter::Greet", edges[0].To)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)

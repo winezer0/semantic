@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 )
 
@@ -23,14 +24,14 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 
 	// 收集所有需要降级查询的未决边
 	var targets []enrichTarget
-	for _, e := range memstore.MustReadAllEdges(ctx, g) {
+	for _, e := range graphread.AllEdges(ctx, g) {
 		if e == nil || e.Confidence >= 1.0 {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		fromNode := memstore.MustReadNode(ctx, g, e.From)
+		fromNode := graphread.Node(ctx, g, e.From)
 		if fromNode == nil || !p.languageMatches(fromNode.Language) {
 			continue
 		}

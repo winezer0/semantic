@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes"
 	"go.uber.org/zap"
 )
@@ -37,7 +38,7 @@ func TestDataKotlinTSTypes(t *testing.T) {
 	absRoot := filepath.Join(repoRoot, "testdata", "kotlin")
 	nodes, edges := parseDir(t, repoRoot, "kotlin")
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
+	before := cloneEdges(testgraph.AllEdges(context.Background(), g))
 
 	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
 	if err != nil {
@@ -47,7 +48,7 @@ func TestDataKotlinTSTypes(t *testing.T) {
 		t.Skip("TSTypes no results for kotlin")
 	}
 
-	after := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
+	after := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -25,8 +26,8 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 	}
 
 	// Iterate existing EdgeImplements edges, confirm those with confidence < 1.0.
-	for e := range memstore.MustReadEdgesByKind(ctx, g, basetypes.EdgeImplements) {
-		fromNode := memstore.MustReadNode(ctx, g, e.From)
+	for e := range graphread.EdgesByKind(ctx, g, basetypes.EdgeImplements) {
+		fromNode := graphread.Node(ctx, g, e.From)
 		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
@@ -83,7 +84,7 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 			if types.Implements(c.typ, i.iface) || types.Implements(types.NewPointer(c.typ), i.iface) {
 				existing := enrich.FindMatchingEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
 				if existing == nil {
-					cNode := memstore.MustReadNode(ctx, g, c.nodeID)
+					cNode := graphread.Node(ctx, g, c.nodeID)
 					if cNode != nil {
 						if edge := enrich.AddSemanticEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
 							cNode.FilePath, cNode.StartLine, p.Name(), basetypes.OriginLSPDispatch); edge != nil {

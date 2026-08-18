@@ -4,8 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/parser/memstore"
-	graph_memory "github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/testgraph"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/tstypes/lang/rust"
@@ -42,17 +41,17 @@ pub fn handle(s: &Svc) {
 	caller := nodeByNameKind(t, g, "handle", basetypes.KindFunction)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	t.Logf("caller=%s target=%s", caller.ID, target.ID)
-	t.Logf("Svc nodes: %d", len(graph_memory.MustReadNodesByName(context.Background(), g, "Svc")))
-	for _, n := range graph_memory.MustReadNodesByName(context.Background(), g, "Svc") {
+	t.Logf("Svc nodes: %d", len(testgraph.NodesByName(context.Background(), g, "Svc")))
+	for _, n := range testgraph.NodesByName(context.Background(), g, "Svc") {
 		t.Logf("  Svc: ID=%s Kind=%s", n.ID, n.Kind)
-		t.Logf("  InEdges count: %d", len(memstore.MustReadInEdges(context.Background(), g, n.ID)))
-		for _, e := range memstore.MustReadInEdges(context.Background(), g, n.ID) {
+		t.Logf("  InEdges count: %d", len(testgraph.InEdges(context.Background(), g, n.ID)))
+		for _, e := range testgraph.InEdges(context.Background(), g, n.ID) {
 			t.Logf("    edge: From=%s Kind=%s", e.From, e.Kind)
 		}
 	}
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
-		t.Fatalf("annotated-param call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("annotated-param call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 	assertASTProvenance(t, e, "rust-types")
 	if res.EdgesConfirmed+res.EdgesAdded == 0 {
@@ -85,12 +84,12 @@ pub fn convention() {
 	literal := nodeByNameKind(t, g, "literal", basetypes.KindFunction)
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, literal.ID, run.ID) == nil {
-		t.Fatalf("struct-expression call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, literal.ID))
+		t.Fatalf("struct-expression call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, literal.ID))
 	}
 	convention := nodeByNameKind(t, g, "convention", basetypes.KindFunction)
 	stop := nodeByNameKind(t, g, "stop", basetypes.KindMethod)
 	if callEdgeTo(g, convention.ID, stop.ID) == nil {
-		t.Fatalf("Svc::new() call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, convention.ID))
+		t.Fatalf("Svc::new() call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, convention.ID))
 	}
 }
 
@@ -114,7 +113,7 @@ pub fn main() {
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	if len(callEdgesNamed(g, caller.ID, "run")) == 0 {
-		t.Fatalf("use-hinted call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("use-hinted call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
 
@@ -144,7 +143,7 @@ impl Greeter for Widget {
 	trait := nodeByNameKind(t, g, "Greeter", basetypes.KindInterface)
 	e := edgeBetween(g, widget.ID, basetypes.EdgeImplements, trait.ID)
 	if e == nil {
-		t.Fatalf("implements edge missing; edges: %v", memstore.MustReadOutEdges(context.Background(), g, widget.ID))
+		t.Fatalf("implements edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, widget.ID))
 	}
 	assertASTProvenance(t, e, "rust-types")
 }
@@ -178,11 +177,11 @@ impl App {
 	direct := nodeByNameKind(t, g, "direct", basetypes.KindMethod)
 	helper := nodeByNameKind(t, g, "helper", basetypes.KindMethod)
 	if callEdgeTo(g, direct.ID, helper.ID) == nil {
-		t.Fatalf("self.helper() not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, direct.ID))
+		t.Fatalf("self.helper() not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, direct.ID))
 	}
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, helper.ID, run.ID) == nil {
-		t.Fatalf("self.worker.run() not resolved through field type; edges: %v", memstore.MustReadOutEdges(context.Background(), g, helper.ID))
+		t.Fatalf("self.worker.run() not resolved through field type; edges: %v", testgraph.OutEdges(context.Background(), g, helper.ID))
 	}
 }
 
@@ -210,7 +209,7 @@ pub fn main() {
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	if callEdgeTo(g, caller.ID, run.ID) == nil {
-		t.Fatalf("return-type-propagated call not resolved; edges: %v", memstore.MustReadOutEdges(context.Background(), g, caller.ID))
+		t.Fatalf("return-type-propagated call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
 

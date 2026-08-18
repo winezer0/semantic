@@ -18,6 +18,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/testgraph"
 	"go.uber.org/zap"
 )
 
@@ -191,7 +192,7 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-	node := graph_memory.MustReadNode(context.Background(), g, "main.go::F")
+	node := testgraph.Node(context.Background(), g, "main.go::F")
 	require.NotNil(t, node.Meta)
 	require.Equal(t, "func F() string", node.Meta[basetypes.MetaSemanticType])
 	require.Equal(t, "lsp-fake-lsp", node.Meta[basetypes.MetaSemanticSource])

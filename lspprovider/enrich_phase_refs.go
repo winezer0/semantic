@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/semtypes"
 )
@@ -28,7 +29,7 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			toNode := memstore.MustReadNode(ctx, g, target.edge.To)
+			toNode := graphread.Node(ctx, g, target.edge.To)
 			if toNode == nil {
 				return
 			}
@@ -61,7 +62,7 @@ func findEdgeSourceNode(ctx context.Context, g memstore.ContextStore, loc *nodeL
 	}
 	n := loc.matchPathRangeName(e.SourceFile, e.Line, e.Line, e.From)
 	if n == nil {
-		n = memstore.MustReadNode(ctx, g, e.From)
+		n = graphread.Node(ctx, g, e.From)
 	}
 	return n
 }

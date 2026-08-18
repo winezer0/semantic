@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/symbolmap"
 	"golang.org/x/tools/go/packages"
@@ -250,15 +251,15 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 // call site. Keeping both edges makes the concrete implementation look like a
 // direct call and causes shortest-path queries to bypass the interface.
 func redundantInterfaceDispatch(ctx context.Context, g memstore.ContextStore, callerID, targetID string, line int) bool {
-	target := memstore.MustReadNode(ctx, g, targetID)
+	target := graphread.Node(ctx, g, targetID)
 	if target == nil || target.Kind != basetypes.KindMethod || target.Name == "" {
 		return false
 	}
-	for _, edge := range memstore.MustReadOutEdges(ctx, g, callerID) {
+	for _, edge := range graphread.OutEdges(ctx, g, callerID) {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == targetID || edge.Line != line {
 			continue
 		}
-		candidate := memstore.MustReadNode(ctx, g, edge.To)
+		candidate := graphread.Node(ctx, g, edge.To)
 		if candidate == nil || candidate.Kind != basetypes.KindMethod || candidate.Name != target.Name {
 			continue
 		}
@@ -272,7 +273,7 @@ func redundantInterfaceDispatch(ctx context.Context, g memstore.ContextStore, ca
 // hasInterfaceType reports whether a repository contains an interface with a
 // matching short name.
 func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPrefix string) bool {
-	for _, node := range memstore.MustReadNodesByNameInRepo(ctx, g, name, repoPrefix) {
+	for _, node := range graphread.NodesByNameInRepo(ctx, g, name, repoPrefix) {
 		if node != nil && node.Kind == basetypes.KindInterface {
 			return true
 		}
@@ -295,7 +296,7 @@ func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextSto
 			if !ok {
 				continue
 			}
-			node := memstore.MustReadNode(ctx, g, nodeID)
+			node := graphread.Node(ctx, g, nodeID)
 			if node == nil {
 				continue
 			}
@@ -347,9 +348,9 @@ func repoGoNodes(ctx context.Context, g memstore.ContextStore, repoPrefix string
 		}
 		return out
 	}
-	out := filter(memstore.MustReadRepoNodes(ctx, g, repoPrefix))
+	out := filter(graphread.RepoNodes(ctx, g, repoPrefix))
 	if len(out) == 0 && repoPrefix == "" {
-		return filter(memstore.MustReadAllNodes(ctx, g))
+		return filter(graphread.AllNodes(ctx, g))
 	}
 	return out
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/testgraph"
 )
 
 func TestConfirmEdge(t *testing.T) {
@@ -44,7 +45,7 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 
 	// Verify it's in the graph.
-	edges := graph_memory.MustReadOutEdges(context.Background(), g, "a.go::Foo")
+	edges := testgraph.OutEdges(context.Background(), g, "a.go::Foo")
 	require.Len(t, edges, 1)
 	assert.Equal(t, "b.go::Bar", edges[0].To)
 }
@@ -83,7 +84,7 @@ func TestRefuteEdge(t *testing.T) {
 	removed := RefuteEdge(context.Background(), g, e)
 
 	assert.True(t, removed)
-	assert.Empty(t, graph_memory.MustReadOutEdges(context.Background(), g, "a.go::Foo"))
+	assert.Empty(t, testgraph.OutEdges(context.Background(), g, "a.go::Foo"))
 }
 
 func TestFindMatchingEdge(t *testing.T) {

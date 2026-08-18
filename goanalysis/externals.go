@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -111,7 +112,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) string {
 		return existing
 	}
 
-	if existing := memstore.MustReadNode(e.ctx, e.g, nodeID); existing == nil {
+	if existing := graphread.Node(e.ctx, e.g, nodeID); existing == nil {
 		e.g.AddNodeContext(e.ctx, buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider))
 		e.nodesAdded++
 		e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
@@ -145,9 +146,9 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 	}
 	var candidates []*basetypes.Node
 	if e.repoPrefix != "" {
-		candidates = memstore.MustReadNodesByNameInRepo(e.ctx, e.g, obj.Name(), e.repoPrefix)
+		candidates = graphread.NodesByNameInRepo(e.ctx, e.g, obj.Name(), e.repoPrefix)
 	} else {
-		candidates = memstore.MustReadNodesByName(e.ctx, e.g, obj.Name())
+		candidates = graphread.NodesByName(e.ctx, e.g, obj.Name())
 	}
 	wantType := ""
 	if kind == basetypes.KindMethod {
@@ -168,7 +169,7 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 }
 
 func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *packages.Package, moduleID string) {
-	for _, edge := range memstore.MustReadOutEdges(e.ctx, e.g, nodeID) {
+	for _, edge := range graphread.OutEdges(e.ctx, e.g, nodeID) {
 		if edge != nil && edge.Kind == basetypes.EdgeDependsOnModule && edge.To == moduleID {
 			return
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
 )
@@ -213,7 +214,7 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 	}
 
 	normRoot := filepath.Clean(repoRoot) + string(filepath.Separator)
-	nodes := memstore.MustReadAllNodes(ctx, g)
+	nodes := graphread.AllNodes(ctx, g)
 	if len(nodes) == 0 {
 		// Empty graph: no node info to judge, let the Provider handle it.
 		return true

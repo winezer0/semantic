@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"go.uber.org/zap"
 )
@@ -17,7 +18,7 @@ import (
 func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore, absRoot string, metrics *enrichMetrics) {
 	// 筛选可增强且语言匹配的节点
 	var nodes []*basetypes.Node
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if isEnrichableNode(n) && p.languageMatches(n.Language) {
 			nodes = append(nodes, n)
 		}

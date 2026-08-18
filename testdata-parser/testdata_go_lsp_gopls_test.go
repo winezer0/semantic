@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
+	"github.com/winezer0/semantic/testgraph"
 	"go.uber.org/zap"
 )
 
@@ -33,7 +34,7 @@ func TestDataGoLSP(t *testing.T) {
 	nodes, edges := parseDir(t, repoRoot, "go")
 	t.Logf("Parsed: %d nodes, %d edges", len(nodes), len(edges))
 	g := memstore.NewMemoryStore(nodes, edges)
-	before := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
+	before := cloneEdges(testgraph.AllEdges(context.Background(), g))
 
 	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
 	if err != nil {
@@ -43,7 +44,7 @@ func TestDataGoLSP(t *testing.T) {
 		t.Skip("LSP returned no results")
 	}
 
-	after := cloneEdges(memstore.MustReadAllEdges(context.Background(), g))
+	after := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 

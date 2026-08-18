@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -153,7 +154,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
 		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
 		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
-		for _, e := range memstore.MustReadOutEdges(ctx, g, fromNode.ID) {
+		for _, e := range graphread.OutEdges(ctx, g, fromNode.ID) {
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
@@ -229,11 +230,11 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 		return
 	}
 	parentMethods := map[string]*basetypes.Node{}
-	for _, e := range memstore.MustReadInEdges(ctx, g, parent.ID) {
+	for _, e := range graphread.InEdges(ctx, g, parent.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := memstore.MustReadNode(ctx, g, e.From)
+		m := graphread.Node(ctx, g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -242,11 +243,11 @@ func addOverrideEdges(ctx context.Context, g memstore.ContextStore, child, paren
 	if len(parentMethods) == 0 {
 		return
 	}
-	for _, e := range memstore.MustReadInEdges(ctx, g, child.ID) {
+	for _, e := range graphread.InEdges(ctx, g, child.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		m := memstore.MustReadNode(ctx, g, e.From)
+		m := graphread.Node(ctx, g, e.From)
 		if m == nil || m.Kind != basetypes.KindMethod {
 			continue
 		}

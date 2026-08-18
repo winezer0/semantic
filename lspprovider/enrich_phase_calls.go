@@ -6,6 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/graphread"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
@@ -46,7 +47,7 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 	}
 
 	edgesBefore := result.EdgesConfirmed + result.EdgesAdded
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	for _, n := range graphread.AllNodes(ctx, g) {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
@@ -114,7 +115,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 			zap.String("from", from.Name),
 			zap.String("to", to.Name),
 			zap.Bool("asOutgoing", asOutgoing),
-			zap.Int("fromOutEdges", len(memstore.MustReadOutEdges(ctx, g, from.ID))),
+			zap.Int("fromOutEdges", len(graphread.OutEdges(ctx, g, from.ID))),
 		)
 	}
 	// 解析策略层，为认领提供 ExpectedKinds 等 hint
@@ -137,7 +138,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
 	// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
 	toMeta := basetypes.ParseUnifiedNodeID(to.ID)
-	for _, e := range memstore.MustReadOutEdges(ctx, g, from.ID) {
+	for _, e := range graphread.OutEdges(ctx, g, from.ID) {
 		if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
 			continue
 		}

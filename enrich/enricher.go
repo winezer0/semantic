@@ -136,7 +136,7 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 
 // FindMatchingEdge finds an existing edge between two nodes with the specified relationship type.
 func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	edges := memstore.MustReadOutEdges(ctx, g, from)
+	edges, _ := g.GetOutEdgesContext(ctx, from)
 	for _, e := range edges {
 		if e.To == to && e.Kind == kind {
 			return e
@@ -147,7 +147,7 @@ func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from, to str
 
 // FindEdgeByTarget finds any edge from the specified source to the target node (regardless of relationship type).
 func FindEdgeByTarget(ctx context.Context, g memstore.ContextStore, from, to string) *basetypes.Edge {
-	edges := memstore.MustReadOutEdges(ctx, g, from)
+	edges, _ := g.GetOutEdgesContext(ctx, from)
 	for _, e := range edges {
 		if e.To == to {
 			return e
@@ -159,7 +159,11 @@ func FindEdgeByTarget(ctx context.Context, g memstore.ContextStore, from, to str
 // NodesByLanguage filters and returns all nodes in the code graph belonging to the specified language.
 func NodesByLanguage(ctx context.Context, g memstore.ContextStore, language string) []*basetypes.Node {
 	var result []*basetypes.Node
-	for _, n := range memstore.MustReadAllNodes(ctx, g) {
+	nodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, n := range nodes {
 		if n.Language == language {
 			result = append(result, n)
 		}
@@ -170,8 +174,15 @@ func NodesByLanguage(ctx context.Context, g memstore.ContextStore, language stri
 // EdgesByLanguage returns all edges whose source node belongs to the specified language.
 func EdgesByLanguage(ctx context.Context, g memstore.ContextStore, language string) []*basetypes.Edge {
 	var result []*basetypes.Edge
-	for _, e := range memstore.MustReadAllEdges(ctx, g) {
-		fromNode := memstore.MustReadNode(ctx, g, e.From)
+	edges, err := g.AllEdgesContext(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, e := range edges {
+		fromNode, err := g.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return nil
+		}
 		if fromNode != nil && fromNode.Language == language {
 			result = append(result, e)
 		}
