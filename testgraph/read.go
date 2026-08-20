@@ -58,11 +58,20 @@ func NodesByName(ctx context.Context, store memstore.ContextStore, name string) 
 }
 
 func NodesByNameInRepo(ctx context.Context, store memstore.ContextStore, name, repo string) []*basetypes.Node {
-	nodes, err := store.FindNodesByNameInRepoContext(ctx, name, repo)
+	nodes, err := store.FindNodesByNameContext(ctx, name)
 	if err != nil {
 		panic(err)
 	}
-	return nodes
+	if repo == "" {
+		return nodes
+	}
+	filtered := make([]*basetypes.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.RepoPrefix == repo {
+			filtered = append(filtered, node)
+		}
+	}
+	return filtered
 }
 
 func EdgesByKind(ctx context.Context, store memstore.ContextStore, kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {

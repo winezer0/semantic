@@ -332,7 +332,7 @@ func redundantInterfaceDispatch(ctx context.Context, g memstore.ContextStore, ca
 // hasInterfaceType reports whether a repository contains an interface with a
 // matching short name.
 func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPrefix string) (bool, error) {
-	nodes, err := g.FindNodesByNameInRepoContext(ctx, name, repoPrefix)
+	nodes, err := findNodesByNameInRepo(ctx, g, name, repoPrefix)
 	if err != nil {
 		return false, fmt.Errorf("find interface candidates %q: %w", name, err)
 	}
@@ -417,17 +417,26 @@ func repoGoNodes(ctx context.Context, g memstore.ContextStore, repoPrefix string
 		}
 		return out
 	}
-	outNodes, err := g.GetRepoNodesContext(ctx, repoPrefix)
+	allNodes, err := g.AllNodesContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read repository nodes: %w", err)
 	}
-	out := filter(outNodes)
-	if len(out) == 0 && repoPrefix == "" {
-		allNodes, err := g.AllNodesContext(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("read all nodes: %w", err)
+	return filter(allNodes), nil
+}
+
+func findNodesByNameInRepo(ctx context.Context, g memstore.ContextStore, name, repoPrefix string) ([]*basetypes.Node, error) {
+	nodes, err := g.FindNodesByNameContext(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if repoPrefix == "" {
+		return nodes, nil
+	}
+	out := make([]*basetypes.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.RepoPrefix == repoPrefix {
+			out = append(out, node)
 		}
-		return filter(allNodes), nil
 	}
 	return out, nil
 }
