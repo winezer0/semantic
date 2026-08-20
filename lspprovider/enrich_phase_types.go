@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 和 overrides 边。
+// enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 关系。
 func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
 	// D9: 能力检查 — 不支持 typeHierarchy 的 LSP 直接跳过
 	if !p.Supports("textDocument/prepareTypeHierarchy") {

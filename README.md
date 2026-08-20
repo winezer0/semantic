@@ -10,7 +10,7 @@
 
 - **边置信度提升** — 将低置信度边标记为 EXTRACTED（编译器/LSP 级别可信）
 - **缺失引用补全** — 发现并添加 tree-sitter 无法确定的跨文件调用、类型引用等关系
-- **接口实现关系** — 识别 implements / extends / overrides 等 OOP 关系
+- **接口实现关系** — 识别 implements / extends 等 OOP 关系
 - **语义类型标注** — 为节点补充 `semantic_type` 等元数据
 - **增量更新** — 支持单文件变更后的增量语义增强
 

@@ -118,9 +118,8 @@ func applyStructuredTargetSource(ctx context.Context, g memstore.ContextStore, e
 // Interface-to-implementation matching is a dispatch relationship (one more level of indirection
 // compared to direct references), marked as lsp_dispatch.
 // Regular direct symbol references are marked as lsp_resolved.
-// Method overrides are method-level dispatch, grouped with interface implementations.
 func originForSemanticKind(kind basetypes.EdgeKind) string {
-	if kind == basetypes.EdgeImplements || kind == basetypes.EdgeOverrides {
+	if kind == basetypes.EdgeImplements {
 		return basetypes.OriginLSPDispatch
 	}
 	return basetypes.OriginLSPResolved

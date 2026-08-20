@@ -33,7 +33,7 @@
 │  │  │     Phase 1: hover         → semantic_type 元数据       │  │  │
 │  │  │     Phase 2: implementation → implements 边             │  │  │
 │  │  │     Phase 3: callHierarchy → calls 边                   │  │  │
-│  │  │     Phase 4: typeHierarchy → extends/overrides 边       │  │  │
+│  │  │     Phase 4: typeHierarchy → extends/implements 边      │  │  │
 │  │  │     Phase 4.5: defFallback → definition 降级提取        │  │  │
 │  │  │     Phase 5: references    → 低置信边确认/补充          │  │  │
 │  │  └─────────────────────────────────────────────────────────┘  │  │
@@ -114,7 +114,7 @@ EnsureClient(workspaceRoot)
 
 ### Phase 4: Type Hierarchy — 类型层级关系
 
-为 type/interface 节点调用 `typeHierarchy/supertypes` 和 `typeHierarchy/subtypes`，建立 `EdgeExtends`、`EdgeImplements`、`EdgeOverrides` 边。
+为 type/interface 节点调用 `typeHierarchy/supertypes` 和 `typeHierarchy/subtypes`，建立 `EdgeExtends`、`EdgeImplements` 边。
 
 ### Phase 4.5: Definition Fallback — 定义降级提取
 

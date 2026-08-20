@@ -139,8 +139,8 @@ func confidenceLabelFor(kind basetypes.EdgeKind, confidence float64) string {
 	switch kind {
 	case basetypes.EdgeDefines, basetypes.EdgeImports, basetypes.EdgeContains, basetypes.EdgeExtends,
 		basetypes.EdgeMemberOf, basetypes.EdgeImplements, basetypes.EdgeProvides, basetypes.EdgeConsumes,
-		basetypes.EdgeMatches, basetypes.EdgeBridges, basetypes.EdgeParamOf, basetypes.EdgeAliases,
-		basetypes.EdgeComposes, basetypes.EdgeOverrides, basetypes.EdgeLicensedAs, basetypes.EdgeOwns,
+		basetypes.EdgeMatches, basetypes.EdgeParamOf, basetypes.EdgeAliases,
+		basetypes.EdgeComposes, basetypes.EdgeLicensedAs, basetypes.EdgeOwns,
 		basetypes.EdgeAuthored, basetypes.EdgeGeneratedBy, basetypes.EdgeDependsOnModule,
 		basetypes.EdgePackageWorkspaceMember, basetypes.EdgeCaptures,
 		basetypes.EdgeRouteDispatches, basetypes.EdgeProducesTopic, basetypes.EdgeConsumesTopic,
@@ -148,8 +148,7 @@ func confidenceLabelFor(kind basetypes.EdgeKind, confidence float64) string {
 		basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
 		basetypes.EdgeConfigures, basetypes.EdgeMounts, basetypes.EdgeExposes,
 		basetypes.EdgeDependsOn, basetypes.EdgeUsesEnv,
-		basetypes.EdgeReadsEnv, basetypes.EdgeAccessesField,
-		basetypes.EdgeCrossRepoImplements, basetypes.EdgeCrossRepoExtends:
+		basetypes.EdgeReadsEnv, basetypes.EdgeAccessesField:
 		return basetypes.ConfLabelExtracted
 	}
 	switch {
