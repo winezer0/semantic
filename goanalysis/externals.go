@@ -162,7 +162,7 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 	var candidates []*basetypes.Node
 	if e.repoPrefix != "" {
 		var err error
-		candidates, err = e.g.FindNodesByNameInRepoContext(e.ctx, obj.Name(), e.repoPrefix)
+		candidates, err = findNodesByNameInRepo(e.ctx, e.g, obj.Name(), e.repoPrefix)
 		if err != nil {
 			return "", fmt.Errorf("find external nodes in repo: %w", err)
 		}
