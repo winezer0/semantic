@@ -54,7 +54,6 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 		return
 	}
 	e.Confidence = 1.0
-	e.ConfidenceLabel = basetypes.ConfLabelExtracted
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
@@ -84,14 +83,13 @@ func AddSemanticEdge(
 		return nil
 	}
 	e := &basetypes.Edge{
-		From:            from,
-		To:              to,
-		Kind:            kind,
-		SourceFile:      filePath,
-		Line:            line,
-		Confidence:      1.0,                          // Full confidence, representing complete trust.
-		ConfidenceLabel: basetypes.ConfLabelExtracted, // Confidence label: precisely extracted by semantic tool.
-		Origin:          origin,
+		From:       from,
+		To:         to,
+		Kind:       kind,
+		SourceFile: filePath,
+		Line:       line,
+		Confidence: 1.0, // Full confidence, representing complete trust.
+		Origin:     origin,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,
 		},

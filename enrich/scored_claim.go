@@ -60,7 +60,6 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 	// If the best edge already points to the correct target, upgrade confidence instead of skipping
 	if best.To == spec.NewTargetID {
 		best.Confidence = 1.0
-		best.ConfidenceLabel = basetypes.ConfLabelExtracted
 		return best
 	}
 	oldKey := basetypes.EdgeKeyOf(best)

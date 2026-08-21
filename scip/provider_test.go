@@ -127,7 +127,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	// Add an INFERRED edge.
 	g.AddEdge(&basetypes.Edge{
 		From: "main.go::Bar", To: "main.go::Foo", Kind: basetypes.EdgeCalls,
-		Confidence: 0.7, ConfidenceLabel: "INFERRED",
+		Confidence: 0.7,
 	})
 
 	// Create a SCIP index confirming this call.
@@ -175,7 +175,6 @@ func TestEnrichFromIndex(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "main.go::Foo" && e.Kind == basetypes.EdgeCalls {
 			assert.Equal(t, 1.0, e.Confidence)
-			assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 		}
 	}
 }
@@ -198,7 +197,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "M.cs::Bar", To: "M.cs::Foo", Kind: basetypes.EdgeCalls,
-		Confidence: 0.7, ConfidenceLabel: "INFERRED",
+		Confidence: 0.7,
 	})
 
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -238,7 +237,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "main.go::Caller", To: "main.go::Target", Kind: basetypes.EdgeCalls,
-		Line: 8, Confidence: 0.7, ConfidenceLabel: "INFERRED",
+		Line: 8, Confidence: 0.7,
 	})
 
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -260,7 +259,6 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "main.go::Target" && e.Kind == basetypes.EdgeCalls {
 			assert.Equal(t, 1.0, e.Confidence)
-			assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 			assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 			assert.Equal(t, "scip-go", e.Meta[basetypes.MetaSemanticSource])
 		}
@@ -311,7 +309,6 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 		if e.To == "main.go::MyInterface" && e.Kind == basetypes.EdgeImplements {
 			found = true
 			assert.Equal(t, 1.0, e.Confidence)
-			assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 			assert.Equal(t, basetypes.OriginLSPDispatch, e.Origin)
 		}
 	}

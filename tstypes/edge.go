@@ -30,7 +30,6 @@ func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
 	if e.Confidence < astConfidence {
 		e.Confidence = astConfidence
 	}
-	e.ConfidenceLabel = confidenceLabelFor(e.Kind, e.Confidence)
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
@@ -47,14 +46,13 @@ func (a *applier) persistEdgeRow(e *basetypes.Edge) {
 // addASTEdge 新建一条AST解析来源的关联边，填充固定AST置信度、来源标识、数据源，写入图存储并返回边对象。
 func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file string, line int) *basetypes.Edge {
 	e := &basetypes.Edge{
-		From:            from,
-		To:              to,
-		Kind:            kind,
-		SourceFile:      file,
-		Line:            line,
-		Confidence:      astConfidence,
-		ConfidenceLabel: confidenceLabelFor(kind, astConfidence),
-		Origin:          basetypes.OriginASTResolved,
+		From:       from,
+		To:         to,
+		Kind:       kind,
+		SourceFile: file,
+		Line:       line,
+		Confidence: astConfidence,
+		Origin:     basetypes.OriginASTResolved,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: a.provider,
 		},
@@ -132,33 +130,4 @@ func trailingNameMatches(to, name string) bool {
 		s = s[i+1:]
 	}
 	return s == name
-}
-
-// confidenceLabelFor 根据关联边类型与置信分值返回置信度标签（新 parser 移除了原 basetypes.ConfidenceLabelFor）
-func confidenceLabelFor(kind basetypes.EdgeKind, confidence float64) string {
-	switch kind {
-	case basetypes.EdgeDefines, basetypes.EdgeImports, basetypes.EdgeContains, basetypes.EdgeExtends,
-		basetypes.EdgeMemberOf, basetypes.EdgeImplements, basetypes.EdgeProvides, basetypes.EdgeConsumes,
-		basetypes.EdgeMatches, basetypes.EdgeParamOf, basetypes.EdgeAliases,
-		basetypes.EdgeComposes, basetypes.EdgeLicensedAs, basetypes.EdgeOwns,
-		basetypes.EdgeAuthored, basetypes.EdgeGeneratedBy, basetypes.EdgeDependsOnModule,
-		basetypes.EdgePackageWorkspaceMember, basetypes.EdgeCaptures,
-		basetypes.EdgeRouteDispatches, basetypes.EdgeProducesTopic, basetypes.EdgeConsumesTopic,
-		basetypes.EdgeModelsTable, basetypes.EdgeRendersChild,
-		basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
-		basetypes.EdgeConfigures, basetypes.EdgeMounts, basetypes.EdgeExposes,
-		basetypes.EdgeDependsOn, basetypes.EdgeUsesEnv,
-		basetypes.EdgeReadsEnv, basetypes.EdgeAccessesField:
-		return basetypes.ConfLabelExtracted
-	}
-	switch {
-	case confidence >= 0.9:
-		return basetypes.ConfLabelExtracted
-	case confidence >= 0.5:
-		return basetypes.ConfLabelInferred
-	case confidence > 0:
-		return basetypes.ConfLabelAmbiguous
-	default:
-		return basetypes.ConfLabelInferred
-	}
 }
