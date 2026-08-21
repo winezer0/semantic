@@ -3,8 +3,10 @@ package goanalysis
 import (
 	"fmt"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -59,7 +61,11 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 		Env:   env,
 	}
 
-	pkgs, err := packages.Load(cfg, "./...")
+	patterns, err := localPackagePatterns(dir)
+	if err != nil {
+		return packageLoadResult{strategy: strategy}, fmt.Errorf("discover local Go packages: %w", err)
+	}
+	pkgs, err := packages.Load(cfg, patterns...)
 	loaded := packageLoadResult{fset: cfg.Fset, strategy: strategy}
 	loaded.diagnostics = packageDiagnostics(pkgs, strategy)
 	if err != nil {
@@ -78,6 +84,51 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 		return loaded, fmt.Errorf("no packages with type information using %s mode: %s", strategy, strings.Join(loaded.diagnostics, "; "))
 	}
 	return loaded, nil
+}
+
+// localPackagePatterns returns only directories containing Go source under root.
+func localPackagePatterns(root string) ([]string, error) {
+	directories := make(map[string]struct{})
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			if path != root && isIgnoredPackageDirectory(entry.Name()) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if entry.Type().IsRegular() && strings.HasSuffix(entry.Name(), ".go") {
+			directories[filepath.Dir(path)] = struct{}{}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	patterns := make([]string, 0, len(directories))
+	for directory := range directories {
+		relative, err := filepath.Rel(root, directory)
+		if err != nil {
+			return nil, err
+		}
+		if relative == "." {
+			patterns = append(patterns, ".")
+			continue
+		}
+		patterns = append(patterns, "./"+filepath.ToSlash(relative))
+	}
+	if len(patterns) == 0 {
+		return []string{"."}, nil
+	}
+	sort.Strings(patterns)
+	return patterns, nil
+}
+
+func isIgnoredPackageDirectory(name string) bool {
+	return name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")
 }
 
 // hasModuleContext reports whether the directory is inside a go.mod or go.work tree.
