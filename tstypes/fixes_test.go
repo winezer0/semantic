@@ -136,15 +136,14 @@ public class App {
 	// (edges minted before Origin stamping). Its effective origin is
 	// lsp_resolved (rank 6).
 	g.AddEdge(&basetypes.Edge{
-		From:            caller.ID,
-		To:              target.ID,
-		Kind:            basetypes.EdgeCalls,
-		SourceFile:      "b/App.java",
-		Line:            7,
-		Confidence:      1.0,
-		ConfidenceLabel: basetypes.ConfLabelExtracted,
-		Origin:          "", // legacy: tier lives in Meta only
-		Meta:            map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
+		From:       caller.ID,
+		To:         target.ID,
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "b/App.java",
+		Line:       7,
+		Confidence: 1.0,
+		Origin:     "", // legacy: tier lives in Meta only
+		Meta:       map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
 	})
 
 	a := newApplier(context.Background(), g, java.JavaSpec(), "java-types")

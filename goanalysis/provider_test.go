@@ -360,8 +360,8 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	// Pre-seed an INFERRED call edge that go-typecheck should confirm.
 	g.AddEdge(&basetypes.Edge{
 		From: "pkg/b/b.go::Caller", To: "pkg/a/a.go::Hello", Kind: basetypes.EdgeCalls,
-		Confidence: 0.7, ConfidenceLabel: "INFERRED",
-		Origin: basetypes.OriginASTInferred,
+		Confidence: 0.7,
+		Origin:     basetypes.OriginASTInferred,
 	})
 
 	p := newTestProvider(t)
@@ -384,7 +384,6 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	}
 	require.NotNil(t, confirmed, "expected the call edge to still exist")
 	assert.Equal(t, 1.0, confirmed.Confidence)
-	assert.Equal(t, basetypes.ConfLabelExtracted, confirmed.ConfidenceLabel)
 	assert.Equal(t, basetypes.OriginLSPResolved, confirmed.Origin,
 		"call edges resolved by go/types should land at lsp_resolved")
 	require.NotNil(t, confirmed.Meta)

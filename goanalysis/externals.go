@@ -129,15 +129,14 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 		}
 		e.nodesAdded++
 		if err := e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
-			From:            nodeID,
-			To:              moduleID,
-			Kind:            basetypes.EdgeDependsOnModule,
-			Source:          packageSource(pkg),
-			SourceFile:      externalFilePath(importPath),
-			Line:            0,
-			Confidence:      1.0,
-			ConfidenceLabel: basetypes.ConfLabelExtracted,
-			Origin:          basetypes.OriginLSPResolved,
+			From:       nodeID,
+			To:         moduleID,
+			Kind:       basetypes.EdgeDependsOnModule,
+			Source:     packageSource(pkg),
+			SourceFile: externalFilePath(importPath),
+			Line:       0,
+			Confidence: 1.0,
+			Origin:     basetypes.OriginLSPResolved,
 			Meta: map[string]any{
 				basetypes.MetaSemanticSource: e.provider,
 			},
@@ -204,9 +203,9 @@ func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *
 	e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
 		From: nodeID, To: moduleID, Kind: basetypes.EdgeDependsOnModule,
 		Source: packageSource(pkg), SourceFile: externalFilePath(importPath),
-		Confidence: 1.0, ConfidenceLabel: basetypes.ConfLabelExtracted,
-		Origin: basetypes.OriginLSPResolved,
-		Meta:   map[string]any{basetypes.MetaSemanticSource: e.provider},
+		Confidence: 1.0,
+		Origin:     basetypes.OriginLSPResolved,
+		Meta:       map[string]any{basetypes.MetaSemanticSource: e.provider},
 	})
 	e.edgesAdded++
 	return nil

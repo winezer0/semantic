@@ -14,17 +14,15 @@ import (
 func TestConfirmEdge(t *testing.T) {
 	t.Parallel()
 	e := &basetypes.Edge{
-		From:            "a.go::Foo",
-		To:              "b.go::Bar",
-		Kind:            basetypes.EdgeCalls,
-		Confidence:      0.6,
-		ConfidenceLabel: "INFERRED",
+		From:       "a.go::Foo",
+		To:         "b.go::Bar",
+		Kind:       basetypes.EdgeCalls,
+		Confidence: 0.6,
 	}
 
 	ConfirmEdge(e, "test-provider")
 
 	assert.Equal(t, 1.0, e.Confidence)
-	assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 	assert.Equal(t, "test-provider", e.Meta[basetypes.MetaSemanticSource])
 }
 
@@ -40,7 +38,6 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	)
 
 	assert.Equal(t, 1.0, e.Confidence)
-	assert.Equal(t, basetypes.ConfLabelExtracted, e.ConfidenceLabel)
 	assert.Equal(t, "test", e.Meta[basetypes.MetaSemanticSource])
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 

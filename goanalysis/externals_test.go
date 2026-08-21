@@ -224,8 +224,8 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		Source:     basetypes.SourceStd,
 		SourceFile: "main.go", Line: 10,
-		Confidence: 0.0, ConfidenceLabel: "INFERRED",
-		Origin: basetypes.OriginTextMatched,
+		Confidence: 0.0,
+		Origin:     basetypes.OriginTextMatched,
 	}
 	g.AddEdge(stubEdge)
 
@@ -276,8 +276,8 @@ func Write() {
 	stubEdge := &basetypes.Edge{
 		From: "main.go::Write", To: "UNRS::*.Write", Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 6,
-		Confidence: 0.0, ConfidenceLabel: "INFERRED",
-		Origin: basetypes.OriginTextMatched,
+		Confidence: 0.0,
+		Origin:     basetypes.OriginTextMatched,
 	}
 	g.AddEdge(stubEdge)
 

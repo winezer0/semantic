@@ -204,15 +204,14 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 		return result, nil
 	}
 	if err := g.AddEdgeContext(ctx, &basetypes.Edge{
-		From:            nodeID,
-		To:              moduleID,
-		Kind:            basetypes.EdgeDependsOnModule,
-		Source:          source,
-		SourceFile:      externalFilePath(lang, pkgPath),
-		Line:            0,
-		Confidence:      1.0,
-		ConfidenceLabel: basetypes.ConfLabelExtracted,
-		Origin:          basetypes.OriginLSPResolved,
+		From:       nodeID,
+		To:         moduleID,
+		Kind:       basetypes.EdgeDependsOnModule,
+		Source:     source,
+		SourceFile: externalFilePath(lang, pkgPath),
+		Line:       0,
+		Confidence: 1.0,
+		Origin:     basetypes.OriginLSPResolved,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,
 		},
