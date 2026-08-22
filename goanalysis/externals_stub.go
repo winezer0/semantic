@@ -8,12 +8,7 @@ import (
 	"github.com/winezer0/semantic/enrich"
 )
 
-// claimAndUpgradeStub attempts to claim an existing resolver stub edge from callerID and upgrade it to point to newTarget.
-//
-// Two-round matching:
-//  1. Exact stub match — match against the resolver's canonical stub target via ToNode ID
-//  2. Fuzzy/legacy match — match against a canonical unresolved target or legacy UNRS::*.Write pattern
-//
+// claimAndUpgradeStub attempts to claim an existing canonical unresolved edge from callerID.
 // Returns the upgraded edge on success, nil otherwise.
 func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
 	if edge, err := e.claimByExactStub(callerID, importPath, obj, newTarget); err != nil {
@@ -21,7 +16,7 @@ func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath s
 	} else if edge != nil {
 		return edge, nil
 	}
-	if edge, err := e.claimByLineAndName(callerID, obj, newTarget, line); err != nil {
+	if edge, err := e.claimByLineAndName(callerID, importPath, obj, newTarget, line); err != nil {
 		return nil, fmt.Errorf("claim line stub: %w", err)
 	} else if edge != nil {
 		return edge, nil
@@ -52,8 +47,8 @@ func (e *externalsAttribution) claimByExactStub(callerID string, importPath stri
 	return nil, nil
 }
 
-// claimByLineAndName matches stubs from the caller by line number and trailing name.
-func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
+// claimByLineAndName matches canonical unresolved edges by import path, line, and symbol.
+func (e *externalsAttribution) claimByLineAndName(callerID string, importPath string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
 	if line <= 0 {
 		return nil, nil
 	}
@@ -74,6 +69,10 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, obj types.Obj
 			continue
 		}
 		if !isStubTarget(edge.To, edge.Source) {
+			continue
+		}
+		target := basetypes.ParseUnifiedNodeID(edge.To)
+		if importPath != "" && target.PkgName != importPath {
 			continue
 		}
 		if !stubTargetTrailingNameMatches(edge.To, name) {
@@ -113,11 +112,8 @@ func isCanonicalUnresolvedTarget(target string) bool {
 	return basetypes.ParseUnifiedNodeID(target).Name != ""
 }
 
-// isStubTarget checks whether a target ID is a resolver-produced canonical stub target.
-func isStubTarget(to, source string) bool {
-	if basetypes.IsStdlibSource(source) || basetypes.IsExternalSource(source) {
-		return true
-	}
+// isStubTarget checks whether a target ID is a canonical unresolved target.
+func isStubTarget(to, _ string) bool {
 	return isCanonicalUnresolvedTarget(to)
 }
 

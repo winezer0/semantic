@@ -253,10 +253,10 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	assert.Same(t, stubEdge, realEdge, "canonical stub edge should still be upgraded in place")
 }
 
-func TestExternals_ClaimsFuzzyStubByLineAndName(t *testing.T) {
+func TestExternals_ClaimsCanonicalStubByImportPathAndLine(t *testing.T) {
 	t.Parallel()
-	// The parser emits UNRS::*.Method stubs for unclassified external receiver method calls (e.g. os.Stdout.Write).
-	// The fuzzy claim path matches by (line number, trailing name), ensuring stubs don't coexist with real external nodes.
+	// The parser emits canonical unresolved receiver targets for external calls (e.g. os.Stdout.Write).
+	// Semantic attribution may claim the edge only when import path and line agree.
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/methodcall")
 	writeFile(t, root, "main.go", `package main
@@ -274,7 +274,7 @@ func Write() {
 		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Write", To: "UNRS::*.Write", Kind: basetypes.EdgeCalls,
+		From: "main.go::Write", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", Method: "Write", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 6,
 		Confidence: 0.0,
 		Origin:     basetypes.OriginTextMatched,
@@ -284,14 +284,6 @@ func Write() {
 	p := newTestProvider(t)
 	_, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
-
-	// Stub bucket must be cleared — fuzzy claiming should have rewritten the edge.
-	stubInBucket := false
-	for _, e := range testgraph.InEdges(context.Background(), g, "UNRS::*.Write") {
-		_ = e
-		stubInBucket = true
-	}
-	assert.True(t, stubInBucket, "legacy unresolved target must remain unclaimed")
 
 	// The real external method node should hold the call.
 	realNode := testgraph.Node(context.Background(), g, osFileWriteID)
@@ -308,12 +300,12 @@ func Write() {
 	}
 	require.NotNil(t, realEdge, "expected EdgeCalls Write → os.File.Write")
 	assert.Equal(t, basetypes.OriginLSPResolved, realEdge.Origin)
-	assert.NotSame(t, stubEdge, realEdge, "legacy stub edge must not be reused")
+	assert.Same(t, stubEdge, realEdge, "canonical unresolved edge should be upgraded in place")
 }
 
-func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
+func TestExternals_CanonicalClaimDoesNotMatchAcrossLines(t *testing.T) {
 	t.Parallel()
-	// Conservative check: if the stub edge is on a different line, fuzzy claiming must not match —
+	// Conservative check: if the stub edge is on a different line, canonical claiming must not match —
 	// otherwise it would corrupt same-named but unrelated out-edges.
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
@@ -332,7 +324,7 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 	wrongLineStub := &basetypes.Edge{
-		From: "main.go::Greet", To: "UNRS::*.Println", Kind: basetypes.EdgeCalls,
+		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 99,
 	}
 	g.AddEdge(wrongLineStub)
@@ -342,11 +334,11 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 	require.NoError(t, err)
 
 	stillThere := false
-	for _, e := range testgraph.InEdges(context.Background(), g, "UNRS::*.Println") {
+	for _, e := range testgraph.InEdges(context.Background(), g, wrongLineStub.To) {
 		_ = e
 		stillThere = true
 	}
-	assert.True(t, stillThere, "legacy unresolved target must remain unclaimed across lines")
+	assert.True(t, stillThere, "canonical unresolved target must remain unclaimed across lines")
 }
 
 func TestIsCanonicalUnresolvedTarget(t *testing.T) {
@@ -423,16 +415,10 @@ func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
 			want:   false,
 		},
 		{
-			name:   "dep source remains accepted",
+			name:   "external source does not bypass canonical target validation",
 			target: "UNRS::*.Write",
 			source: basetypes.SourceDep,
-			want:   true,
-		},
-		{
-			name:   "stdlib source remains accepted",
-			target: "UNRS::*.Write",
-			source: basetypes.SourceStd,
-			want:   true,
+			want:   false,
 		},
 	}
 
