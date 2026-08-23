@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
 )
@@ -148,7 +149,7 @@ func (p *Provider) collectEnrichTargets(ctx context.Context, g memstore.ContextS
 		return nil, fmt.Errorf("read graph edges: %w", err)
 	}
 	for _, e := range edges {
-		if e == nil || e.Confidence >= 1.0 {
+		if e == nil || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			continue
 		}
 		fromNode, err := g.GetNodeContext(ctx, e.From)

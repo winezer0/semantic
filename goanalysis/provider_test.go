@@ -360,7 +360,6 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	// Pre-seed an INFERRED call edge that go-typecheck should confirm.
 	g.AddEdge(&basetypes.Edge{
 		From: "pkg/b/b.go::Caller", To: "pkg/a/a.go::Hello", Kind: basetypes.EdgeCalls,
-		Confidence: 0.7,
 		Origin:     basetypes.OriginASTInferred,
 	})
 
@@ -383,7 +382,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 		}
 	}
 	require.NotNil(t, confirmed, "expected the call edge to still exist")
-	assert.Equal(t, 1.0, confirmed.Confidence)
+	assert.Equal(t, 1.0, basetypes.OriginScore(confirmed.Origin, confirmed.Kind))
 	assert.Equal(t, basetypes.OriginLSPResolved, confirmed.Origin,
 		"call edges resolved by go/types should land at lsp_resolved")
 	require.NotNil(t, confirmed.Meta)
@@ -420,7 +419,7 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 		}
 	}
 	require.NotNil(t, added, "expected a new call edge to be added")
-	assert.Equal(t, 1.0, added.Confidence)
+	assert.Equal(t, 1.0, basetypes.OriginScore(added.Origin, added.Kind))
 	assert.Equal(t, basetypes.OriginLSPResolved, added.Origin)
 	require.NotNil(t, added.Meta)
 	assert.Equal(t, "go-typecheck", added.Meta[basetypes.MetaSemanticSource])
@@ -471,7 +470,7 @@ func (e EnglishGreeter) Greet() string {
 		}
 	}
 	require.NotNil(t, impl, "expected EdgeImplements from EnglishGreeter to Greeter")
-	assert.Equal(t, 1.0, impl.Confidence)
+	assert.Equal(t, basetypes.OriginScore(basetypes.OriginLSPDispatch, impl.Kind), basetypes.OriginScore(impl.Origin, impl.Kind))
 	assert.Equal(t, basetypes.OriginLSPDispatch, impl.Origin,
 		"implements edges should land at lsp_dispatch (one step from literal target)")
 }

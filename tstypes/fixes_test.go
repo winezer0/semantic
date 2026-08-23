@@ -141,7 +141,6 @@ public class App {
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "b/App.java",
 		Line:       7,
-		Confidence: 1.0,
 		Origin:     "", // legacy: tier lives in Meta only
 		Meta:       map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
 	})

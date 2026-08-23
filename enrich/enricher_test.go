@@ -17,12 +17,12 @@ func TestConfirmEdge(t *testing.T) {
 		From:       "a.go::Foo",
 		To:         "b.go::Bar",
 		Kind:       basetypes.EdgeCalls,
-		Confidence: 0.6,
+		Origin:     basetypes.OriginASTInferred,
 	}
 
 	ConfirmEdge(e, "test-provider")
 
-	assert.Equal(t, 1.0, e.Confidence)
+	assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin, e.Kind))
 	assert.Equal(t, "test-provider", e.Meta[basetypes.MetaSemanticSource])
 }
 
@@ -37,7 +37,7 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 		"a.go", 10, "test", basetypes.OriginLSPResolved,
 	)
 
-	assert.Equal(t, 1.0, e.Confidence)
+	assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin, e.Kind))
 	assert.Equal(t, "test", e.Meta[basetypes.MetaSemanticSource])
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 
@@ -75,7 +75,7 @@ func TestRefuteEdge(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
-	g.AddEdge(&basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls, Confidence: 0.5})
+	g.AddEdge(&basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
 
 	e := &basetypes.Edge{From: "a.go::Foo", To: "b.go::Bar", Kind: basetypes.EdgeCalls}
 	removed := RefuteEdge(context.Background(), g, e)

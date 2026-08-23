@@ -30,7 +30,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		return fmt.Errorf("read unresolved call edges: %w", err)
 	}
 	for _, e := range edges {
-		if e == nil || e.Kind != basetypes.EdgeCalls || e.Confidence >= 1.0 {
+		if e == nil || e.Kind != basetypes.EdgeCalls || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {

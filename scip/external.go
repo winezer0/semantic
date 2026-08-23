@@ -210,7 +210,6 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 		Source:     source,
 		SourceFile: externalFilePath(lang, pkgPath),
 		Line:       0,
-		Confidence: 1.0,
 		Origin:     basetypes.OriginLSPResolved,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,

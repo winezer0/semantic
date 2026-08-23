@@ -42,7 +42,7 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 			return fmt.Errorf("find implementation edge: %w", err)
 		}
 		if existing != nil {
-			if existing.Confidence < 1.0 {
+			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 				result.EdgesConfirmed++
 			}

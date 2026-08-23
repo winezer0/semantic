@@ -27,9 +27,6 @@ func (a *applier) confirmAST(e *basetypes.Edge) bool {
 // 兼容内存/磁盘存储后端；磁盘后端中边对象是副本，必须持久化全量属性避免修改丢失。
 func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
 	a.g.SetEdgeProvenanceContext(a.ctx, e, basetypes.OriginASTResolved)
-	if e.Confidence < astConfidence {
-		e.Confidence = astConfidence
-	}
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
@@ -51,7 +48,6 @@ func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file stri
 		Kind:       kind,
 		SourceFile: file,
 		Line:       line,
-		Confidence: astConfidence,
 		Origin:     basetypes.OriginASTResolved,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: a.provider,
@@ -79,7 +75,7 @@ func effectiveOrigin(e *basetypes.Edge) string {
 	if e.Meta != nil {
 		sem, _ = e.Meta[basetypes.MetaSemanticSource].(string)
 	}
-	return basetypes.OriginTierByEdge(e.Kind, e.Confidence, sem)
+	return basetypes.OriginTierByEdge(e.Kind, 0, sem)
 }
 
 // isStubTarget 判断目标ID是否为占位节点：包含未解析标记、外部来源的均视为占位。

@@ -338,7 +338,7 @@ func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 	}
 	for k, b := range beforeMap {
 		if a, ok := afterMap[k]; ok {
-			if b.Origin != a.Origin || b.Confidence != a.Confidence {
+			if b.Origin != a.Origin {
 				updated = append(updated, EdgeUpdate{Before: b, After: a})
 			}
 		}

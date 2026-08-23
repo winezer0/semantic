@@ -38,7 +38,7 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 		if fromNode == nil || fromNode.Language != basetypes.LanguageGo {
 			continue
 		}
-		if e.Confidence >= 1.0 {
+		if basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
 			continue
 		}
 

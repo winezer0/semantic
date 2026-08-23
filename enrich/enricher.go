@@ -53,7 +53,6 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 	if e == nil {
 		return
 	}
-	e.Confidence = 1.0
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
@@ -88,7 +87,6 @@ func AddSemanticEdge(
 		Kind:       kind,
 		SourceFile: filePath,
 		Line:       line,
-		Confidence: 1.0, // Full confidence, representing complete trust.
 		Origin:     origin,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,

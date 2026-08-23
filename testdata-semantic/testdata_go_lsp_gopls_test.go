@@ -102,7 +102,7 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 			"file":          e.SourceFile,
 			"line":          e.Line,
 			"origin":        e.Origin,
-			"confidence":    e.Confidence,
+			"confidence":    basetypes.OriginScore(e.Origin, e.Kind),
 			"is_unresolved": basetypes.IsUnresolvedTarget(e.To),
 		})
 	}

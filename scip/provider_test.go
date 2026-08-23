@@ -127,7 +127,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	// Add an INFERRED edge.
 	g.AddEdge(&basetypes.Edge{
 		From: "main.go::Bar", To: "main.go::Foo", Kind: basetypes.EdgeCalls,
-		Confidence: 0.7,
+		Origin:     basetypes.OriginASTInferred,
 	})
 
 	// Create a SCIP index confirming this call.
@@ -174,7 +174,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
 		if e.To == "main.go::Foo" && e.Kind == basetypes.EdgeCalls {
-			assert.Equal(t, 1.0, e.Confidence)
+			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin, e.Kind))
 		}
 	}
 }
@@ -197,7 +197,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "M.cs::Bar", To: "M.cs::Foo", Kind: basetypes.EdgeCalls,
-		Confidence: 0.7,
+		Origin:     basetypes.OriginASTInferred,
 	})
 
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -218,7 +218,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 
 	edges := testgraph.OutEdges(context.Background(), g, "M.cs::Bar")
 	require.NotEmpty(t, edges)
-	assert.Equal(t, 0.7, edges[0].Confidence, "INFERRED edge must stay unconfirmed")
+	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin, "INFERRED edge must stay unconfirmed")
 }
 
 // TestEnrichFromIndex_CallsEdgeConfirmation verifies that SCIP confirms calls edges via exact line matching.
@@ -237,7 +237,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "main.go::Caller", To: "main.go::Target", Kind: basetypes.EdgeCalls,
-		Line: 8, Confidence: 0.7,
+		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
 
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -258,7 +258,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
 		if e.To == "main.go::Target" && e.Kind == basetypes.EdgeCalls {
-			assert.Equal(t, 1.0, e.Confidence)
+			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin, e.Kind))
 			assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 			assert.Equal(t, "scip-go", e.Meta[basetypes.MetaSemanticSource])
 		}
@@ -308,7 +308,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "main.go::MyInterface" && e.Kind == basetypes.EdgeImplements {
 			found = true
-			assert.Equal(t, 1.0, e.Confidence)
+			assert.Equal(t, basetypes.OriginScore(basetypes.OriginLSPDispatch, e.Kind), basetypes.OriginScore(e.Origin, e.Kind))
 			assert.Equal(t, basetypes.OriginLSPDispatch, e.Origin)
 		}
 	}
@@ -349,7 +349,7 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	require.Len(t, edges, 1)
 	assert.Equal(t, "main.go::Target", edges[0].To)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)
-	assert.Equal(t, 1.0, edges[0].Confidence)
+	assert.Equal(t, 1.0, basetypes.OriginScore(edges[0].Origin, edges[0].Kind))
 }
 
 // TestClaimSCIPEdge_LineMismatch verifies that claimSCIPEdge does not confirm an edge when the line does not match.
@@ -358,7 +358,7 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{
 		From: "from", To: "to", Kind: basetypes.EdgeCalls,
-		Line: 8, Confidence: 0.7,
+		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
 
 	result, err := claimSCIPEdge(context.Background(), g, "from", "to", 7, "scip-go")
@@ -367,7 +367,7 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 
 	edges := testgraph.OutEdges(context.Background(), g, "from")
 	require.Len(t, edges, 1)
-	assert.Equal(t, 0.7, edges[0].Confidence, "confidence should remain unchanged")
+	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin, "origin should remain unchanged")
 }
 
 // TestClaimSCIPEdge_AmbiguousTopScore verifies that edges are not confirmed when top-score candidates are not unique.
@@ -376,11 +376,11 @@ func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{
 		From: "from", To: "UNRS::pkg1::Foo", Kind: basetypes.EdgeCalls,
-		Line: 8, Confidence: 0.7,
+		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "from", To: "UNRS::pkg2::Foo", Kind: basetypes.EdgeCalls,
-		Line: 8, Confidence: 0.7,
+		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
 
 	result, err := claimSCIPEdge(context.Background(), g, "from", "ext::go:pkg::Foo", 8, "scip-go")
@@ -389,8 +389,8 @@ func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 
 	edges := testgraph.OutEdges(context.Background(), g, "from")
 	require.Len(t, edges, 2)
-	assert.Equal(t, 0.7, edges[0].Confidence)
-	assert.Equal(t, 0.7, edges[1].Confidence)
+	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin)
+	assert.Equal(t, basetypes.OriginASTInferred, edges[1].Origin)
 }
 
 // TestEnrichFromIndex_CallRoleEdge verifies that SCIP SymbolRoles_Call generates a calls edge.
