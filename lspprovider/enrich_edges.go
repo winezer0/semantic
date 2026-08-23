@@ -160,11 +160,9 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		// 1. 解析待匹配目标节点的唯一标识（文件+符号名）
 		// 2. 遍历起始节点所有出边，筛选引用类型边，比对是否指向目标符号
 		// 3. 若匹配到对应边，且当前边来源可信度低于LSP，则强制升级为LSP来源并标记确认
-		// 4. 兜底校验：如果已经存在LSP权威边，则直接跳过，避免重复更新
-		// 相关概念：
-		//   - Origin：关联边数据来源（文本扫描/AST匹配/LSP语义解析等）
-		//   - OriginRank：来源可信度权重，LSPResolved是最高优先级
-		//   - UnifiedNodeID：统一节点ID，编码了文件路径+符号名称，用于跨上下文匹配符号
+		// 4. Skip duplicate updates when an authoritative LSP edge already exists.
+		// Origin records the resolution source, and UnifiedNodeID encodes the file
+		// path and symbol name used for cross-context symbol matching.
 		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
 		edges, err := g.GetOutEdgesContext(ctx, fromNode.ID)
 		if err != nil {
