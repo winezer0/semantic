@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,6 +26,25 @@ var unsupportedArgPatterns = []string{
 	"unknown option",
 	"unrecognized",
 	"unrecognized option",
+}
+
+// synchronizedBuffer permits timeout-path output inspection while os/exec's
+// pipe-copy goroutine is still draining child output.
+type synchronizedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *synchronizedBuffer) Write(value []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(value)
+}
+
+func (b *synchronizedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // isUnsupportedArgError determines whether the error is solely due to the tool not supporting the argument format.
@@ -94,7 +114,7 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 
 	// Merge stdout and stderr into the same buffer to avoid Windows .cmd wrapper
 	// pipe redirection issues (cmd.Stderr = cmd.Stdout cannot penetrate to child process node.exe).
-	var buf bytes.Buffer
+	var buf synchronizedBuffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
 
