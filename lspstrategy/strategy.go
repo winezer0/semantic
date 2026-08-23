@@ -1,6 +1,8 @@
 package lspstrategy
 
 import (
+	"sync"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
 )
@@ -51,10 +53,15 @@ type SemanticStrategy interface {
 }
 
 // Global strategy registry.
-var strategies []SemanticStrategy
+var (
+	strategiesMu sync.RWMutex
+	strategies   []SemanticStrategy
+)
 
 // Register registers a strategy in the global registry.
 func Register(s SemanticStrategy) {
+	strategiesMu.Lock()
+	defer strategiesMu.Unlock()
 	strategies = append(strategies, s)
 }
 
@@ -66,22 +73,25 @@ func Register(s SemanticStrategy) {
 //
 // Returns nil if no match is found.
 func Resolve(providerName, language string) SemanticStrategy {
-	for _, s := range strategies {
+	strategiesMu.RLock()
+	registered := append([]SemanticStrategy(nil), strategies...)
+	strategiesMu.RUnlock()
+	for _, s := range registered {
 		if s.Match(providerName, language) {
 			return s
 		}
 	}
-	for _, s := range strategies {
+	for _, s := range registered {
 		if s.Match(providerName, "") {
 			return s
 		}
 	}
-	for _, s := range strategies {
+	for _, s := range registered {
 		if s.Match("", language) {
 			return s
 		}
 	}
-	for _, s := range strategies {
+	for _, s := range registered {
 		if s.Match("", "") {
 			return s
 		}

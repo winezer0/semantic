@@ -12,14 +12,12 @@ import (
 // --- Registry ---
 
 func TestResolve_ReturnsDefaultWhenNoSpecificStrategy(t *testing.T) {
-	t.Parallel()
 	s := Resolve("gopls", "go")
 	require.NotNil(t, s)
 	assert.Equal(t, "default", s.Name())
 }
 
 func TestResolve_ProviderExactMatch(t *testing.T) {
-	t.Parallel()
 	custom := &mockStrategy{name: "clangd-cpp", provider: "clangd", language: "cpp"}
 	Register(custom)
 	defer clearRegistry()
@@ -30,7 +28,6 @@ func TestResolve_ProviderExactMatch(t *testing.T) {
 }
 
 func TestResolve_PriorityProviderExactOverDefault(t *testing.T) {
-	t.Parallel()
 	Register(&mockStrategy{name: "clangd-cpp", provider: "clangd", language: "cpp"})
 	defer clearRegistry()
 
@@ -40,7 +37,6 @@ func TestResolve_PriorityProviderExactOverDefault(t *testing.T) {
 }
 
 func TestResolve_ProviderDefaultFallback(t *testing.T) {
-	t.Parallel()
 	lang := &mockStrategy{name: "lang-go", provider: "", language: "go"}
 	Register(lang)
 	defer clearRegistry()
@@ -51,14 +47,12 @@ func TestResolve_ProviderDefaultFallback(t *testing.T) {
 }
 
 func TestResolve_ReturnsNilWhenNoMatch(t *testing.T) {
-	t.Parallel()
 	clearRegistry()
 	s := Resolve("gopls", "go")
 	assert.Nil(t, s)
 }
 
 func TestRegister(t *testing.T) {
-	t.Parallel()
 	clearRegistry()
 	Register(&DefaultStrategy{})
 	assert.NotNil(t, Resolve("", ""))
@@ -215,5 +209,7 @@ func (m *mockStrategy) ShouldPromoteReference(ctx ReferenceContext) bool {
 }
 
 func clearRegistry() {
+	strategiesMu.Lock()
+	defer strategiesMu.Unlock()
 	strategies = nil
 }
