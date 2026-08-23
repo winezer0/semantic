@@ -153,8 +153,8 @@ public class App {
 	if a.confirmAST(e) {
 		t.Fatalf("confirmAST reported a change on a stronger-than-AST edge")
 	}
-	if got := effectiveOrigin(e); basetypes.OriginRank(got) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
-		t.Fatalf("effective origin downgraded to %q (rank %d), want >= lsp_resolved", got, basetypes.OriginRank(got))
+	if got := effectiveOrigin(e); basetypes.OriginScore(got) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
+		t.Fatalf("effective origin downgraded to %q (score %v), want >= lsp_resolved", got, basetypes.OriginScore(got))
 	}
 	if e.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
 		t.Fatalf("semantic_source clobbered to %v, want java-lsp", e.Meta[basetypes.MetaSemanticSource])

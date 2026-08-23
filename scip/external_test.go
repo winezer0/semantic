@@ -244,7 +244,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	require.Len(t, edges, 1, "must have exactly one edge: DependsOnModule")
 	assert.Equal(t, basetypes.EdgeDependsOnModule, edges[0].Kind)
 	assert.Equal(t, moduleNode.ID, edges[0].To)
-	assert.Equal(t, 1.0, basetypes.OriginScore(edges[0].Origin, edges[0].Kind))
+	assert.Equal(t, 1.0, basetypes.OriginScore(edges[0].Origin))
 }
 
 func TestEnsureExternalNode_Idempotent(t *testing.T) {

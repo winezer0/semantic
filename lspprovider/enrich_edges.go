@@ -42,7 +42,7 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 			return fmt.Errorf("find implementation edge: %w", err)
 		}
 		if existing != nil {
-			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+			if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 				result.EdgesConfirmed++
 			}
@@ -149,7 +149,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			return fmt.Errorf("find reference edge: %w", err)
 		}
 		if existing != nil {
-			if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+			if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 				result.EdgesConfirmed++
 			}
@@ -176,7 +176,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			}
 			eTo := basetypes.ParseUnifiedNodeID(e.To)
 			if eTo.Name == targetMeta.Name && eTo.FilePath == targetMeta.FilePath {
-				if basetypes.OriginRank(e.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+				if basetypes.OriginScore(e.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 					enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesConfirmed++
 					break

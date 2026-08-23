@@ -165,7 +165,7 @@ func writeArtifactsBaseGoAnalysis(t *testing.T, outDir, base string, before, aft
 			"file":          e.SourceFile,
 			"line":          e.Line,
 			"origin":        e.Origin,
-			"confidence":    basetypes.OriginScore(e.Origin, e.Kind),
+			"confidence":    basetypes.OriginScore(e.Origin),
 			"is_unresolved": basetypes.IsUnresolvedTarget(e.To),
 		})
 	}

@@ -224,7 +224,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		Source:     basetypes.SourceStd,
 		SourceFile: "main.go", Line: 10,
-		Origin:     basetypes.OriginTextMatched,
+		Origin: basetypes.OriginTextMatched,
 	}
 	g.AddEdge(stubEdge)
 
@@ -244,7 +244,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	}
 	require.NotNil(t, realEdge)
 	assert.Equal(t, basetypes.OriginLSPResolved, realEdge.Origin, "claimed stub edges must be promoted to lsp_resolved")
-	assert.Equal(t, 1.0, basetypes.OriginScore(realEdge.Origin, realEdge.Kind))
+	assert.Equal(t, 1.0, basetypes.OriginScore(realEdge.Origin))
 	require.NotNil(t, realEdge.Meta)
 	assert.Equal(t, "go-typecheck", realEdge.Meta[basetypes.MetaSemanticSource])
 
@@ -275,7 +275,7 @@ func Write() {
 	stubEdge := &basetypes.Edge{
 		From: "main.go::Write", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", Method: "Write", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 6,
-		Origin:     basetypes.OriginTextMatched,
+		Origin: basetypes.OriginTextMatched,
 	}
 	g.AddEdge(stubEdge)
 

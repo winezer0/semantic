@@ -127,7 +127,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	// Add an INFERRED edge.
 	g.AddEdge(&basetypes.Edge{
 		From: "main.go::Bar", To: "main.go::Foo", Kind: basetypes.EdgeCalls,
-		Origin:     basetypes.OriginASTInferred,
+		Origin: basetypes.OriginASTInferred,
 	})
 
 	// Create a SCIP index confirming this call.
@@ -174,7 +174,7 @@ func TestEnrichFromIndex(t *testing.T) {
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
 		if e.To == "main.go::Foo" && e.Kind == basetypes.EdgeCalls {
-			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin, e.Kind))
+			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin))
 		}
 	}
 }
@@ -197,7 +197,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "M.cs::Bar", To: "M.cs::Foo", Kind: basetypes.EdgeCalls,
-		Origin:     basetypes.OriginASTInferred,
+		Origin: basetypes.OriginASTInferred,
 	})
 
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -258,7 +258,7 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
 		if e.To == "main.go::Target" && e.Kind == basetypes.EdgeCalls {
-			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin, e.Kind))
+			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin))
 			assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 			assert.Equal(t, "scip-go", e.Meta[basetypes.MetaSemanticSource])
 		}
@@ -308,7 +308,7 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "main.go::MyInterface" && e.Kind == basetypes.EdgeImplements {
 			found = true
-			assert.Equal(t, basetypes.OriginScore(basetypes.OriginLSPDispatch, e.Kind), basetypes.OriginScore(e.Origin, e.Kind))
+			assert.Equal(t, basetypes.OriginScore(basetypes.OriginLSPDispatch), basetypes.OriginScore(e.Origin))
 			assert.Equal(t, basetypes.OriginLSPDispatch, e.Origin)
 		}
 	}
@@ -349,7 +349,7 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	require.Len(t, edges, 1)
 	assert.Equal(t, "main.go::Target", edges[0].To)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)
-	assert.Equal(t, 1.0, basetypes.OriginScore(edges[0].Origin, edges[0].Kind))
+	assert.Equal(t, 1.0, basetypes.OriginScore(edges[0].Origin))
 }
 
 // TestClaimSCIPEdge_LineMismatch verifies that claimSCIPEdge does not confirm an edge when the line does not match.

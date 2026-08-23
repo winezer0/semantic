@@ -29,7 +29,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 		return fmt.Errorf("read unresolved definition edges: %w", err)
 	}
 	for _, e := range edges {
-		if e == nil || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
+		if e == nil || basetypes.OriginScore(e.Origin) >= basetypes.OriginScore(basetypes.OriginLSPResolved) {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
@@ -112,7 +112,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 					return
 				}
 				if existing != nil {
-					if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+					if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 						result.EdgesConfirmed++
 					}

@@ -142,7 +142,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		return fmt.Errorf("find call edge: %w", err)
 	}
 	if existing != nil {
-		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+		if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 		}

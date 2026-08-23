@@ -30,7 +30,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		return fmt.Errorf("read unresolved call edges: %w", err)
 	}
 	for _, e := range edges {
-		if e == nil || e.Kind != basetypes.EdgeCalls || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
+		if e == nil || e.Kind != basetypes.EdgeCalls || basetypes.OriginScore(e.Origin) >= basetypes.OriginScore(basetypes.OriginLSPResolved) {
 			continue
 		}
 		if !basetypes.IsUnresolvedTarget(e.To) {
@@ -100,7 +100,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 				return fmt.Errorf("find fallback call edge: %w", err)
 			}
 			if existing != nil {
-				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+				if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 					result.EdgesConfirmed++
 				}

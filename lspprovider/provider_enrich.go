@@ -149,7 +149,7 @@ func (p *Provider) collectEnrichTargets(ctx context.Context, g memstore.ContextS
 		return nil, fmt.Errorf("read graph edges: %w", err)
 	}
 	for _, e := range edges {
-		if e == nil || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
+		if e == nil || basetypes.OriginScore(e.Origin) >= basetypes.OriginScore(basetypes.OriginLSPResolved) {
 			continue
 		}
 		fromNode, err := g.GetNodeContext(ctx, e.From)

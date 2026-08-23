@@ -15,7 +15,7 @@ func (a *applier) confirmAST(e *basetypes.Edge) bool {
 		return false
 	}
 	// 如果边已经有更高等级的来源（LSP等级），我们不做覆盖
-	if basetypes.OriginRank(effectiveOrigin(e)) > basetypes.OriginRank(basetypes.OriginASTResolved) {
+	if basetypes.OriginScore(effectiveOrigin(e)) > basetypes.OriginScore(basetypes.OriginASTResolved) {
 		return false
 	}
 	// 执行更新，设置 origin、confidence 和 semantic_source
@@ -63,7 +63,7 @@ func (a *applier) claimable(e *basetypes.Edge) bool {
 	if isStubTarget(e.To, e.Source) {
 		return true
 	}
-	return basetypes.OriginRank(effectiveOrigin(e)) < basetypes.OriginRank(basetypes.OriginASTResolved)
+	return basetypes.OriginScore(effectiveOrigin(e)) < basetypes.OriginScore(basetypes.OriginASTResolved)
 }
 
 // effectiveOrigin 获取边真实来源等级，兼容旧版无Origin字段的历史数据，从元数据自动回填默认来源类型。
@@ -75,7 +75,7 @@ func effectiveOrigin(e *basetypes.Edge) string {
 	if e.Meta != nil {
 		sem, _ = e.Meta[basetypes.MetaSemanticSource].(string)
 	}
-	return basetypes.OriginTierByEdge(e.Kind, 0, sem)
+	return basetypes.OriginForEdgeEvidence(e.Kind, 0, sem)
 }
 
 // isStubTarget 判断目标ID是否为占位节点：包含未解析标记、外部来源的均视为占位。

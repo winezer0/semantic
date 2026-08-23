@@ -248,7 +248,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					return fmt.Errorf("find external edge: %w", err)
 				}
 				if existing != nil {
-					if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+					if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 						result.EdgesConfirmed++
 					}
@@ -270,7 +270,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 				return fmt.Errorf("find reference edge: %w", err)
 			}
 			if existing != nil {
-				if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+				if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
 					result.EdgesConfirmed++
 				}

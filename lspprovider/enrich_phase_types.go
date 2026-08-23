@@ -96,7 +96,7 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 		return fmt.Errorf("find type relation edge: %w", err)
 	}
 	if existing != nil {
-		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
+		if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 		}

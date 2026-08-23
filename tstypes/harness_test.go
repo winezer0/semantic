@@ -113,8 +113,8 @@ func assertASTProvenance(t *testing.T, e *basetypes.Edge, provider string) {
 	if e.Meta == nil || e.Meta[basetypes.MetaSemanticSource] != provider {
 		t.Errorf("semantic_source = %v, want %q", e.Meta[basetypes.MetaSemanticSource], provider)
 	}
-	if basetypes.OriginScore(e.Origin, e.Kind) < basetypes.OriginScore(basetypes.OriginASTResolved, e.Kind) {
-		t.Errorf("origin score = %v, want AST-resolved score", basetypes.OriginScore(e.Origin, e.Kind))
+	if basetypes.OriginScore(e.Origin) < basetypes.OriginScore(basetypes.OriginASTResolved) {
+		t.Errorf("origin score = %v, want AST-resolved score", basetypes.OriginScore(e.Origin))
 	}
 }
 
