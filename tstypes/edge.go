@@ -71,11 +71,7 @@ func effectiveOrigin(e *basetypes.Edge) string {
 	if e.Origin != "" {
 		return e.Origin
 	}
-	sem := ""
-	if e.Meta != nil {
-		sem, _ = e.Meta[basetypes.MetaSemanticSource].(string)
-	}
-	return basetypes.OriginForEdgeEvidence(e.Kind, 0, sem)
+	return basetypes.OriginForEdgeEvidence(e.Kind, 0)
 }
 
 // isStubTarget 判断目标ID是否为占位节点：包含未解析标记、外部来源的均视为占位。

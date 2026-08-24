@@ -110,10 +110,8 @@ public class App {
 	}
 }
 
-// confirmAST 绝不能降级有效来源已经比 AST 等级更强的边，即使该强度仅存在于
-// Meta[basetypes.MetaSemanticSource] 中而 Origin 未设置（遗留的编译器确认边）。
-// 旧的守卫要求 Origin != ""，因此会覆盖这些边的等级和 semantic_source。
-func TestConfirmAST_DoesNotDowngradeLegacyCompilerConfirmedEdge(t *testing.T) {
+// confirmAST must not downgrade an edge whose explicit Origin is stronger than AST evidence.
+func TestConfirmAST_DoesNotDowngradeCompilerConfirmedEdge(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
@@ -131,17 +129,15 @@ public class App {
 	caller := nodeByNameKind(t, g, "handle", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 
-	// Simulate a legacy compiler-grade edge: a resolved calls edge whose
-	// strength is recorded only in semantic_source, with Origin unset
-	// (edges minted before Origin stamping). Its effective origin is
-	// lsp_resolved (rank 6).
+	// Semantic providers must persist the authoritative Origin explicitly;
+	// semantic_source remains provider provenance only.
 	g.AddEdge(&basetypes.Edge{
 		From:       caller.ID,
 		To:         target.ID,
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "b/App.java",
 		Line:       7,
-		Origin:     "", // legacy: tier lives in Meta only
+		Origin:     basetypes.OriginLSPResolved,
 		Meta:       map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
 	})
 
