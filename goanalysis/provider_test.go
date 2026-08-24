@@ -29,6 +29,14 @@ func resolvedTempDir(t *testing.T) string {
 	return dir
 }
 
+// skipGoAnalysisIntegration skips tests that invoke Go package loading in short mode.
+func skipGoAnalysisIntegration(t *testing.T) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("skipping Go package loading integration test in short mode")
+	}
+}
+
 func writeFile(t *testing.T, dir, rel, content string) {
 	t.Helper()
 	full := filepath.Join(dir, rel)
@@ -169,6 +177,7 @@ func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
 
 func TestGoAnalysis_InferEdgeKindFromObj(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	// Construct minimal go/types objects via a real package load so we get
 	// real *types.Func / *types.TypeName / *types.Var / *types.Const values.
 	root := resolvedTempDir(t)
@@ -225,6 +234,7 @@ func Make() *Widget {
 
 func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	twoPackageCallerFixture(t, root)
 
@@ -251,6 +261,7 @@ func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
 // TestGoAnalysis_LoadPackagesWithoutModule verifies GOPATH-mode loading and interface analysis without module metadata.
 func TestGoAnalysis_LoadPackagesWithoutModule(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	writeFile(t, root, "contract.go", `package example
 
@@ -317,6 +328,7 @@ func (EnglishGreeter) Greet() string {
 // TestGoAnalysis_LoadPackagesWithoutModuleReportsFailure verifies that load errors remain observable.
 func TestGoAnalysis_LoadPackagesWithoutModuleReportsFailure(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	writeFile(t, root, "broken.go", `package example
 
@@ -344,6 +356,7 @@ func findImplementationEdge(g *graph_memory.MemoryStore, from, to string) *baset
 
 func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	twoPackageCallerFixture(t, root)
 
@@ -391,6 +404,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 
 func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	twoPackageCallerFixture(t, root)
 
@@ -427,6 +441,7 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 
 func TestGoAnalysis_DetectsInterfaceImplementation(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/iface")
 	writeFile(t, root, "main.go", `package main
@@ -477,6 +492,7 @@ func (e EnglishGreeter) Greet() string {
 
 func TestGoAnalysis_NoFalseImplementsForUnrelatedTypes(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/unrelated")
 	writeFile(t, root, "main.go", `package main
@@ -519,6 +535,7 @@ func (c Counter) Increment() int {
 
 func TestGoAnalysis_EnrichesNodeMeta(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/meta")
 	writeFile(t, root, "main.go", `package main

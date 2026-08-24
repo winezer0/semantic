@@ -65,6 +65,7 @@ func Greet() {
 
 func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
@@ -137,6 +138,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 }
 
 func TestExternals_DepInModuleCacheGetsModuleNode(t *testing.T) {
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	t.Setenv("GOFLAGS", "-mod=mod")
 
@@ -203,6 +205,7 @@ func Use() *packages.Config {
 
 func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
@@ -254,6 +257,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 func TestExternals_ClaimsCanonicalStubByImportPathAndLine(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	// The parser emits canonical unresolved receiver targets for external calls (e.g. os.Stdout.Write).
 	// Semantic attribution may claim the edge only when import path and line agree.
 	root := resolvedTempDir(t)
@@ -303,6 +307,7 @@ func Write() {
 
 func TestExternals_CanonicalClaimDoesNotMatchAcrossLines(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	// Conservative check: if the stub edge is on a different line, canonical claiming must not match —
 	// otherwise it would corrupt same-named but unrelated out-edges.
 	root := resolvedTempDir(t)
@@ -472,6 +477,7 @@ func TestStubTargetTrailingNameMatches_CanonicalOnly(t *testing.T) {
 
 func TestExternals_SkipsBuiltinsAndUniverseScope(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/builtins")
 	writeFile(t, root, "main.go", `package main
@@ -508,6 +514,7 @@ func Loop(xs []int) int {
 
 func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	t.Parallel()
+	skipGoAnalysisIntegration(t)
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
