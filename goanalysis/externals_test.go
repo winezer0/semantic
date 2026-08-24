@@ -24,7 +24,7 @@ var (
 	}.ToNodeID()
 
 	osFileWriteID = basetypes.ToNode{
-		NodeKind: basetypes.KindMethod, TypeName: "File", Method: "Write", PkgName: "os",
+		NodeKind: basetypes.KindMethod, Name: "Write", TypeName: "File", PkgName: "os",
 		Language: "go", IsResolved: true,
 	}.ToNodeID()
 )

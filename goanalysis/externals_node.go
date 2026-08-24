@@ -26,8 +26,6 @@ func externalNodeID(importPath string, obj types.Object, _ *packages.Package) st
 	if kind == basetypes.KindMethod {
 		if sig, ok := obj.Type().(*types.Signature); ok && sig.Recv() != nil {
 			tn.TypeName = receiverTypeName(sig.Recv().Type())
-			tn.Method = obj.Name()
-			tn.Name = ""
 		}
 	}
 	return tn.ToNodeID()
@@ -95,10 +93,12 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 	}
 
 	// Receiver type information for method bindings
+	typeName := ""
 	sig, isFunc := obj.Type().(*types.Signature)
 	if isFunc && sig.Recv() != nil {
 		recvName := receiverTypeName(sig.Recv().Type())
 		if recvName != "" {
+			typeName = recvName
 			meta[basetypes.MetaReceiver] = recvName
 		}
 	}
@@ -108,7 +108,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		Kind:     kind,
 		Name:     obj.Name(),
 		PkgName:  importPath,
-		FilePath: externalFilePath(importPath),
+		TypeName: typeName,
 		Language: basetypes.LanguageGo,
 		Source:   packageSource(pkg),
 		Meta:     meta,
@@ -219,7 +219,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
 					Name:     basetypes.ModulePathStdlib,
-					FilePath: externalFilePath(basetypes.ModulePathStdlib),
+					PkgName:  basetypes.ModulePathStdlib,
 					Language: basetypes.LanguageGo,
 					Source:   basetypes.SourceStd,
 					Meta: map[string]any{
@@ -271,7 +271,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			ID:       moduleID,
 			Kind:     basetypes.KindModule,
 			Name:     shortModulePath(mod.Path),
-			FilePath: externalFilePath(mod.Path),
+			PkgName:  mod.Path,
 			Language: basetypes.LanguageGo,
 			Source:   basetypes.SourceDep,
 			Meta:     meta,
