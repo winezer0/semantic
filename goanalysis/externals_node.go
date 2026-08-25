@@ -209,13 +209,17 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 	}
 
 	if pkg.Module == nil {
+		moduleID := stdlibModuleID
+		if e.stdlibNodeID != "" {
+			moduleID = e.stdlibNodeID
+		}
 		if !e.stdlibCreated {
-			existing, err := e.g.GetNodeContext(e.ctx, stdlibModuleID)
+			existing, err := e.g.GetNodeContext(e.ctx, moduleID)
 			if err != nil {
 				return "", fmt.Errorf("read stdlib module node: %w", err)
 			}
 			if existing == nil {
-				if err := e.g.AddNodeContext(e.ctx, &basetypes.Node{
+				stdlibNode := &basetypes.Node{
 					ID:       stdlibModuleID,
 					Kind:     basetypes.KindModule,
 					Name:     basetypes.ModulePathStdlib,
@@ -229,15 +233,21 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 						basetypes.MetaModuleKind:     basetypes.ModuleKindStdlib,
 						basetypes.MetaSemanticSource: e.provider,
 					},
-				}); err != nil {
+				}
+				if err := e.g.AddNodeContext(e.ctx, stdlibNode); err != nil {
 					return "", fmt.Errorf("add stdlib module node: %w", err)
 				}
+				moduleID = stdlibNode.ID
+				e.stdlibNodeID = moduleID
 				e.nodesAdded++
+			} else {
+				moduleID = existing.ID
+				e.stdlibNodeID = moduleID
 			}
 			e.stdlibCreated = true
 		}
-		e.moduleByPath[importPath] = stdlibModuleID
-		return stdlibModuleID, nil
+		e.moduleByPath[importPath] = moduleID
+		return moduleID, nil
 	}
 
 	if pkg.Module.Main {
@@ -267,7 +277,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			meta[basetypes.MetaReplace] = mod.Path + "@" + mod.Version
 			meta[basetypes.MetaReplacedPath] = pkg.Module.Path
 		}
-		if err := e.g.AddNodeContext(e.ctx, &basetypes.Node{
+		moduleNode := &basetypes.Node{
 			ID:       moduleID,
 			Kind:     basetypes.KindModule,
 			Name:     shortModulePath(mod.Path),
@@ -275,9 +285,11 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			Language: basetypes.LanguageGo,
 			Source:   basetypes.SourceDep,
 			Meta:     meta,
-		}); err != nil {
+		}
+		if err := e.g.AddNodeContext(e.ctx, moduleNode); err != nil {
 			return "", fmt.Errorf("add module node: %w", err)
 		}
+		moduleID = moduleNode.ID
 		e.nodesAdded++
 	}
 	e.moduleByPath[importPath] = moduleID
