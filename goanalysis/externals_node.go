@@ -283,6 +283,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			Name:     shortModulePath(mod.Path),
 			PkgName:  mod.Path,
 			Language: basetypes.LanguageGo,
+			Version:  mod.Version,
 			Source:   basetypes.SourceDep,
 			Meta:     meta,
 		}
