@@ -286,8 +286,8 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 		score += 15
 	}
 
-	edgeClass := classifyNodeID(edge.To, edge.Source)
-	toClass := classifyNodeID(toID, "")
+	edgeClass := classifyNodeID(edge.To, edge.TargetModuleClass)
+	toClass := classifyNodeID(toID, basetypes.ModuleUnknown)
 	if edgeClass != "unknown" && toClass != "unknown" && edgeClass == toClass {
 		score += 10
 	}
@@ -298,8 +298,8 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 		score += 8
 	}
 
-	edgeModule := extractModuleHint(edge.To, edge.Source)
-	toModule := extractModuleHint(toID, "")
+	edgeModule := extractModuleHint(edge.To, edge.TargetModuleClass)
+	toModule := extractModuleHint(toID, basetypes.ModuleUnknown)
 	if edgeModule != "" && toModule != "" && edgeModule == toModule {
 		score += 8
 	}
@@ -347,7 +347,7 @@ func isUnresolvedNodeID(nodeID string) bool {
 }
 
 // classifyNodeID roughly classifies a node category based on the unified-format node ID, used for secondary filtering.
-func classifyNodeID(nodeID, source string) string {
+func classifyNodeID(nodeID string, moduleClass basetypes.ModuleClass) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
 	switch tn.NodeKind {
 	case basetypes.KindParam, basetypes.KindLocal:
@@ -359,7 +359,7 @@ func classifyNodeID(nodeID, source string) string {
 		basetypes.KindConstant, basetypes.KindFile:
 		return "symbol"
 	}
-	if source != "" && source != basetypes.SourceLocal {
+	if basetypes.IsExternalModuleClass(moduleClass) {
 		return "external"
 	}
 	return "unknown"
@@ -371,9 +371,9 @@ func extractOwnerHint(nodeID string) string {
 }
 
 // extractModuleHint extracts module hint information from a unified-format node ID for external symbols or module nodes.
-func extractModuleHint(nodeID, source string) string {
+func extractModuleHint(nodeID string, moduleClass basetypes.ModuleClass) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.PkgName != "" && source != "" && source != basetypes.SourceLocal {
+	if tn.PkgName != "" && basetypes.IsExternalModuleClass(moduleClass) {
 		if tn.Name != "" {
 			return tn.PkgName + "::" + tn.Name
 		}

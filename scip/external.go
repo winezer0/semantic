@@ -173,14 +173,16 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 	if existing != nil {
 		return result, nil
 	}
-	source := externalSource(lang, pkgPath)
+	moduleClass := externalModuleClass(lang, pkgPath)
 	if err := g.AddNodeContext(ctx, &basetypes.Node{
-		ID:       nodeID,
-		Kind:     kind,
-		Name:     symName,
-		FilePath: externalFilePath(lang, pkgPath),
-		Language: lang,
-		Source:   source,
+		ID:                nodeID,
+		Kind:              kind,
+		Name:              symName,
+		FilePath:          externalFilePath(lang, pkgPath),
+		Language:          lang,
+		ModuleClass:       moduleClass,
+		ResolutionState:   basetypes.ResolutionExternal,
+		DeclarationOrigin: basetypes.DeclarationSynthetic,
 		Meta: map[string]any{
 			basetypes.MetaSCIPSymbol:     symbol,
 			basetypes.MetaSemanticSource: provider,
@@ -204,13 +206,16 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 		return result, nil
 	}
 	if err := g.AddEdgeContext(ctx, &basetypes.Edge{
-		From:       nodeID,
-		To:         moduleID,
-		Kind:       basetypes.EdgeDependsOnModule,
-		Source:     source,
-		SourceFile: externalFilePath(lang, pkgPath),
-		Line:       0,
-		Origin:     basetypes.OriginLSPResolved,
+		From:               nodeID,
+		To:                 moduleID,
+		Kind:               basetypes.EdgeDependsOnModule,
+		TargetModuleClass:  moduleClass,
+		ResolutionState:    basetypes.ResolutionExternal,
+		TargetRelation:     basetypes.RelationExternalModule,
+		ResolutionEvidence: basetypes.EvidenceLSP,
+		SourceFile:         externalFilePath(lang, pkgPath),
+		Line:               0,
+		Origin:             basetypes.OriginLSPResolved,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: provider,
 		},
@@ -264,12 +269,14 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 	}
 
 	if err := g.AddNodeContext(ctx, &basetypes.Node{
-		ID:       moduleID,
-		Kind:     basetypes.KindModule,
-		Name:     nodeName,
-		FilePath: externalFilePath(lang, modulePath),
-		Language: lang,
-		Source:   externalSource(lang, modulePath),
+		ID:                moduleID,
+		Kind:              basetypes.KindModule,
+		Name:              nodeName,
+		FilePath:          externalFilePath(lang, modulePath),
+		Language:          lang,
+		ModuleClass:       externalModuleClass(lang, modulePath),
+		ResolutionState:   basetypes.ResolutionExternal,
+		DeclarationOrigin: basetypes.DeclarationSynthetic,
 		Meta: map[string]any{
 			basetypes.MetaEcosystem:      lang,
 			basetypes.MetaPath:           modulePath,
@@ -282,12 +289,12 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 	return moduleID, nil
 }
 
-// externalSource returns the structured source for a SCIP external package.
-func externalSource(lang, modulePath string) string {
+// externalModuleClass returns the module class for a SCIP external package.
+func externalModuleClass(lang, modulePath string) basetypes.ModuleClass {
 	if stdlib.IsStdLib(lang, modulePath) {
-		return basetypes.SourceStd
+		return basetypes.ModuleStandardLibrary
 	}
-	return basetypes.SourceDep
+	return basetypes.ModuleDependency
 }
 
 // externalFilePath builds a virtual file path for external symbols/modules.

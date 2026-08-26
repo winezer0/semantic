@@ -99,14 +99,16 @@ func AddSemanticEdge(
 	return e
 }
 
-// applyStructuredTargetSource copies the target node's source to the edge's structured source field.
+// applyStructuredTargetSource copies the target node's structured classification to the edge.
 func applyStructuredTargetSource(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge) {
 	if g == nil || edge == nil {
 		return
 	}
 	target, _ := memstore.ReadNodeStrict(ctx, g, edge.To)
 	if target != nil {
-		edge.Source = target.Source
+		edge.TargetModuleClass = target.ModuleClass
+		edge.ResolutionState = target.ResolutionState
+		edge.BoundaryKind = target.BoundaryKind
 	}
 }
 

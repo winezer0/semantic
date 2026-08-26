@@ -104,23 +104,25 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 	}
 
 	return &basetypes.Node{
-		ID:       nodeID,
-		Kind:     kind,
-		Name:     obj.Name(),
-		PkgName:  importPath,
-		TypeName: typeName,
-		Language: basetypes.LanguageGo,
-		Source:   packageSource(pkg),
-		Meta:     meta,
+		ID:                nodeID,
+		Kind:              kind,
+		Name:              obj.Name(),
+		PkgName:           importPath,
+		TypeName:          typeName,
+		Language:          basetypes.LanguageGo,
+		ModuleClass:       packageModuleClass(pkg),
+		ResolutionState:   basetypes.ResolutionExternal,
+		DeclarationOrigin: basetypes.DeclarationSynthetic,
+		Meta:              meta,
 	}
 }
 
-// packageSource returns the structured source of a Go package.
-func packageSource(pkg *packages.Package) string {
+// packageModuleClass returns the structured module class of a Go package.
+func packageModuleClass(pkg *packages.Package) basetypes.ModuleClass {
 	if pkg != nil && pkg.Module == nil {
-		return basetypes.SourceStd
+		return basetypes.ModuleStandardLibrary
 	}
-	return basetypes.SourceDep
+	return basetypes.ModuleDependency
 }
 
 // classifyPackage classifies a go/packages.Package by its role in the project.
@@ -220,12 +222,14 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			}
 			if existing == nil {
 				stdlibNode := &basetypes.Node{
-					ID:       stdlibModuleID,
-					Kind:     basetypes.KindModule,
-					Name:     basetypes.ModulePathStdlib,
-					PkgName:  basetypes.ModulePathStdlib,
-					Language: basetypes.LanguageGo,
-					Source:   basetypes.SourceStd,
+					ID:                stdlibModuleID,
+					Kind:              basetypes.KindModule,
+					Name:              basetypes.ModulePathStdlib,
+					PkgName:           basetypes.ModulePathStdlib,
+					Language:          basetypes.LanguageGo,
+					ModuleClass:       basetypes.ModuleStandardLibrary,
+					ResolutionState:   basetypes.ResolutionExternal,
+					DeclarationOrigin: basetypes.DeclarationSynthetic,
 					Meta: map[string]any{
 						basetypes.MetaEcosystem:      basetypes.LanguageGo,
 						basetypes.MetaPath:           basetypes.ModulePathStdlib,
@@ -278,14 +282,16 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			meta[basetypes.MetaReplacedPath] = pkg.Module.Path
 		}
 		moduleNode := &basetypes.Node{
-			ID:       moduleID,
-			Kind:     basetypes.KindModule,
-			Name:     shortModulePath(mod.Path),
-			PkgName:  mod.Path,
-			Language: basetypes.LanguageGo,
-			Version:  mod.Version,
-			Source:   basetypes.SourceDep,
-			Meta:     meta,
+			ID:                moduleID,
+			Kind:              basetypes.KindModule,
+			Name:              shortModulePath(mod.Path),
+			PkgName:           mod.Path,
+			Language:          basetypes.LanguageGo,
+			Version:           mod.Version,
+			ModuleClass:       basetypes.ModuleDependency,
+			ResolutionState:   basetypes.ResolutionExternal,
+			DeclarationOrigin: basetypes.DeclarationSynthetic,
+			Meta:              meta,
 		}
 		if err := e.g.AddNodeContext(e.ctx, moduleNode); err != nil {
 			return "", fmt.Errorf("add module node: %w", err)

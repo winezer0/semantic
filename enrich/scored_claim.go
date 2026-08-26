@@ -37,7 +37,7 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 		return nil
 	}
 	for _, edge := range edges {
-		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge.To, edge.Source) {
+		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge) {
 			continue
 		}
 		score, ok := scoreClaimCandidate(edge, spec, wantName)
@@ -130,11 +130,14 @@ func matchesAnyHint(target string, hints []string) bool {
 	return false
 }
 
-func isStubTarget(to, source string) bool {
-	if basetypes.IsUnresolvedTarget(to) {
+func isStubTarget(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	if basetypes.IsUnresolvedTarget(edge.To) {
 		return true
 	}
-	return basetypes.IsExternalSource(source)
+	return basetypes.IsExternalEdge(edge)
 }
 
 func trailingSymbolName(id string) string {

@@ -42,7 +42,7 @@ func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
-	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Line: 12})
+	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Line: 12})
 
 	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID: "main.c::main",

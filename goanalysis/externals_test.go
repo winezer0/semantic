@@ -94,7 +94,8 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, "Println", println.Name)
 	assert.Equal(t, "go", println.Language)
 	require.NotNil(t, println.Meta)
-	assert.Equal(t, basetypes.SourceStd, println.Source)
+	assert.Equal(t, basetypes.ModuleStandardLibrary, println.ModuleClass)
+	assert.Equal(t, basetypes.ResolutionExternal, println.ResolutionState)
 	assert.Equal(t, "stdlib", println.Meta[basetypes.MetaModuleKind])
 	assert.Equal(t, "fmt", println.Meta[basetypes.MetaImportPath])
 	assert.Equal(t, "go-typecheck", println.Meta[basetypes.MetaSemanticSource])
@@ -225,8 +226,9 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 	stubEdge := &basetypes.Edge{
 		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
-		Source:     basetypes.SourceStd,
-		SourceFile: "main.go", Line: 10,
+		TargetModuleClass: basetypes.ModuleStandardLibrary,
+		ResolutionState:   basetypes.ResolutionExternal,
+		SourceFile:        "main.go", Line: 10,
 		Origin: basetypes.OriginTextMatched,
 	}
 	g.AddEdge(stubEdge)
@@ -390,10 +392,10 @@ func TestIsCanonicalUnresolvedTarget(t *testing.T) {
 func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name   string
-		target string
-		source string
-		want   bool
+		name        string
+		target      string
+		moduleClass basetypes.ModuleClass
+		want        bool
 	}{
 		{
 			name: "canonical unresolved target is accepted",
@@ -418,16 +420,16 @@ func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
 			want:   false,
 		},
 		{
-			name:   "external source does not bypass canonical target validation",
-			target: "UNRS::*.Write",
-			source: basetypes.SourceDep,
-			want:   false,
+			name:        "external classification is a stub boundary",
+			target:      "UNRS::*.Write",
+			moduleClass: basetypes.ModuleDependency,
+			want:        true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, isStubTarget(tt.target, tt.source))
+			assert.Equal(t, tt.want, isStubTarget(&basetypes.Edge{To: tt.target, TargetModuleClass: tt.moduleClass}))
 		})
 	}
 }

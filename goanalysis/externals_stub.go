@@ -68,7 +68,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, importPath st
 		if expected != "" && edge.Kind != expected {
 			continue
 		}
-		if !isStubTarget(edge.To, edge.Source) {
+		if !isStubTarget(edge) {
 			continue
 		}
 		target := basetypes.ParseUnifiedNodeID(edge.To)
@@ -112,9 +112,9 @@ func isCanonicalUnresolvedTarget(target string) bool {
 	return basetypes.ParseUnifiedNodeID(target).Name != ""
 }
 
-// isStubTarget checks whether a target ID is a canonical unresolved target.
-func isStubTarget(to, _ string) bool {
-	return isCanonicalUnresolvedTarget(to)
+// isStubTarget checks whether an edge targets an unresolved or external symbol.
+func isStubTarget(edge *basetypes.Edge) bool {
+	return edge != nil && (isCanonicalUnresolvedTarget(edge.To) || basetypes.IsExternalEdge(edge))
 }
 
 // stubTargetTrailingNameMatches checks if the stub target's trailing name matches the given name.

@@ -132,13 +132,16 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 		nodeID = externalNode.ID
 		e.nodesAdded++
 		if err := e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
-			From:       nodeID,
-			To:         moduleID,
-			Kind:       basetypes.EdgeDependsOnModule,
-			Source:     packageSource(pkg),
-			SourceFile: externalFilePath(importPath),
-			Line:       0,
-			Origin:     basetypes.OriginLSPResolved,
+			From:               nodeID,
+			To:                 moduleID,
+			Kind:               basetypes.EdgeDependsOnModule,
+			TargetModuleClass:  packageModuleClass(pkg),
+			ResolutionState:    basetypes.ResolutionExternal,
+			TargetRelation:     basetypes.RelationExternalModule,
+			ResolutionEvidence: basetypes.EvidenceLSP,
+			SourceFile:         externalFilePath(importPath),
+			Line:               0,
+			Origin:             basetypes.OriginLSPResolved,
 			Meta: map[string]any{
 				basetypes.MetaSemanticSource: e.provider,
 			},
@@ -204,9 +207,11 @@ func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *
 	}
 	e.g.AddEdgeContext(e.ctx, &basetypes.Edge{
 		From: nodeID, To: moduleID, Kind: basetypes.EdgeDependsOnModule,
-		Source: packageSource(pkg), SourceFile: externalFilePath(importPath),
-		Origin: basetypes.OriginLSPResolved,
-		Meta:   map[string]any{basetypes.MetaSemanticSource: e.provider},
+		TargetModuleClass: packageModuleClass(pkg), ResolutionState: basetypes.ResolutionExternal,
+		TargetRelation: basetypes.RelationExternalModule, ResolutionEvidence: basetypes.EvidenceLSP,
+		SourceFile: externalFilePath(importPath),
+		Origin:     basetypes.OriginLSPResolved,
+		Meta:       map[string]any{basetypes.MetaSemanticSource: e.provider},
 	})
 	e.edgesAdded++
 	return nil

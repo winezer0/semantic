@@ -60,7 +60,7 @@ func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file stri
 // claimable 判断当前边是否允许重定向目标节点：
 // 未解析占位、外部依赖占位边可直接覆盖；已解析边仅当现有来源可信度低于AST等级时允许替换。
 func (a *applier) claimable(e *basetypes.Edge) bool {
-	if isStubTarget(e.To, e.Source) {
+	if isStubTarget(e) {
 		return true
 	}
 	return basetypes.OriginScore(effectiveOrigin(e)) < basetypes.OriginScore(basetypes.OriginASTResolved)
@@ -75,14 +75,14 @@ func effectiveOrigin(e *basetypes.Edge) string {
 }
 
 // isStubTarget 判断目标ID是否为占位节点：包含未解析标记、外部来源的均视为占位。
-func isStubTarget(to, source string) bool {
-	if basetypes.IsUnresolvedTarget(to) {
+func isStubTarget(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	if basetypes.IsUnresolvedTarget(edge.To) {
 		return true
 	}
-	if source != "" {
-		return source != basetypes.SourceLocal
-	}
-	return false
+	return basetypes.IsExternalEdge(edge)
 }
 
 // trailingNameMatches 检查目标 ID 的最后一个名称部分是否与 name 相等。
