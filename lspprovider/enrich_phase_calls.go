@@ -39,7 +39,7 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 	// D9: 能力检查 — 不支持 callHierarchy 的 LSP 直接跳过，由 Definition 兜底处理
 	if !p.Supports("textDocument/prepareCallHierarchy") {
 		if p.logger != nil {
-			p.logger.Debug("LSP does not support callHierarchy, skipping phase",
+			p.logger.DebugContext(ctx, "LSP does not support callHierarchy, skipping phase",
 				slog.String("provider", p.Name()))
 		}
 		return false, nil
@@ -121,7 +121,7 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		return fmt.Errorf("read call edges: %w", err)
 	}
 	if p.logger != nil {
-		p.logger.Debug("recordHierarchyCall",
+		p.logger.DebugContext(ctx, "recordHierarchyCall",
 			slog.String("from", from.Name),
 			slog.String("to", to.Name),
 			slog.Bool("asOutgoing", asOutgoing),

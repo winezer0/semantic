@@ -106,7 +106,7 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 		}
 	}
 	if p.logger != nil {
-		p.logger.Info("LSP enrich: hover phase complete",
+		p.logger.InfoContext(ctx, "LSP enrich: hover phase complete",
 			slog.Int("hover_ok", metrics.hoverOK),
 			slog.Int("hover_err", metrics.hoverErr),
 			slog.Int("type_empty", metrics.typeEmpty),

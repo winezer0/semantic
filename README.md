@@ -163,14 +163,13 @@ EnrichAll(graph, roots)
 package main
 
 import (
-    "go.uber.org/zap"
+    "log/slog"
     "github.com/winezer0/semantic/semmgr"
     "github.com/winezer0/parser/memstore"
 )
 
 func main() {
-    logger, _ := zap.NewDevelopment()
-    defer logger.Sync()
+    logger := slog.Default()
 
     // 1. 创建管理器（使用默认配置）
     mgr := semmgr.NewManager(semmgr.DefaultConfig(), logger)
@@ -185,17 +184,17 @@ func main() {
     // 4. 执行语义增强
     results, err := mgr.EnrichAll(g, roots)
     if err != nil {
-        logger.Fatal("语义增强失败", zap.Error(err))
+        logger.Error("semantic enrichment failed", slog.Any("error", err))
     }
 
     // 5. 查看结果
     for _, r := range results {
         logger.Info("增强完成",
-            zap.String("provider", r.Provider),
-            zap.Int("edges_added", r.EdgesAdded),
-            zap.Int("edges_confirmed", r.EdgesConfirmed),
-            zap.Int("nodes_enriched", r.NodesEnriched),
-            zap.Float64("coverage", r.CoveragePercent),
+            slog.String("provider", r.Provider),
+            slog.Int("edges_added", r.EdgesAdded),
+            slog.Int("edges_confirmed", r.EdgesConfirmed),
+            slog.Int("nodes_enriched", r.NodesEnriched),
+            slog.Float64("coverage", r.CoveragePercent),
         )
     }
 
@@ -229,11 +228,11 @@ mgr.RegisterBuiltinProviders()
 ```go
 import (
     "github.com/winezer0/semantic/goanalysis"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
 func main() {
-    logger, _ := zap.NewDevelopment()
+    logger := slog.Default()
 
     // Go 编译器级分析
     p := goanalysis.NewProvider(false, logger)

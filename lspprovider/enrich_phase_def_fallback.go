@@ -3,13 +3,12 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-	"strings"
-	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/semtypes"
+	"strings"
+	"sync"
 )
 
 // enrichPhaseDefinitionFallback 执行定义降级阶段：
@@ -19,9 +18,8 @@ import (
 // 从而提取 calls 和 extends 边。
 func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
 	if p.logger != nil {
-		p.logger.Sugar().Debugw("Definition fallback started", "provider", p.Name())
+		p.logger.DebugContext(ctx, "Definition fallback started", "provider", p.Name())
 	}
-
 	// 收集所有需要降级查询的未决边
 	var targets []enrichTarget
 	edges, err := g.AllEdgesContext(ctx)
@@ -44,11 +42,9 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 		}
 		targets = append(targets, enrichTarget{node: fromNode, edge: e})
 	}
-
 	if len(targets) == 0 {
 		return nil
 	}
-
 	// 并发执行 LSP 查询，图写入操作串行化
 	maxParallel := p.maxParallel
 	if maxParallel <= 0 {
@@ -58,53 +54,42 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	errCh := make(chan error, len(targets))
-
 	for _, t := range targets {
 		sem <- struct{}{}
 		wg.Add(1)
 		go func(t enrichTarget) {
 			defer func() { <-sem; wg.Done() }()
-
 			handle, err := p.AcquireDoc(absRoot, t.edge.SourceFile)
 			if err != nil {
 				return
 			}
 			src := p.GetSource(absRoot, t.edge.SourceFile)
-
 			// 提取符号名称
 			name := basetypes.UnresolvedName(t.edge.To)
 			if strings.HasPrefix(name, "*.") {
 				name = name[2:]
 			}
-
 			searchName := ExtractSymbolName(name)
-
 			col := identifierColumn(src, t.edge.Line, searchName, 0)
 			defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
 			_ = p.ReleaseDoc(handle)
-
 			if p.logger != nil {
-				p.logger.Sugar().Debugw("Definition fallback", "file", t.edge.SourceFile, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)
+				p.logger.DebugContext(ctx, "Definition fallback", "file", t.edge.SourceFile, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)
 			}
-
 			if err != nil || len(defs) == 0 {
 				return
 			}
-
 			// 映射定义位置到图节点（串行化写入）
 			mu.Lock()
 			defer mu.Unlock()
-
 			for _, def := range defs {
 				defNode := loc.matchLocation(absRoot, def)
 				if defNode == nil {
 					continue
 				}
-
 				// 找到目标节点，升级边
 				// 先删除旧的未决边（仅删除一次）
 				g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
-
 				// 添加新的精确边
 				existing, err := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
 				if err != nil {

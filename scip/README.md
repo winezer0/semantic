@@ -46,10 +46,10 @@ Provider.enrichFromIndex()
 ```go
 import (
     "github.com/winezer0/semantic/scip"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
-logger, _ := zap.NewDevelopment()
+logger := slog.Default()
 
 // 方式一：直接创建
 p := scip.NewProvider("scip-go", nil, []string{"go"}, 120, logger)

@@ -164,7 +164,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 	}
 	if p.definitionsOnly {
 		if p.logger != nil {
-			p.logger.Debug("scip: definitions-only fast path; skipping reference pass",
+			p.logger.DebugContext(ctx, "scip: definitions-only fast path; skipping reference pass",
 				slog.Int("symbols_covered", result.SymbolsCovered))
 		}
 		return result, nil

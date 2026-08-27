@@ -178,10 +178,10 @@ configs := goanalysis.DefaultConfigs()
 ```go
 import (
     "github.com/winezer0/semantic/semmgr"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
-logger, _ := zap.NewDevelopment()
+logger := slog.Default()
 mgr := semmgr.NewManager(semmgr.DefaultConfig(), logger)
 mgr.RegisterBuiltinProviders() // go-typecheck Provider 自动注册
 
@@ -193,10 +193,10 @@ results, err := mgr.EnrichAll(graph, roots)
 ```go
 import (
     "github.com/winezer0/semantic/goanalysis"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
-logger, _ := zap.NewDevelopment()
+logger := slog.Default()
 
 // 方式一：直接创建
 p := goanalysis.NewProvider(false, logger)

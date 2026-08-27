@@ -17,7 +17,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.Cont
 	// D9: 能力检查 — 不支持 typeHierarchy 的 LSP 直接跳过
 	if !p.Supports("textDocument/prepareTypeHierarchy") {
 		if p.logger != nil {
-			p.logger.Debug("LSP does not support typeHierarchy, skipping phase",
+			p.logger.DebugContext(ctx, "LSP does not support typeHierarchy, skipping phase",
 				slog.String("provider", p.Name()))
 		}
 		return nil

@@ -123,10 +123,10 @@ binder 维护作用域链，对变量绑定实施"轻度单赋值"：首次绑�
 import (
     "github.com/winezer0/semantic/tstypes"
     "github.com/winezer0/semantic/semmgr"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
-logger := zap.NewNop()
+logger := slog.Default()
 mgr := semmgr.NewManager(semmgr.DefaultConfig(), logger)
 
 // 方式一：通过 RegisterBuiltinProviders 自动注册（推荐）

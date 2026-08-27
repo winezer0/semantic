@@ -71,7 +71,7 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	res := p.newEnrichResult()
 	files := languageFiles(ctx, g, p.spec, repoPrefix, repoRoot)
 	if len(files) > 0 {
-		all := p.parseFiles(files)
+		all := p.parseFiles(ctx, files)
 		if err := p.enrichWithLock(ctx, g, all, res); err != nil {
 			return nil, err
 		}
@@ -115,7 +115,7 @@ func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repo
 }
 
 // parseFiles 启动有限工作池并发解析文件列表，收集全部fileFacts后返回
-func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
+func (p *Provider) parseFiles(ctx context.Context, files []fileRef) []*fileFacts {
 	workers := runtime.GOMAXPROCS(0)
 	if workers > 8 {
 		workers = 8
@@ -133,7 +133,7 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 			for ref := range jobs {
 				facts, err := analyzeFile(p.spec, ref)
 				if err != nil {
-					p.logger.Debug("tstypes: file parse failed",
+					p.logger.DebugContext(ctx, "tstypes: file parse failed",
 						slog.String("provider", p.Name()),
 						slog.String("file", ref.node.FilePath),
 						slog.Any("error", err))

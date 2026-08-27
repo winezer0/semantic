@@ -3,7 +3,6 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -20,9 +19,8 @@ import (
 // 如果 AST 阶段未生成 stub 边，则跳过（无从降级查询）。
 func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.ContextStore, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) error {
 	if p.logger != nil {
-		p.logger.Sugar().Debugw("Call definition fallback started", "provider", p.Name())
+		p.logger.DebugContext(ctx, "Call definition fallback started", "provider", p.Name())
 	}
-
 	// 收集所有需要降级查询的 calls 未决边
 	var targets []enrichTarget
 	edges, err := g.AllEdgesContext(ctx)
@@ -49,51 +47,42 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		}
 		targets = append(targets, enrichTarget{node: fromNode, edge: e})
 	}
-
 	if len(targets) == 0 {
 		if p.logger != nil {
-			p.logger.Debug("call definition fallback: no unresolved calls edges found")
+			p.logger.DebugContext(ctx, "call definition fallback: no unresolved calls edges found")
 		}
 		return nil
 	}
-
 	for _, t := range targets {
 		handle, err := p.AcquireDoc(absRoot, t.edge.SourceFile)
 		if err != nil {
 			continue
 		}
 		src := p.GetSource(absRoot, t.edge.SourceFile)
-
 		// 提取符号名称
 		name := basetypes.UnresolvedName(t.edge.To)
 		if len(name) > 0 && name[0] == '*' {
 			name = name[1:]
 		}
 		searchName := ExtractSymbolName(name)
-
 		col := identifierColumn(src, t.edge.Line, searchName, 0)
 		defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
 		_ = p.ReleaseDoc(handle)
-
 		if err != nil || len(defs) == 0 {
 			continue
 		}
-
 		// 映射定义位置到图节点，升级边
 		for _, def := range defs {
 			defNode := loc.matchLocation(absRoot, def)
 			if defNode == nil {
 				continue
 			}
-
 			// 跳过 interface 类型（接口声明本身不可被调用）
 			if defNode.Kind == basetypes.KindInterface {
 				continue
 			}
-
 			// 删除旧的未决边（仅删除一次）
 			g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
-
 			// 添加新的精确边
 			existing, err := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
 			if err != nil {
@@ -133,9 +122,8 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			// Continue checking remaining definitions instead of breaking on first match
 		}
 	}
-
 	if p.logger != nil {
-		p.logger.Sugar().Debugw("Call definition fallback finished",
+		p.logger.DebugContext(ctx, "Call definition fallback finished",
 			"provider", p.Name(),
 			"targets", len(targets),
 			"confirmed", result.EdgesConfirmed,

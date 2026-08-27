@@ -3,12 +3,11 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"time"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
+	"path/filepath"
+	"time"
 )
 
 // Enrich 核心语义增强入口，按阶段执行：hover → implementation → call hierarchy → type hierarchy → references。
@@ -20,7 +19,6 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 	if err := p.EnsureClient(absRoot); err != nil {
 		return nil, err
 	}
-
 	result := &semtypes.EnrichResult{Provider: p.Name()}
 	if len(p.languages) > 0 {
 		result.Language = p.languages[0]
@@ -30,24 +28,20 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 		return nil, fmt.Errorf("count enrichable symbols: %w", err)
 	}
 	started := time.Now()
-
 	loc, err := newNodeLocator(ctx, g, p.languages)
 	if err != nil {
 		return nil, fmt.Errorf("create node locator: %w", err)
 	}
 	metrics := &enrichMetrics{}
 	var callHierarchyOK bool // D7: 追踪 callHierarchy 是否产生有效结果
-
 	// 阶段 1: hover——为 enrichable 节点补充 semantic_type 元数据
 	if err := p.enrichPhaseHover(ctx, g, absRoot, metrics); err != nil {
 		return nil, fmt.Errorf("hover enrichment: %w", err)
 	}
-
 	// 阶段 2: 实现关系——为 interface 类型节点查询 implementations
 	if err := p.enrichPhaseImpl(ctx, g, loc, absRoot, result); err != nil {
 		return nil, fmt.Errorf("implementation enrichment: %w", err)
 	}
-
 	// 阶段 3: 调用层级——为 function/method 节点建立 calls 关系
 	// D7+D9: 如果 callHierarchy 不支持或返回空结果，触发 Definition 兜底
 	callHierarchyOK, err = p.enrichPhaseCallHierarchy(ctx, g, loc, absRoot, result)
@@ -60,17 +54,14 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 			return nil, fmt.Errorf("call definition fallback: %w", err)
 		}
 	}
-
 	// 阶段 4: 类型层级——为 type 节点建立 extends/implements 关系
 	if err := p.enrichPhaseTypeHierarchy(ctx, g, loc, absRoot, result); err != nil {
 		return nil, fmt.Errorf("type hierarchy enrichment: %w", err)
 	}
-
 	// 阶段 4.5: 定义降级——针对不支持 Hierarchy 的 LSP，通过 Definition 提取 calls/extends
 	if err := p.enrichPhaseDefinitionFallback(ctx, g, loc, absRoot, result); err != nil {
 		return nil, fmt.Errorf("definition fallback: %w", err)
 	}
-
 	// 阶段 5: 引用确认——对低置信边做 reference 确认
 	targets, err := p.collectEnrichTargets(ctx, g)
 	if err != nil {
@@ -79,7 +70,6 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 	if err := p.enrichPhaseReferences(ctx, g, loc, absRoot, targets, result); err != nil {
 		return nil, fmt.Errorf("reference enrichment: %w", err)
 	}
-
 	// Aggregate metrics from all phases
 	result.NodesEnriched = metrics.enriched
 	result.SymbolsCovered = metrics.enriched
@@ -87,9 +77,8 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 		result.CoveragePercent = float64(result.SymbolsCovered) / float64(result.SymbolsTotal) * 100
 	}
 	result.DurationMs = time.Since(started).Milliseconds()
-
 	if p.logger != nil {
-		p.logger.Sugar().Infow("lspprovider enrich finished",
+		p.logger.InfoContext(ctx, "lspprovider enrich finished",
 			"provider", p.Name(),
 			"duration_ms", result.DurationMs,
 			"edges_added", result.EdgesAdded,

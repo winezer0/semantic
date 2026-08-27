@@ -192,10 +192,10 @@ EnsureClient(workspaceRoot)
 ```go
 import (
     "github.com/winezer0/semantic/semmgr"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
-logger, _ := zap.NewDevelopment()
+logger := slog.Default()
 mgr := semmgr.NewManager(semmgr.DefaultConfig(), logger)
 mgr.RegisterBuiltinProviders() // 自动注册所有内置 LSP Provider
 
@@ -208,10 +208,10 @@ results, err := mgr.EnrichAll(graph, roots)
 import (
     "github.com/winezer0/semantic/lspprovider"
     "github.com/winezer0/semantic/semtypes"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
-logger, _ := zap.NewDevelopment()
+logger := slog.Default()
 
 // 方式一：直接创建
 p := lspprovider.NewProvider("gopls", []string{"serve"}, []string{"go"}, 10, logger)

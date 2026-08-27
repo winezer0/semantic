@@ -42,7 +42,7 @@ package semtypes
 
 import (
 	"context"
-	"go.uber.org/zap"
+	"log/slog"
 )
 
 // Preflight 定义了在 LSP Provider 启动前需要执行的预处理任务。
@@ -54,12 +54,12 @@ type Preflight interface {
 	// 返回值:
 	// - needed: 是否需要执行 Execute。例如，如果发现 target 目录已存在且是最新的，可以返回 false。
 	// - err: 如果环境严重缺失（如找不到必要的构建工具），返回 error 以中止后续流程。
-	Check(workspaceRoot string, logger *zap.Logger) (needed bool, err error)
+	Check(workspaceRoot string, logger *slog.Logger) (needed bool, err error)
 
 	// Execute 执行具体的预处理逻辑。
 	// ctx 用于控制超时和取消。
 	// 注意：Execute 内部应妥善处理非致命错误（如代码编译报错），通常这类错误不应返回 error 阻断 LSP 启动。
-	Execute(ctx context.Context, workspaceRoot string, logger *zap.Logger) error
+	Execute(ctx context.Context, workspaceRoot string, logger *slog.Logger) error
 }
 ```
 
@@ -99,7 +99,7 @@ type CargoCheckPreflight struct {}
 
 func (c *CargoCheckPreflight) Name() string { return "cargo-check" }
 
-func (c *CargoCheckPreflight) Check(workspaceRoot string, logger *zap.Logger) (bool, error) {
+func (c *CargoCheckPreflight) Check(workspaceRoot string, logger *slog.Logger) (bool, error) {
 	// 1. 检查是否为 Rust 项目
 	if _, err := os.Stat(filepath.Join(workspaceRoot, "Cargo.toml")); os.IsNotExist(err) {
 		logger.Debug("Cargo.toml not found, skipping cargo-check")
@@ -117,7 +117,7 @@ func (c *CargoCheckPreflight) Check(workspaceRoot string, logger *zap.Logger) (b
 	return true, nil
 }
 
-func (c *CargoCheckPreflight) Execute(ctx context.Context, workspaceRoot string, logger *zap.Logger) error {
+func (c *CargoCheckPreflight) Execute(ctx context.Context, workspaceRoot string, logger *slog.Logger) error {
 	logger.Info("running cargo check to prepare workspace metadata")
 
 	// 使用 --message-format=json 可以避免输出大量人类可读的颜色字符，方便后续可能的解析
@@ -130,9 +130,9 @@ func (c *CargoCheckPreflight) Execute(ctx context.Context, workspaceRoot string,
 		// 这种情况下，rust-analyzer 依然可以提供部分语义信息。
 		// 因此，我们记录警告，但**不返回 error**，允许 LSP 继续启动。
 		logger.Warn("cargo check finished with non-zero exit code (LSP will still start)",
-			zap.Error(err),
+			slog.Any("error", err),
 			// 截断输出以防日志过大
-			zap.ByteString("output_snippet", truncate(output, 512)))
+			slog.String("output_snippet", truncate(output, 512)))
 		return nil
 	}
 

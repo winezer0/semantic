@@ -32,7 +32,7 @@ func (m *Manager) EnrichAll(ctx context.Context, g memstore.ContextStore, roots 
 	// Iterate each language's optimal service and execute semantic enrichment.
 	for lang, provider := range langProviders {
 		if !provider.Available() {
-			m.logger.Debug("semantic provider unavailable, skipping",
+			m.logger.DebugContext(ctx, "semantic provider unavailable, skipping",
 				slog.String("provider", provider.Name()),
 				slog.String("language", lang),
 			)
@@ -86,14 +86,14 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 			return nil, fmt.Errorf("inspect repository language %q: %w", repoName, err)
 		}
 		if !hasLanguage {
-			m.logger.Debug("semantic enrichment skipped — no matching language files in repo",
+			m.logger.DebugContext(ctx, "semantic enrichment skipped — no matching language files in repo",
 				slog.String("provider", provider.Name()),
 				slog.String("language", lang),
 				slog.String("repo", repoName),
 			)
 			continue
 		}
-		m.logger.Info("semantic enrichment starting",
+		m.logger.InfoContext(ctx, "semantic enrichment starting",
 			slog.String("provider", provider.Name()),
 			slog.String("language", lang),
 			slog.String("repo", repoName),
@@ -111,7 +111,7 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 			result, err = provider.Enrich(ctx, g, repoRoot)
 		}
 		if err != nil {
-			m.logger.Warn("semantic enrichment failed",
+			m.logger.WarnContext(ctx, "semantic enrichment failed",
 				slog.String("provider", provider.Name()),
 				slog.String("language", lang),
 				slog.Any("error", err),
@@ -124,7 +124,7 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 			m.mu.Lock()
 			m.lastResults[provider.Name()] = result
 			m.mu.Unlock()
-			m.logger.Info("semantic enrichment complete",
+			m.logger.InfoContext(ctx, "semantic enrichment complete",
 				slog.String("provider", provider.Name()),
 				slog.String("language", lang),
 				slog.Int("confirmed", result.EdgesConfirmed),     // Number of confirmed trusted relationship edges.
@@ -175,7 +175,7 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 			}
 			res, err := p.EnrichFile(ctx, g, repoRoot, filePath)
 			if err != nil {
-				m.logger.Debug("supplemental incremental enrichment failed",
+				m.logger.DebugContext(ctx, "supplemental incremental enrichment failed",
 					slog.String("provider", p.Name()),
 					slog.String("file", filePath),
 					slog.Any("error", err),
