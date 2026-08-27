@@ -3,13 +3,12 @@ package lspprovider
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/semtypes"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
-
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
 )
 
 // ensureClient 确保 Provider 拥有一个存活的 LSP 客户端连接（公开入口，自动加锁）。
@@ -123,17 +122,15 @@ func (p *Provider) installClientHooks(client *lspclient.Client) {
 	})
 	client.OnNotification("client/registerCapability", func(_ string, params json.RawMessage) { p.applyRegistrations(params) })
 	client.OnNotification("client/unregisterCapability", func(_ string, params json.RawMessage) { p.applyUnregistrations(params) })
-
 	// 1. 处理服务端创建进度条的请求
 	client.OnRequest("window/workDoneProgress/create", func(_ string, params json.RawMessage) (any, *lspclient.JSONRPCError) {
-		p.logger.Debug("received window/workDoneProgress/create", zap.ByteString("params", params))
+		p.logger.Debug("received window/workDoneProgress/create", slog.String("params", string(params)))
 		// 必须返回 null 表示同意创建
 		return nil, nil
 	})
-
 	// 2. 处理进度通知
 	client.OnNotification("$/progress", func(_ string, params json.RawMessage) {
-		p.logger.Debug("received $/progress", zap.ByteString("params", params))
+		p.logger.Debug("received $/progress", slog.String("params", string(params)))
 		var payload struct {
 			Token string `json:"token"`
 			Value struct {
@@ -143,7 +140,6 @@ func (p *Provider) installClientHooks(client *lspclient.Client) {
 		if err := json.Unmarshal(params, &payload); err == nil {
 			p.progressMu.Lock()
 			defer p.progressMu.Unlock()
-
 			if payload.Value.Kind == "begin" {
 				p.activeProgress[payload.Token] = true
 			} else if payload.Value.Kind == "end" {
@@ -184,18 +180,15 @@ func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot stri
 	if err := client.Notify("initialized", struct{}{}); err != nil {
 		return fmt.Errorf("initialized: %w", err)
 	}
-
 	// 1. 强制延迟 (兜底机制)
 	if p.initDelay > 0 {
-		p.logger.Debug("waiting for init delay", zap.Duration("delay", p.initDelay))
+		p.logger.Debug("waiting for init delay", slog.Duration("delay", p.initDelay))
 		time.Sleep(p.initDelay)
 	}
-
 	// 2. 智能等待 (基于进度通知)
 	if err := p.WaitUntilReady(); err != nil {
-		p.logger.Warn("lsp server might not be fully ready", zap.Error(err))
+		p.logger.Warn("lsp server might not be fully ready", slog.Any("error", err))
 	}
-
 	if err := p.reopenCachedDocuments(client); err != nil {
 		return fmt.Errorf("reopen documents: %w", err)
 	}
@@ -207,7 +200,6 @@ func (p *Provider) WaitUntilReady() error {
 	if p.initTimeout <= 0 {
 		return nil
 	}
-
 	// 给服务端一个窗口期来发送第一个 "begin" 通知。
 	// 100ms 可能太短，rust-analyzer 解析 Cargo.toml 并决定启动 build.rs 可能需要更长时间。
 	// 我们暂时增加到 3 秒来观察，并循环检查。
@@ -221,19 +213,15 @@ func (p *Provider) WaitUntilReady() error {
 			break
 		}
 	}
-
 	p.progressMu.RLock()
 	isIndexing := len(p.activeProgress) > 0
 	p.progressMu.RUnlock()
-
 	if !isIndexing {
 		// 没有后台任务，直接就绪
 		p.logger.Debug("no active progress found after initial wait, returning ready")
 		return nil
 	}
-
-	p.logger.Debug("lsp server is indexing, waiting...", zap.Duration("timeout", p.initTimeout))
-
+	p.logger.Debug("lsp server is indexing, waiting...", slog.Duration("timeout", p.initTimeout))
 	// 有后台任务，开始阻塞等待，直到超时
 	done := make(chan struct{})
 	go func() {
@@ -244,7 +232,6 @@ func (p *Provider) WaitUntilReady() error {
 		}
 		close(done)
 	}()
-
 	select {
 	case <-done:
 		p.logger.Debug("lsp server indexing finished")

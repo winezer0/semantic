@@ -1,10 +1,10 @@
 package goanalysis
 
 import (
-	"os/exec"
-
+	"github.com/winezer0/semantic/internal/logging"
 	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
+	"log/slog"
+	"os/exec"
 )
 
 // DefaultConfigs returns default configuration entries for the go/types compiler-level Go Provider.
@@ -17,7 +17,7 @@ func DefaultConfigs() []semtypes.GoAnalysisProviderConfig {
 
 // NewProviderFromConfig creates a typecheck-only go/types Provider from a config entry.
 // Returns nil if disabled, unsupported, or the go binary is unavailable.
-func NewProviderFromConfig(cfg *semtypes.GoAnalysisProviderConfig, logger *zap.Logger) *Provider {
+func NewProviderFromConfig(cfg *semtypes.GoAnalysisProviderConfig, logger *slog.Logger) *Provider {
 	if !cfg.Enabled {
 		return nil
 	}
@@ -25,7 +25,7 @@ func NewProviderFromConfig(cfg *semtypes.GoAnalysisProviderConfig, logger *zap.L
 		return nil
 	}
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	p := NewProvider(false, logger)
 	if len(cfg.HealthCheck) > 0 {

@@ -3,13 +3,12 @@ package goanalysis
 import (
 	"fmt"
 	"go/token"
+	"golang.org/x/tools/go/packages"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"golang.org/x/tools/go/packages"
 )
 
 const (
@@ -45,7 +44,6 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 		// This matters when codeindex analyzes a fixture or checkout nested below the host project.
 		env = withEnvironmentValue(env, "GOWORK", "off")
 	}
-
 	cfg := &packages.Config{
 		Mode: packages.NeedName |
 			packages.NeedFiles |
@@ -60,7 +58,6 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 		Fset:  token.NewFileSet(),
 		Env:   env,
 	}
-
 	patterns, err := localPackagePatterns(dir)
 	if err != nil {
 		return packageLoadResult{strategy: strategy}, fmt.Errorf("discover local Go packages: %w", err)
@@ -71,7 +68,6 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 	if err != nil {
 		return loaded, fmt.Errorf("go package load using %s mode: %w", strategy, err)
 	}
-
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo != nil {
 			loaded.pkgs = append(loaded.pkgs, pkg)
@@ -107,7 +103,6 @@ func localPackagePatterns(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	patterns := make([]string, 0, len(directories))
 	for directory := range directories {
 		relative, err := filepath.Rel(root, directory)
@@ -126,7 +121,6 @@ func localPackagePatterns(root string) ([]string, error) {
 	sort.Strings(patterns)
 	return patterns, nil
 }
-
 func isIgnoredPackageDirectory(name string) bool {
 	return name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")
 }
@@ -135,7 +129,10 @@ func isIgnoredPackageDirectory(name string) bool {
 func hasModuleContext(dir string) bool {
 	current := filepath.Clean(dir)
 	for {
-		if fileExists(filepath.Join(current, "go.mod")) || fileExists(filepath.Join(current, "go.work")) {
+		if fileExists(filepath.Join(current, "go.mod")) {
+			return true
+		}
+		if os.Getenv("GOWORK") != "off" && fileExists(filepath.Join(current, "go.work")) {
 			return true
 		}
 		parent := filepath.Dir(current)

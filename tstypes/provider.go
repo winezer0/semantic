@@ -13,15 +13,15 @@ package tstypes
 
 import (
 	"context"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/internal/logging"
+	"github.com/winezer0/semantic/semtypes"
+	"github.com/winezer0/semantic/tstypes/langspec"
+	"log/slog"
 	"runtime"
 	"sync"
 	"time"
-
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/semtypes"
-	"github.com/winezer0/semantic/tstypes/langspec"
-	"go.uber.org/zap"
 )
 
 // Provider 基于LangSpec实现semantic.Provider语义分析接口
@@ -30,15 +30,15 @@ import (
 // 本服务仅生成AST可信度的关联边，编译器级别的高可信度边不会被本服务覆盖降级
 type Provider struct {
 	spec   *langspec.LangSpec
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // NewProvider 使用指定语言规则配置与日志器创建语义分析Provider实例；日志器为空时使用无日志空实现
-func NewProvider(spec *langspec.LangSpec, logger *zap.Logger) *Provider {
+func NewProvider(spec *langspec.LangSpec, logger *slog.Logger) *Provider {
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
-	return &Provider{spec: spec, logger: logger}
+	return &Provider{spec: spec, logger: logging.Normalize(logger)}
 }
 
 // Name 返回当前语义提供者唯一标识名称，对应LangSpec.ProviderName
@@ -69,7 +69,6 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
-
 	files := languageFiles(ctx, g, p.spec, repoPrefix, repoRoot)
 	if len(files) > 0 {
 		all := p.parseFiles(files)
@@ -77,7 +76,6 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 			return nil, err
 		}
 	}
-
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
 }
@@ -86,7 +84,6 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
-
 	var fileNode *basetypes.Node
 	nodes, _ := g.GetFileNodesContext(ctx, filePath)
 	for _, n := range nodes {
@@ -113,7 +110,6 @@ func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repo
 			return nil, err
 		}
 	}
-
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
 }
@@ -127,11 +123,9 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 	if workers > len(files) {
 		workers = len(files)
 	}
-
 	jobs := make(chan fileRef)
 	factsCh := make(chan *fileFacts, workers)
 	var wg sync.WaitGroup
-
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
@@ -140,9 +134,9 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 				facts, err := analyzeFile(p.spec, ref)
 				if err != nil {
 					p.logger.Debug("tstypes: file parse failed",
-						zap.String("provider", p.Name()),
-						zap.String("file", ref.node.FilePath),
-						zap.Error(err))
+						slog.String("provider", p.Name()),
+						slog.String("file", ref.node.FilePath),
+						slog.Any("error", err))
 					continue
 				}
 				if facts != nil {
@@ -151,7 +145,6 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 			}
 		}()
 	}
-
 	go func() {
 		for _, ref := range files {
 			jobs <- ref
@@ -160,7 +153,6 @@ func (p *Provider) parseFiles(files []fileRef) []*fileFacts {
 		wg.Wait()
 		close(factsCh)
 	}()
-
 	var all []*fileFacts
 	for facts := range factsCh {
 		all = append(all, facts)

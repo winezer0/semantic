@@ -2,13 +2,10 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/csharp"
-	"go.uber.org/zap"
+	"testing"
 )
 
 const csSvc = `namespace A {
@@ -33,7 +30,7 @@ func TestCSharp_DeclaredParamTypeResolvesCall(t *testing.T) {
 }
 `,
 	})
-	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
+	p := NewProvider(csharp.CSharpSpec(), nil)
 	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +68,6 @@ func TestCSharp_ConstructorInferenceResolvesCall(t *testing.T) {
             Svc s = new Svc();
             s.Run();
         }
-
         public void Inferred() {
             var s = new Svc();
             s.Stop();
@@ -80,7 +76,7 @@ func TestCSharp_ConstructorInferenceResolvesCall(t *testing.T) {
 }
 `,
 	})
-	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
+	p := NewProvider(csharp.CSharpSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -114,20 +110,18 @@ func TestCSharp_BaseListImplementsAndExtends(t *testing.T) {
 }
 `,
 	})
-	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
+	p := NewProvider(csharp.CSharpSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
 	iface := nodeByNameKind(t, g, "IGreeter", basetypes.KindInterface)
-
 	ee := edgeBetween(g, impl.ID, basetypes.EdgeExtends, svc.ID)
 	if ee == nil {
 		t.Fatalf("extends edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, ee, "csharp-types")
-
 	ie := edgeBetween(g, impl.ID, basetypes.EdgeImplements, iface.ID)
 	if ie == nil {
 		t.Fatalf("implements edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, impl.ID))
@@ -144,11 +138,9 @@ func TestCSharp_ThisFieldAndPropertyReceivers(t *testing.T) {
     public class App {
         private Svc worker;
         public Svc Backup { get; set; }
-
         public void Direct() {
             this.Helper();
         }
-
         public void Helper() {
             this.worker.Run();
             this.Backup.Stop();
@@ -157,7 +149,7 @@ func TestCSharp_ThisFieldAndPropertyReceivers(t *testing.T) {
 }
 `,
 	})
-	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
+	p := NewProvider(csharp.CSharpSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +167,6 @@ func TestCSharp_ThisFieldAndPropertyReceivers(t *testing.T) {
 		t.Fatalf("this.Backup.Stop() not resolved through property type; edges: %v", testgraph.OutEdges(context.Background(), g, helper.ID))
 	}
 }
-
 func TestCSharp_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
@@ -198,7 +189,7 @@ func TestCSharp_AmbiguousReceiverStaysUntouched(t *testing.T) {
 }
 `,
 	})
-	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
+	p := NewProvider(csharp.CSharpSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}

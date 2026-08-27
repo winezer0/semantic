@@ -2,19 +2,15 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/rust"
-	"go.uber.org/zap"
+	"testing"
 )
 
 const rustSvc = `pub struct Svc {
     count: u32,
 }
-
 impl Svc {
     pub fn run(&self) {}
     pub fn stop(&self) {}
@@ -26,13 +22,12 @@ func TestRust_DeclaredParamTypeResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
-
 pub fn handle(s: &Svc) {
     s.run();
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -65,19 +60,17 @@ func TestRust_ConstructorInferenceResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
-
 pub fn literal() {
     let s = Svc { count: 0 };
     s.run();
 }
-
 pub fn convention() {
     let s = Svc::new();
     s.stop();
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -100,14 +93,13 @@ func TestRust_ImportHintDisambiguates(t *testing.T) {
 		"src/engine.rs": rustSvc,
 		"src/legacy.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
-
 pub fn main() {
     let s = Svc::new();
     s.run();
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +108,6 @@ pub fn main() {
 		t.Fatalf("use-hinted call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
-
 func TestRust_ImplTraitImplementsSynthesis(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
@@ -125,17 +116,15 @@ func TestRust_ImplTraitImplementsSynthesis(t *testing.T) {
 }
 `,
 		"src/widget.rs": `use crate::greeter::Greeter;
-
 pub struct Widget {
     id: u32,
 }
-
 impl Greeter for Widget {
     fn greet(&self) {}
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -154,23 +143,20 @@ func TestRust_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
-
 pub struct App {
     worker: Svc,
 }
-
 impl App {
     pub fn direct(&self) {
         self.helper();
     }
-
     pub fn helper(&self) {
         self.worker.run();
     }
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -191,18 +177,16 @@ func TestRust_FunctionReturnTypePropagates(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/engine.rs": rustSvc,
 		"src/app.rs": `use crate::engine::Svc;
-
 pub fn build() -> Svc {
     Svc { count: 0 }
 }
-
 pub fn main() {
     let s = build();
     s.run();
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +196,6 @@ pub fn main() {
 		t.Fatalf("return-type-propagated call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
-
 func TestRust_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
@@ -220,14 +203,12 @@ func TestRust_AmbiguousReceiverStaysUntouched(t *testing.T) {
 		"src/alt.rs": `pub struct Alt {
     id: u32,
 }
-
 impl Alt {
     pub fn run(&self) {}
 }
 `,
 		"src/app.rs": `use crate::alt::Alt;
 use crate::engine::Svc;
-
 pub fn main() {
     let mut s = Svc::new();
     s = Alt::new();
@@ -235,7 +216,7 @@ pub fn main() {
 }
 `,
 	})
-	p := NewProvider(rust.RustSpec(), zap.NewNop())
+	p := NewProvider(rust.RustSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}

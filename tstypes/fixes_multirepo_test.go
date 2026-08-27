@@ -2,17 +2,15 @@ package tstypes
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/java"
-	"go.uber.org/zap"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
 )
 
 // indexRepoInto extracts every file under one repo root and adds the
@@ -78,7 +76,6 @@ func prefixNodesEdges(prefix string, nodes []*basetypes.Node, edges []*basetypes
 func TestEnrich_MultiRepoPathCollisionDoesNotContaminate(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
-
 	// Both repos define pkg/Svc.java + pkg/App.java at the SAME relative
 	// paths, but with different method names. Repo A's App calls a.run();
 	// repo B's App calls b.go(). If file selection leaked across repos,
@@ -116,8 +113,7 @@ public class App {
 	}
 	rootA := indexRepoInto(t, g, "repoA", repoA)
 	rootB := indexRepoInto(t, g, "repoB", repoB)
-
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	resA, err := p.EnrichRepo(context.Background(), g, "repoA", rootA)
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +131,6 @@ public class App {
 		t.Fatal(err)
 	}
 	t.Logf("repoB enrich: edges_added=%d edges_confirmed=%d", resB.EdgesAdded, resB.EdgesConfirmed)
-
 	// Repo A's main must call repoA Svc.run, and nothing in repo A may
 	// point at a repoB target.
 	mainA := testgraph.NodesByName(context.Background(), g, "main")
@@ -168,7 +163,6 @@ public class App {
 			t.Fatalf("repo A edge leaked into repo B target: %s -> %s", e.From, e.To)
 		}
 	}
-
 	// Repo B's main must call repoB Svc.go, and nothing in repo B may
 	// point at a repoA target.
 	mainB := testgraph.NodesByName(context.Background(), g, "main")
@@ -201,6 +195,5 @@ public class App {
 			t.Fatalf("repo B edge leaked into repo A target: %s -> %s", e.From, e.To)
 		}
 	}
-
 	_ = rootB
 }

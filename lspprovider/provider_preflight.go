@@ -2,12 +2,11 @@ package lspprovider
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"go.uber.org/zap"
 )
 
 // runPreflights 按顺序执行 Provider 配置声明的启动前预检任务。
@@ -62,7 +61,7 @@ func (p *Provider) runCargoCheckPreflight(workspaceRoot string) error {
 		return fmt.Errorf("cargo-check preflight: %w: %s", err, trimmed)
 	}
 	if p != nil && p.logger != nil {
-		p.logger.Debug("preflight completed", zap.String("name", "cargo-check"), zap.String("workspace_root", workspaceRoot))
+		p.logger.Debug("preflight completed", slog.String("name", "cargo-check"), slog.String("workspace_root", workspaceRoot))
 	}
 	return nil
 }

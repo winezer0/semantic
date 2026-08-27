@@ -1,12 +1,10 @@
 package lspcheck
 
 import (
+	"github.com/winezer0/semantic/semtypes"
 	"os"
 	"testing"
 	"time"
-
-	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
 )
 
 func TestCheckTimeout_LSPHandshake_LocalBinary(t *testing.T) {
@@ -16,12 +14,11 @@ func TestCheckTimeout_LSPHandshake_LocalBinary(t *testing.T) {
 	}
 	binary := "gopls"
 	spec := &semtypes.LSPHealthCheckSpec{WorkspaceRoot: t.TempDir()}
-	err := CheckTimeout(binary, nil, nil, spec, zap.NewNop(), time.Second)
+	err := CheckTimeout(binary, nil, nil, spec, nil, time.Second)
 	if err != nil {
 		t.Skipf("local lsp binary %q unavailable or failed to initialize: %v", binary, err)
 	}
 }
-
 func TestCheckTimeout_OmniSharp_LSPHandshake(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -37,12 +34,11 @@ func TestCheckTimeout_OmniSharp_LSPHandshake(t *testing.T) {
 	// Must pass --no-msbuild, otherwise omnisharp will try MSBuild project resolution in an empty directory leading to hang.
 	// Production configuration is in lspprovider.DefaultCsharpLSPServers.
 	spec := &semtypes.LSPHealthCheckSpec{WorkspaceRoot: dir}
-	err = CheckTimeout(binary, []string{"-lsp", "--no-msbuild"}, nil, spec, zap.NewNop(), 15*time.Second)
+	err = CheckTimeout(binary, []string{"-lsp", "--no-msbuild"}, nil, spec, nil, 15*time.Second)
 	if err != nil {
 		t.Skipf("omnisharp lsp handshake failed (binary may not be installed): %v", err)
 	}
 }
-
 func TestCheckTimeout_Phpactor_LSPHandshake(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -56,12 +52,11 @@ func TestCheckTimeout_Phpactor_LSPHandshake(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	spec := &semtypes.LSPHealthCheckSpec{WorkspaceRoot: dir}
-	err = CheckTimeout(binary, []string{"language-server"}, nil, spec, zap.NewNop(), 10*time.Second)
+	err = CheckTimeout(binary, []string{"language-server"}, nil, spec, nil, 10*time.Second)
 	if err != nil {
 		t.Skipf("phpactor lsp handshake failed (binary may not be installed): %v", err)
 	}
 }
-
 func TestCheckTimeout_Intelephense_LSPHandshake(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -69,7 +64,7 @@ func TestCheckTimeout_Intelephense_LSPHandshake(t *testing.T) {
 	}
 	binary := "intelephense"
 	spec := &semtypes.LSPHealthCheckSpec{WorkspaceRoot: t.TempDir()}
-	err := CheckTimeout(binary, []string{"--stdio"}, nil, spec, zap.NewNop(), 10*time.Second)
+	err := CheckTimeout(binary, []string{"--stdio"}, nil, spec, nil, 10*time.Second)
 	if err != nil {
 		t.Skipf("intelephense lsp handshake failed (binary may not be installed): %v", err)
 	}

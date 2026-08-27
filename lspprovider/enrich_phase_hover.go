@@ -3,14 +3,13 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-	"strings"
-	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/lspclient"
-	"go.uber.org/zap"
+	"log/slog"
+	"strings"
+	"sync"
 )
 
 // enrichPhaseHover 执行悬停阶段：为 enrichable 节点补充 semantic_type 元数据。
@@ -31,37 +30,30 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 	if len(fileList) == 0 {
 		return nil
 	}
-
 	fileSem := make(chan struct{}, p.maxParallel)
 	hoverSem := make(chan struct{}, p.maxParallel)
 	var wg sync.WaitGroup
-
 	var diagMu sync.Mutex
 	var firstHoverValue, firstHoverError, firstNodeName, firstNodeFile string
 	stampedNodes := make([]*basetypes.Node, 0, len(nodes))
-
 	for _, ft := range fileList {
 		wg.Add(1)
 		fileSem <- struct{}{}
 		go func(ft *fileTargets) {
 			defer func() { <-fileSem; wg.Done() }()
-
 			handle, err := p.AcquireDoc(absRoot, ft.rel)
 			if err != nil {
 				return
 			}
 			defer func() { _ = p.ReleaseDoc(handle) }()
-
 			var nodeWg sync.WaitGroup
 			for _, n := range ft.nodes {
 				nodeWg.Add(1)
 				hoverSem <- struct{}{}
 				go func(n *basetypes.Node) {
 					defer func() { <-hoverSem; nodeWg.Done() }()
-
 					src := p.GetSource(absRoot, n.FilePath)
 					col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
-
 					params := lspclient.HoverParams{
 						TextDocumentPositionParams: lspclient.TextDocumentPositionParams{
 							TextDocument: lspclient.TextDocumentIdentifier{URI: handle.URI},
@@ -81,7 +73,6 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 						diagMu.Unlock()
 						return
 					}
-
 					typeInfo := extractTypeFromHover(hoverResult.Contents.Value)
 					diagMu.Lock()
 					metrics.hoverOK++
@@ -114,17 +105,16 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 			return fmt.Errorf("persist hover metadata: %w", err)
 		}
 	}
-
 	if p.logger != nil {
 		p.logger.Info("LSP enrich: hover phase complete",
-			zap.Int("hover_ok", metrics.hoverOK),
-			zap.Int("hover_err", metrics.hoverErr),
-			zap.Int("type_empty", metrics.typeEmpty),
-			zap.Int("enriched", metrics.enriched),
-			zap.String("first_hover_value", firstHoverValue),
-			zap.String("first_hover_error", firstHoverError),
-			zap.String("first_node_name", firstNodeName),
-			zap.String("first_node_file", firstNodeFile),
+			slog.Int("hover_ok", metrics.hoverOK),
+			slog.Int("hover_err", metrics.hoverErr),
+			slog.Int("type_empty", metrics.typeEmpty),
+			slog.Int("enriched", metrics.enriched),
+			slog.String("first_hover_value", firstHoverValue),
+			slog.String("first_hover_error", firstHoverError),
+			slog.String("first_node_name", firstNodeName),
+			slog.String("first_node_file", firstNodeFile),
 		)
 	}
 	return nil

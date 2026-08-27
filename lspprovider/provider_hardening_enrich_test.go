@@ -5,6 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
+	graph_memory "github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/lspclient"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,18 +17,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/parser/basetypes"
-	graph_memory "github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/lspclient"
-	"go.uber.org/zap"
 )
 
 // ---------------------------------------------------------------------------
 // 并发 fake 服务器，用于并发边界测试
 // ---------------------------------------------------------------------------
-
 // concurrentFakeServer 支持并发分发请求的 fake 服务器。
 type concurrentFakeServer struct {
 	*fakeLSPServer
@@ -115,7 +112,7 @@ func providerWithConcurrentFakeServer(t *testing.T, server *concurrentFakeServer
 	t.Helper()
 	c, serverIn, serverOut, cleanup := newPipedClient(t)
 	go server.runConcurrent(serverIn, serverOut)
-	p := NewProvider("fake-lsp", nil, languages, maxParallel, zap.NewNop())
+	p := NewProvider("fake-lsp", nil, languages, maxParallel, nil)
 	p.client = c
 	return p, cleanup
 }
@@ -123,7 +120,6 @@ func providerWithConcurrentFakeServer(t *testing.T, server *concurrentFakeServer
 // =========================================================================
 // 并发边界测试
 // =========================================================================
-
 // TestLSPProvider_EnrichConcurrencyBounded 验证 Enrich 阶段存在并发 hover 执行。
 // enrichPhaseHover 使用文件级 + hover 级双信号量，均限制为 maxParallel，
 // 因此单文件多节点场景峰值 ≤ maxParallel+1（1 个文件 goroutine + 最多 maxParallel 个 hover goroutine）。
@@ -143,17 +139,14 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 		})
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, "main.go"), []byte(sb.String()), 0o644))
-
 	server := newConcurrentFakeServer()
 	server.handle("textDocument/hover", func(params json.RawMessage) (any, *lspclient.JSONRPCError) {
 		time.Sleep(5 * time.Millisecond) // 保持槽位以观察并发重叠
 		return map[string]any{"contents": map[string]any{"kind": "plaintext", "value": "func F()"}}, nil
 	})
-
 	const maxParallel = 4
 	p, cleanup := providerWithConcurrentFakeServer(t, server, []string{"go"}, maxParallel)
 	defer cleanup()
-
 	done := make(chan error, 1)
 	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
@@ -162,7 +155,6 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-
 	peak := int(server.peak.Load())
 	// 文件信号量 + hover 信号量，单文件场景下峰值 ≤ maxParallel + 1
 	require.LessOrEqual(t, peak, maxParallel+1,
@@ -173,7 +165,6 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 // =========================================================================
 // 文档生命周期测试
 // =========================================================================
-
 // TestLSPProvider_DocClosedEvenOnHoverError 验证 hover 失败时 didOpen/didClose 仍配对。
 // 注意：Enrich 包含多个阶段（hover、call hierarchy 等），每个阶段独立管理文档生命周期，
 // 因此同一文件会在多个阶段中被分别打开/关闭。
@@ -194,15 +185,12 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 			FilePath: fn, StartLine: 3, EndLine: 3, Language: "go",
 		})
 	}
-
 	server := newConcurrentFakeServer()
 	server.handle("textDocument/hover", func(params json.RawMessage) (any, *lspclient.JSONRPCError) {
 		return nil, &lspclient.JSONRPCError{Code: -32603, Message: "internal error"}
 	})
-
 	p, cleanup := providerWithConcurrentFakeServer(t, server, []string{"go"}, 4)
 	defer cleanup()
-
 	done := make(chan error, 1)
 	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
@@ -211,7 +199,6 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-
 	// 验证 didOpen 和 didClose 配对
 	notifs := server.notifications()
 	openCount, closeCount := 0, 0
@@ -248,17 +235,14 @@ func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
 			FilePath: fn, StartLine: 3, EndLine: 3, Language: "go",
 		})
 	}
-
 	server := newConcurrentFakeServer()
 	server.handle("textDocument/hover", func(params json.RawMessage) (any, *lspclient.JSONRPCError) {
 		time.Sleep(2 * time.Millisecond)
 		return map[string]any{"contents": map[string]any{"kind": "plaintext", "value": "func F()"}}, nil
 	})
-
 	const maxParallel = 5
 	p, cleanup := providerWithConcurrentFakeServer(t, server, []string{"go"}, maxParallel)
 	defer cleanup()
-
 	done := make(chan error, 1)
 	go func() { _, err := p.Enrich(context.Background(), g, repoRoot); done <- err }()
 	select {
@@ -267,7 +251,6 @@ func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-
 	notifs := server.notifications()
 	openCount, closeCount := 0, 0
 	for _, n := range notifs {

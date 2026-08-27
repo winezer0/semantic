@@ -3,14 +3,13 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
+	"log/slog"
 )
 
 // enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 关系。
@@ -19,7 +18,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(ctx context.Context, g memstore.Cont
 	if !p.Supports("textDocument/prepareTypeHierarchy") {
 		if p.logger != nil {
 			p.logger.Debug("LSP does not support typeHierarchy, skipping phase",
-				zap.String("provider", p.Name()))
+				slog.String("provider", p.Name()))
 		}
 		return nil
 	}

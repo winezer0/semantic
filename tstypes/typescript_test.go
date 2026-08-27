@@ -2,19 +2,15 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/typescript"
-	"go.uber.org/zap"
+	"testing"
 )
 
 const tsSvc = `export class Svc {
   run(): void {
   }
-
   stop(): void {
   }
 }
@@ -25,7 +21,6 @@ func TestTypeScript_DeclaredTypeResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
-
 export class App {
   handle(s: Svc): void {
     s.run();
@@ -33,7 +28,7 @@ export class App {
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -45,20 +40,18 @@ export class App {
 	}
 	assertASTProvenance(t, e, "typescript-types")
 }
-
 func TestTypeScript_ConstructorInferenceResolvesCall(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
-
 export function main(): void {
   const s = new Svc();
   s.run();
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -76,14 +69,13 @@ func TestTypeScript_ImportHintDisambiguates(t *testing.T) {
 		"src/svc.ts":   tsSvc,
 		"other/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
-
 export function main(): void {
   const s = new Svc();
   s.run();
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +84,6 @@ export function main(): void {
 		t.Fatalf("import-hinted call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
-
 func TestTypeScript_ImplementsAndExtendsSynthesis(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
@@ -103,14 +94,13 @@ func TestTypeScript_ImplementsAndExtendsSynthesis(t *testing.T) {
 `,
 		"src/impl.ts": `import { Greeter } from "./iface";
 import { Svc } from "./svc";
-
 export class Impl extends Svc implements Greeter {
   greet(): void {
   }
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -135,21 +125,18 @@ func TestTypeScript_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"src/svc.ts": tsSvc,
 		"src/app.ts": `import { Svc } from "./svc";
-
 export class App {
   private worker: Svc = new Svc();
-
   direct(): void {
     this.helper();
   }
-
   helper(): void {
     this.worker.run();
   }
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -174,14 +161,13 @@ func TestTypeScript_JavaScriptConstructorInference(t *testing.T) {
 }
 `,
 		"src/app.js": `import { Svc } from "./svc";
-
 export function main() {
   const s = new Svc();
   s.run();
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +177,6 @@ export function main() {
 		t.Fatalf("JS constructor-inferred call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
-
 func TestTypeScript_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
@@ -203,7 +188,6 @@ func TestTypeScript_AmbiguousReceiverStaysUntouched(t *testing.T) {
 `,
 		"src/app.ts": `import { Alt } from "./alt";
 import { Svc } from "./svc";
-
 export function main(): void {
   let s = new Svc();
   s = new Alt();
@@ -211,7 +195,7 @@ export function main(): void {
 }
 `,
 	})
-	p := NewProvider(typescript.TypeScriptSpec(), zap.NewNop())
+	p := NewProvider(typescript.TypeScriptSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}

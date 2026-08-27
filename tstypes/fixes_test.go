@@ -2,14 +2,11 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/csharp"
 	"github.com/winezer0/semantic/tstypes/lang/java"
-	"go.uber.org/zap"
+	"testing"
 )
 
 // 当声明的超类型边必须改变 KIND 时（C# 基类列表向解析为接口的桩发出 `extends`），
@@ -29,12 +26,10 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	})
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
 	greeter := nodeByNameKind(t, g, "Greeter", basetypes.KindInterface)
-
-	p := NewProvider(csharp.CSharpSpec(), zap.NewNop())
+	p := NewProvider(csharp.CSharpSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
-
 	// Exactly one supertype edge from Impl, and it is implements→Greeter.
 	var supers []*basetypes.Edge
 	for _, e := range testgraph.OutEdges(context.Background(), g, impl.ID) {
@@ -48,14 +43,12 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	if supers[0].Kind != basetypes.EdgeImplements || supers[0].To != greeter.ID {
 		t.Fatalf("supertype edge = %s -> %s, want implements -> %s", supers[0].Kind, supers[0].To, greeter.ID)
 	}
-
 	// The original stub target's inEdges bucket must hold no leftover
 	// reference to the (now-retargeted) edge. The in-place kind flip left
 	// one behind because removeEdgeFromBucket was handed the post-flip key.
 	if stale := testgraph.InEdges(context.Background(), g, "UNRS::Greeter"); len(stale) != 0 {
 		t.Fatalf("stub UNRS::Greeter retains %d stale in-edge(s): %v", len(stale), stale)
 	}
-
 	// The resolved interface must carry exactly the one implements in-edge.
 	implCount := 0
 	for _, e := range testgraph.InEdges(context.Background(), g, greeter.ID) {
@@ -66,7 +59,6 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	if implCount != 1 {
 		t.Fatalf("Greeter has %d implements in-edges, want 1", implCount)
 	}
-
 }
 
 // 一个驳斥所有仓库内候选项的导入提示意味着真正目标是图中不包含的外部/标准库依赖。
@@ -78,26 +70,22 @@ func TestJava_ImportHintRefutingAllCandidatesResolvesNothing(t *testing.T) {
 	// at org/slf4j, which the repo-local a/Logger.java does not satisfy.
 	g, dir := buildFixture(t, map[string]string{
 		"a/Logger.java": `package a;
-
 public class Logger {
     public void info() {}
 }
 `,
 		"b/App.java": `package b;
-
 import org.slf4j.Logger;
-
 public class App {
     public void run() {
         Logger log = makeLogger();
         log.info();
     }
-
     private Logger makeLogger() { return null; }
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -116,9 +104,7 @@ func TestConfirmAST_DoesNotDowngradeCompilerConfirmedEdge(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
-
 import a.Svc;
-
 public class App {
     public void handle(Svc s) {
         s.run();
@@ -128,7 +114,6 @@ public class App {
 	})
 	caller := nodeByNameKind(t, g, "handle", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "run", basetypes.KindMethod)
-
 	// Semantic providers must persist the authoritative Origin explicitly;
 	// semantic_source remains provider provenance only.
 	g.AddEdge(&basetypes.Edge{
@@ -140,7 +125,6 @@ public class App {
 		Origin:     basetypes.OriginLSPResolved,
 		Meta:       map[string]any{basetypes.MetaSemanticSource: "java-lsp"},
 	})
-
 	a := newApplier(context.Background(), g, java.JavaSpec(), "java-types")
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
@@ -155,6 +139,5 @@ public class App {
 	if e.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
 		t.Fatalf("semantic_source clobbered to %v, want java-lsp", e.Meta[basetypes.MetaSemanticSource])
 	}
-
 	_ = dir
 }

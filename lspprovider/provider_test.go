@@ -5,6 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
+	graph_memory "github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/testgraph"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,13 +18,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/parser/basetypes"
-	graph_memory "github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/testgraph"
-	"go.uber.org/zap"
 )
 
 // 测试用的 fake LSP 服务器，模拟语言服务器行为。
@@ -144,7 +142,7 @@ func providerWithFakeServer(t *testing.T, server *fakeLSPServer, languages []str
 	t.Helper()
 	c, serverIn, serverOut, cleanup := newPipedClient(t)
 	go server.run(serverIn, serverOut)
-	p := NewProvider("fake-lsp", nil, languages, 0, zap.NewNop())
+	p := NewProvider("fake-lsp", nil, languages, 0, nil)
 	p.client = c
 	return p, cleanup
 }
@@ -154,7 +152,7 @@ func newPipedClient(t *testing.T) (client *lspclient.Client, serverIn *bufio.Rea
 	t.Helper()
 	clientStdinR, clientStdinW := io.Pipe()
 	clientStdoutR, clientStdoutW := io.Pipe()
-	c := lspclient.NewClientFromPipes(clientStdinW, bufio.NewReader(clientStdoutR), zap.NewNop())
+	c := lspclient.NewClientFromPipes(clientStdinW, bufio.NewReader(clientStdoutR), nil)
 	cleanup = func() {
 		_ = clientStdinW.Close()
 		_ = clientStdoutW.Close()
@@ -242,7 +240,6 @@ func TestLSPProvider_Supports_StaticCaps(t *testing.T) {
 	})
 	p, cleanup := providerWithFakeServer(t, server, []string{"go"})
 	defer cleanup()
-
 	// 模拟 caps
 	p.capsMu.Lock()
 	p.caps.DefinitionProvider = true
@@ -250,7 +247,6 @@ func TestLSPProvider_Supports_StaticCaps(t *testing.T) {
 	p.caps.HoverProvider = true
 	p.caps.ImplementationProvider = true
 	p.capsMu.Unlock()
-
 	require.True(t, p.Supports("textDocument/definition"))
 	require.True(t, p.Supports("textDocument/references"))
 	require.True(t, p.Supports("textDocument/hover"))
@@ -264,7 +260,7 @@ func TestLSPProvider_Supports_StaticCaps(t *testing.T) {
 // TestLSPProvider_Supports_NilCaps 验证空能力检测全部返回 false。
 func TestLSPProvider_Supports_NilCaps(t *testing.T) {
 	t.Parallel()
-	p := NewProvider("nil-lsp", nil, []string{"go"}, 0, zap.NewNop())
+	p := NewProvider("nil-lsp", nil, []string{"go"}, 0, nil)
 	for _, method := range []string{"textDocument/definition", "textDocument/references", "textDocument/hover", "textDocument/implementation", "textDocument/codeAction", "workspace/executeCommand", "callHierarchy", "typeHierarchy"} {
 		require.False(t, p.Supports(method), "nil caps 时 %s 应为 false", method)
 	}

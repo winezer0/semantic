@@ -2,28 +2,21 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/java"
-	"go.uber.org/zap"
+	"testing"
 )
 
 const javaSvc = `package a;
-
 public class Svc {
     public void run() {
     }
-
     public void stop() {
     }
 }
 `
-
 const javaIface = `package a;
-
 public interface Greeter {
     void greet();
 }
@@ -34,9 +27,7 @@ func TestJava_DeclaredParamTypeResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
-
 import a.Svc;
-
 public class App {
     public void handle(Svc s) {
         s.run();
@@ -44,7 +35,7 @@ public class App {
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -60,15 +51,12 @@ public class App {
 		t.Errorf("result reported no edge work: %+v", res)
 	}
 }
-
 func TestJava_ConstructorInferenceResolvesCall(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
-
 import a.Svc;
-
 public class App {
     public void main() {
         Svc s = new Svc();
@@ -77,7 +65,7 @@ public class App {
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -94,16 +82,13 @@ func TestJava_ImportHintDisambiguatesCrossFile(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"other/Svc.java": `package other;
-
 public class Svc {
     public void run() {
     }
 }
 `,
 		"b/App.java": `package b;
-
 import a.Svc;
-
 public class App {
     public void main() {
         Svc s = new Svc();
@@ -112,7 +97,7 @@ public class App {
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -123,37 +108,32 @@ public class App {
 		t.Fatalf("import-hinted call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
-
 func TestJava_ImplementsAndExtendsSynthesis(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java":     javaSvc,
 		"a/Greeter.java": javaIface,
 		"b/Impl.java": `package b;
-
 import a.Greeter;
 import a.Svc;
-
 public class Impl extends Svc implements Greeter {
     public void greet() {
     }
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	impl := nodeByNameKind(t, g, "Impl", basetypes.KindType)
 	iface := nodeByNameKind(t, g, "Greeter", basetypes.KindInterface)
 	svc := nodeByNameKind(t, g, "Svc", basetypes.KindType)
-
 	ie := edgeBetween(g, impl.ID, basetypes.EdgeImplements, iface.ID)
 	if ie == nil {
 		t.Fatalf("implements edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, impl.ID))
 	}
 	assertASTProvenance(t, ie, "java-types")
-
 	ee := edgeBetween(g, impl.ID, basetypes.EdgeExtends, svc.ID)
 	if ee == nil {
 		t.Fatalf("extends edge missing; edges: %v", testgraph.OutEdges(context.Background(), g, impl.ID))
@@ -167,16 +147,12 @@ func TestJava_InheritedMethodResolvesThroughExtends(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/Sub.java": `package b;
-
 import a.Svc;
-
 public class Sub extends Svc {
 }
 `,
 		"c/App.java": `package c;
-
 import b.Sub;
-
 public class App {
     public void main() {
         Sub s = new Sub();
@@ -185,7 +161,7 @@ public class App {
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -202,23 +178,19 @@ func TestJava_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
-
 import a.Svc;
-
 public class App {
     private Svc worker;
-
     public void direct() {
         this.helper();
     }
-
     public void helper() {
         this.worker.run();
     }
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -239,17 +211,14 @@ func TestJava_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"a/Alt.java": `package a;
-
 public class Alt {
     public void run() {
     }
 }
 `,
 		"b/App.java": `package b;
-
 import a.Alt;
 import a.Svc;
-
 public class App {
     public void main() {
         Object s;
@@ -260,22 +229,19 @@ public class App {
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindMethod)
 	assertUntouched(t, g, caller.ID, "run", "java-types")
 }
-
 func TestJava_EnrichFileScopesToOneFile(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"a/Svc.java": javaSvc,
 		"b/App.java": `package b;
-
 import a.Svc;
-
 public class App {
     public void main() {
         Svc s = new Svc();
@@ -284,9 +250,7 @@ public class App {
 }
 `,
 		"c/Other.java": `package c;
-
 import a.Svc;
-
 public class Other {
     public void go() {
         Svc s = new Svc();
@@ -295,7 +259,7 @@ public class Other {
 }
 `,
 	})
-	p := NewProvider(java.JavaSpec(), zap.NewNop())
+	p := NewProvider(java.JavaSpec(), nil)
 	if _, err := p.EnrichFile(context.Background(), g, dir, "b/App.java"); err != nil {
 		t.Fatal(err)
 	}

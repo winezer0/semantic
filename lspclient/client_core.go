@@ -4,14 +4,14 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"github.com/winezer0/semantic/internal/logging"
 	"io"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"go.uber.org/zap"
 )
 
 // NotificationHandler defines a handler for server notifications.
@@ -27,7 +27,7 @@ type Client struct {
 	stdout      *bufio.Reader
 	reqID       atomic.Int64
 	pending     sync.Map
-	logger      *zap.Logger
+	logger      *slog.Logger
 	done        chan struct{}
 	mu          sync.Mutex
 	shutting    bool       // Client is shutting down.
@@ -39,27 +39,23 @@ type Client struct {
 	reqMap      map[string]RequestHandler
 	CallTimeout time.Duration // Timeout per Call; 0 means no timeout (default 30s).
 }
-
 type jsonRPCRequest struct {
 	JSONRPC string `json:"jsonrpc"`
 	ID      int64  `json:"id"`
 	Method  string `json:"method"`
 	Params  any    `json:"params,omitempty"`
 }
-
 type jsonRPCResponse struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      int64           `json:"id"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *JSONRPCError   `json:"error,omitempty"`
 }
-
 type jsonRPCNotification struct {
 	JSONRPC string `json:"jsonrpc"`
 	Method  string `json:"method"`
 	Params  any    `json:"params,omitempty"`
 }
-
 type JSONRPCError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
@@ -71,37 +67,37 @@ func (e *JSONRPCError) Error() string {
 }
 
 // NewClient creates an LSP client via subprocess.
-func NewClient(command string, args, env []string, workspaceRoot string, logger *zap.Logger) (*Client, error) {
+func NewClient(command string, args, env []string, workspaceRoot string, logger *slog.Logger) (*Client, error) {
 	return NewClientWithTransport(&SpawnTransport{Command: command, Args: args, Env: env, WorkspaceRoot: workspaceRoot}, logger)
 }
 
 // NewClientWithTransport creates a client instance with the specified transport layer.
-func NewClientWithTransport(t Transport, logger *zap.Logger) (*Client, error) {
+func NewClientWithTransport(t Transport, logger *slog.Logger) (*Client, error) {
 	stdin, stdout, err := t.Start()
 	if err != nil {
 		return nil, err
 	}
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	return newClient(t, stdin, bufio.NewReader(stdout), logger), nil
 }
 
 // NewClientFromPipes creates a client instance from given stdin writer and stdout reader, used for testing.
-func NewClientFromPipes(stdin io.WriteCloser, stdout *bufio.Reader, logger *zap.Logger) *Client {
+func NewClientFromPipes(stdin io.WriteCloser, stdout *bufio.Reader, logger *slog.Logger) *Client {
 	return newClient(nil, stdin, stdout, logger)
 }
 
 // newClient is the common constructor for creating and starting a Client.
-func newClient(t Transport, stdin io.WriteCloser, stdout *bufio.Reader, logger *zap.Logger) *Client {
+func newClient(t Transport, stdin io.WriteCloser, stdout *bufio.Reader, logger *slog.Logger) *Client {
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	c := &Client{
 		transport:   t,
 		stdin:       stdin,
 		stdout:      stdout,
-		logger:      logger,
+		logger:      logging.Normalize(logger),
 		done:        make(chan struct{}),
 		notifMap:    make(map[string]NotificationHandler),
 		reqMap:      make(map[string]RequestHandler),
@@ -177,24 +173,20 @@ func (c *Client) Shutdown() error {
 	c.shutting = true
 	sendsShutdown := c.transport != nil && c.transport.SendsShutdown()
 	c.mu.Unlock()
-
 	if sendsShutdown {
 		// 1. Send shutdown request and wait for response.
 		// Note: We use Call here, which blocks waiting for the server's response.
 		// If the server crashes while handling shutdown, Call may return an error, but we still proceed to send exit.
 		err := c.Call("shutdown", nil, nil)
 		if err != nil {
-			c.logger.Warn("LSP shutdown request failed", zap.Error(err))
+			c.logger.Warn("LSP shutdown request failed", slog.Any("error", err))
 		}
-
 		// 2. Send exit notification.
 		_ = c.Notify("exit", nil)
-
 		// 3. Give the process a short buffer time to clean up and exit on its own.
 		// Many LSP servers (e.g. pyright) need some time to release resources after receiving exit.
 		time.Sleep(100 * time.Millisecond)
 	}
-
 	c.mu.Lock()
 	if !c.closed {
 		c.closed = true
@@ -203,7 +195,6 @@ func (c *Client) Shutdown() error {
 		_ = c.stdin.Close()
 	}
 	c.mu.Unlock()
-
 	if c.transport == nil {
 		return nil
 	}
@@ -218,7 +209,6 @@ func (c *Client) send(msg any) error {
 	if err != nil {
 		return err
 	}
-
 	// Quick connection state check.
 	c.mu.Lock()
 	if c.closed {
@@ -226,7 +216,6 @@ func (c *Client) send(msg any) error {
 		return fmt.Errorf("client is closed")
 	}
 	c.mu.Unlock()
-
 	// Frame write serialization (independent lock, not blocked inside the closed lock).
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
@@ -241,7 +230,7 @@ func (c *Client) send(msg any) error {
 func (c *Client) readResponses() {
 	defer func() {
 		if r := recover(); r != nil {
-			c.logger.Warn("readResponses recovered from panic", zap.Any("recover", r))
+			c.logger.Warn("readResponses recovered from panic", slog.Any("recover", r))
 		}
 		select {
 		case <-c.done:
@@ -274,7 +263,7 @@ func (c *Client) readResponses() {
 				n, err := strconv.Atoi(value)
 				if err != nil {
 					c.logger.Warn("invalid Content-Length header, skipping message",
-						zap.String("value", value), zap.Error(err))
+						slog.String("value", value), slog.Any("error", err))
 					contentLength = -1
 					break
 				}

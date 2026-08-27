@@ -2,19 +2,15 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/python"
-	"go.uber.org/zap"
+	"testing"
 )
 
 const pySvc = `class Svc:
     def run(self):
         pass
-
     def stop(self):
         pass
 `
@@ -24,13 +20,11 @@ func TestPython_AnnotatedParamResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/main.py": `from app.svc import Svc
-
-
 def handle(s: Svc):
     s.run()
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -49,14 +43,12 @@ func TestPython_ConstructorInferenceResolvesCall(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/main.py": `from app.svc import Svc
-
-
 def main():
     s = Svc()
     s.run()
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -75,35 +67,30 @@ func TestPython_CapitalizedFactoryDoesNotGround(t *testing.T) {
     return object()
 `,
 		"app/main.py": `from app.util import Build
-
-
 def main():
     s = Build()
     s.run()
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
 	caller := nodeByNameKind(t, g, "main", basetypes.KindFunction)
 	assertUntouched(t, g, caller.ID, "run", "python-types")
 }
-
 func TestPython_ImportHintDisambiguates(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py":   pySvc,
 		"other/svc.py": pySvc,
 		"app/main.py": `from app.svc import Svc
-
-
 def main():
     s = Svc()
     s.run()
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -113,20 +100,17 @@ def main():
 		t.Fatalf("import-hinted call not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, caller.ID))
 	}
 }
-
 func TestPython_BaseClassExtendsSynthesis(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/sub.py": `from app.svc import Svc
-
-
 class Sub(Svc):
     def extra(self):
         pass
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -145,20 +129,16 @@ func TestPython_SelfAndFieldReceivers(t *testing.T) {
 	g, dir := buildFixture(t, map[string]string{
 		"app/svc.py": pySvc,
 		"app/app.py": `from app.svc import Svc
-
-
 class App:
     def __init__(self):
         self.worker = Svc()
-
     def direct(self):
         self.helper()
-
     def helper(self):
         self.worker.run()
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +152,6 @@ class App:
 		t.Fatalf("self.worker.run() not resolved; edges: %v", testgraph.OutEdges(context.Background(), g, helper.ID))
 	}
 }
-
 func TestPython_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	t.Parallel()
 	g, dir := buildFixture(t, map[string]string{
@@ -183,15 +162,13 @@ func TestPython_AmbiguousReceiverStaysUntouched(t *testing.T) {
 `,
 		"app/main.py": `from app.alt import Alt
 from app.svc import Svc
-
-
 def main():
     s = Svc()
     s = Alt()
     s.run()
 `,
 	})
-	p := NewProvider(python.PythonSpec(), zap.NewNop())
+	p := NewProvider(python.PythonSpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}

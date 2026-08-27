@@ -1,6 +1,7 @@
 package tstypes
 
 import (
+	"github.com/winezer0/semantic/internal/logging"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes/lang/csharp"
 	"github.com/winezer0/semantic/tstypes/lang/dart"
@@ -13,7 +14,7 @@ import (
 	"github.com/winezer0/semantic/tstypes/lang/swift"
 	"github.com/winezer0/semantic/tstypes/lang/typescript"
 	"github.com/winezer0/semantic/tstypes/langspec"
-	"go.uber.org/zap"
+	"log/slog"
 )
 
 // nameToSpec 将配置中的服务名称映射到对应的LangSpec实例。
@@ -33,7 +34,7 @@ var nameToSpec = map[string]*langspec.LangSpec{
 
 // NewProviderFromConfig 根据配置项创建进程内类型解析Provider。
 // 若配置 disabled 或名称无对应 LangSpec，返回 nil。
-func NewProviderFromConfig(cfg *semtypes.TSTypesProviderConfig, logger *zap.Logger) *Provider {
+func NewProviderFromConfig(cfg *semtypes.TSTypesProviderConfig, logger *slog.Logger) *Provider {
 	if !cfg.Enabled {
 		return nil
 	}
@@ -42,14 +43,14 @@ func NewProviderFromConfig(cfg *semtypes.TSTypesProviderConfig, logger *zap.Logg
 		return nil
 	}
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
-	return &Provider{spec: spec, logger: logger}
+	return &Provider{spec: spec, logger: logging.Normalize(logger)}
 }
 
 // DefaultProviders 构造全部支持语言的进程内类型解析Provider列表，服务启动时自动注册
 // 可通过配置项 semantic.providers 下对应名称的 enabled:false 关闭指定语言解析器
-func DefaultProviders(logger *zap.Logger) []*Provider {
+func DefaultProviders(logger *slog.Logger) []*Provider {
 	return []*Provider{
 		NewProvider(java.JavaSpec(), logger),
 		NewProvider(python.PythonSpec(), logger),

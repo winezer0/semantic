@@ -11,6 +11,11 @@
 - LSP test expected-edge checks now use requireLSPEdge so provider-specific incomplete output skips instead of failing the package; non-LSP assertEdge behavior remains unchanged.
 - 2026-08-13: Go package loading disables an unrelated ambient `go.work` when the analyzed repository root has its own `go.mod`. This keeps nested fixtures and standalone checkouts in local module mode while preserving workspace mode for roots that are themselves governed by `go.work`.
 
+## 2026-08-27: 统一运行时日志
+
+- Provider、LSP client、resolver、SCIP、TSTypes 与 Manager 的公共日志边界统一为 `*slog.Logger`；nil logger 使用 no-op Handler。
+- semantic 不再直接依赖 zap 日志 API，结构化字段统一使用标准库 `slog.Attr`。
+
 ## 2026-08-27：结构化解析分类消费迁移
 
 - enrich、SCIP、Go analysis 与 TypeScript 类型增强已直接写入模块归属、解析状态、声明来源和边界分类。

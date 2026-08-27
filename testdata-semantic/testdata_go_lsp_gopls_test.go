@@ -2,17 +2,16 @@ package testsemmgr
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"testing"
-
+	"log/slog"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/testgraph"
-	"go.uber.org/zap"
+	"os"
+	"path/filepath"
+	"testing"
 )
 
 func TestDataGoLSP(t *testing.T) {
@@ -22,20 +21,16 @@ func TestDataGoLSP(t *testing.T) {
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
 	absRoot := easyFixtureRoot("go")
-	logger := zap.NewNop()
-
+	var logger *slog.Logger
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}
 	mgr := semmgr.NewManager(cfg, logger)
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
-
 	assertLSPProviderReady(t, mgr, "go", absRoot)
-
 	nodes, edges := parseDir(t, repoRoot, "go")
 	t.Logf("Parsed: %d nodes, %d edges", len(nodes), len(edges))
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(testgraph.AllEdges(context.Background(), g))
-
 	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
 	if err != nil {
 		t.Fatalf("EnrichAll: %v", err)
@@ -43,25 +38,20 @@ func TestDataGoLSP(t *testing.T) {
 	if len(results) == 0 {
 		t.Skip("LSP returned no results")
 	}
-
 	after := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
-
 	// Print SemanticUpgrades.
 	for _, r := range results {
 		t.Logf("PROVIDER: %s semantic_upgrades=%d confirmed=%d added=%d",
 			r.Provider, r.SemanticUpgrades, r.EdgesConfirmed, r.EdgesAdded)
 	}
-
 	t.Logf("gopls: added=%d removed=%d upgraded=%d",
 		len(diff.Added), len(diff.Removed), len(diff.Updated))
-
 	// Output detailed edge info.
 	outDir := filepath.Join(repoRoot, "testdata-semantic-results", "go", "lsp")
 	os.MkdirAll(outDir, 0755)
 	writeArtifacts(t, outDir, before, after, diff, summary)
-
 	// ID-format-agnostic assertions.
 	requireLSPEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/interface_impl.go", FromKind: basetypes.KindType,
@@ -74,7 +64,6 @@ func TestDataGoLSP(t *testing.T) {
 		Kind: basetypes.EdgeImplements,
 	})
 }
-
 func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge, diff EdgeJSONDiff, summary []EdgeKindSummary) {
 	writeJSON(t, outDir, "go-lsp-before.edges.json", before)
 	writeJSON(t, outDir, "go-lsp-after.edges.json", after)
@@ -82,7 +71,6 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 	writeJSON(t, outDir, "go-lsp-removed.edges.json", diff.Removed)
 	writeJSON(t, outDir, "go-lsp-upgraded.edges.json", diff.Updated)
 	writeJSON(t, outDir, "go-lsp-summary.json", summary)
-
 	// Output removed edges details.
 	var removed []map[string]interface{}
 	for _, e := range diff.Removed {

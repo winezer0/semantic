@@ -2,16 +2,14 @@ package testsemmgr
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
+	"log/slog"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
+	"github.com/winezer0/semantic/testgraph"
+	"os"
+	"path/filepath"
+	"testing"
 )
 
 // TestDataGoSCIP tests scip-go using the centralized Go fixture.
@@ -25,14 +23,11 @@ func TestDataGoSCIP(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(tmpDir)
-
 	srcDir := easyFixtureRoot("go")
 	copyDirContents(t, srcDir, tmpDir)
-
 	nodes, edges := parseDir(t, "..", "go")
 	g := newStore(nodes, edges)
-
-	logger := zap.NewNop()
+	var logger *slog.Logger
 	cfg := semtypes.Config{
 		Enabled: true,
 		SCIP: []semtypes.SCIPProviderConfig{
@@ -48,7 +43,6 @@ func TestDataGoSCIP(t *testing.T) {
 	mgr := semmgr.NewManager(cfg, logger)
 	mgr.RegisterBuiltinProviders()
 	t.Cleanup(func() { mgr.Close() })
-
 	results, enrichErr := mgr.EnrichAll(context.Background(), g, map[string]string{"": tmpDir})
 	if enrichErr != nil {
 		t.Logf("EnrichAll error: %v", enrichErr)
@@ -56,7 +50,6 @@ func TestDataGoSCIP(t *testing.T) {
 	if len(results) == 0 {
 		t.Skip("scip-go returned no results")
 	}
-
 	// Copy SCIP index to output directory for analysis.
 	outputDir := filepath.Join("..", "reports", "go", "scip")
 	os.MkdirAll(outputDir, 0755)
@@ -68,17 +61,14 @@ func TestDataGoSCIP(t *testing.T) {
 			t.Logf("SCIP index saved to: %s", filepath.Join(outputDir, "scip-index.scip"))
 		}
 	}
-
 	// Output statistics.
 	t.Logf("=== Go SCIP ===")
 	for _, r := range results {
 		t.Logf("  provider=%s confirmed=%d added=%d refuted=%d enriched=%d coverage=%.1f%%",
 			r.Provider, r.EdgesConfirmed, r.EdgesAdded, r.EdgesRefuted, r.NodesEnriched, r.CoveragePercent)
 	}
-
 	// Print added/confirmed edges.
 	t.Logf(" === Added/Confirmed edges ===")
-
 	// Count edges by kind.
 	edgeKinds := make(map[basetypes.EdgeKind]int)
 	for _, e := range testgraph.AllEdges(context.Background(), g) {
@@ -87,10 +77,8 @@ func TestDataGoSCIP(t *testing.T) {
 	for kind, count := range edgeKinds {
 		t.Logf("  kind=%s count=%d", kind, count)
 	}
-
 	t.Logf("  total nodes: %d, total edges: %d", len(testgraph.AllNodes(context.Background(), g)), len(testgraph.AllEdges(context.Background(), g)))
 }
-
 func copyDirContents(t *testing.T, src, dst string) {
 	t.Helper()
 	entries, err := os.ReadDir(src)

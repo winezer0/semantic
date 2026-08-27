@@ -2,14 +2,11 @@ package tstypes
 
 import (
 	"context"
-	"testing"
-
-	"github.com/winezer0/semantic/testgraph"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/testgraph"
 	"github.com/winezer0/semantic/tstypes/lang/ruby"
-	"go.uber.org/zap"
+	"testing"
 )
 
 func skipIfRubyMissing(t *testing.T) {
@@ -24,7 +21,6 @@ func skipIfRubyMissing(t *testing.T) {
 const rubySvc = `class Svc
   def run
   end
-
   def stop
   end
 end
@@ -44,7 +40,7 @@ func TestRuby_ConstructorInferenceResolvesCrossFile(t *testing.T) {
 end
 `,
 	})
-	p := NewProvider(ruby.RubySpec(), zap.NewNop())
+	p := NewProvider(ruby.RubySpec(), nil)
 	res, err := p.Enrich(context.Background(), g, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -71,18 +67,16 @@ func TestRuby_SelfAndIvarReceivers(t *testing.T) {
   def initialize
     @worker = Svc.new
   end
-
   def direct
     self.helper
   end
-
   def helper
     @worker.run
   end
 end
 `,
 	})
-	p := NewProvider(ruby.RubySpec(), zap.NewNop())
+	p := NewProvider(ruby.RubySpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +90,6 @@ end
 		t.Fatalf("@worker.run not resolved through ivar type; edges: %v", testgraph.OutEdges(context.Background(), g, helper.ID))
 	}
 }
-
 func TestRuby_SuperclassExtendsSynthesis(t *testing.T) {
 	t.Parallel()
 	skipIfRubyMissing(t)
@@ -108,7 +101,7 @@ func TestRuby_SuperclassExtendsSynthesis(t *testing.T) {
 end
 `,
 	})
-	p := NewProvider(ruby.RubySpec(), zap.NewNop())
+	p := NewProvider(ruby.RubySpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -133,13 +126,12 @@ end
 `,
 		"lib/impl.rb": `class Impl
   include Greeter
-
   def extra
   end
 end
 `,
 	})
-	p := NewProvider(ruby.RubySpec(), zap.NewNop())
+	p := NewProvider(ruby.RubySpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +143,6 @@ end
 	}
 	assertASTProvenance(t, e, "ruby-types")
 }
-
 func TestRuby_AmbiguousReceiverStaysUntouched(t *testing.T) {
 	t.Parallel()
 	skipIfRubyMissing(t)
@@ -171,7 +162,7 @@ end
 end
 `,
 	})
-	p := NewProvider(ruby.RubySpec(), zap.NewNop())
+	p := NewProvider(ruby.RubySpec(), nil)
 	if _, err := p.Enrich(context.Background(), g, dir); err != nil {
 		t.Fatal(err)
 	}

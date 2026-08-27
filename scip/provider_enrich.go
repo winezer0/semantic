@@ -3,12 +3,6 @@ package scip
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
-	"time"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
@@ -16,24 +10,26 @@ import (
 	"github.com/winezer0/semantic/scipstrategy"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/symbolmap"
-	"go.uber.org/zap"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
 )
 
 // Enrich fully processes a repository: runs SCIP index generation, parses the index file, and writes semantic data to the graph store.
 func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
-
 	indexFile, err := p.runIndexer(repoRoot)
 	if err != nil {
 		return nil, fmt.Errorf("scip indexer failed: %w", err)
 	}
 	defer func() { _ = os.Remove(indexFile) }()
-
 	index, err := scipclient.ParseSCIPFile(indexFile)
 	if err != nil {
 		return nil, fmt.Errorf("scip parse failed: %w", err)
 	}
-
 	result, err := p.enrichFromIndex(ctx, g, index, repoRoot)
 	if err != nil {
 		return nil, fmt.Errorf("enrich from SCIP index: %w", err)
@@ -41,7 +37,6 @@ func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot
 	result.Provider = p.Name()
 	result.Language = p.languages[0]
 	result.DurationMs = time.Since(start).Milliseconds()
-
 	return result, nil
 }
 
@@ -56,20 +51,15 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-
 	outputPath := filepath.Join(tmpDir, "index.scip")
-
 	args := make([]string, len(p.args))
 	copy(args, p.args)
 	args = append(args, "--output", outputPath)
-
 	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
 	defer cancel()
-
 	cmd := exec.CommandContext(ctx, p.command, args...)
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "SCIP_OUTPUT="+outputPath)
-
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		_ = os.RemoveAll(tmpDir)
@@ -78,7 +68,6 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 		}
 		return "", fmt.Errorf("%s failed: %w\noutput: %s", p.command, err, string(output))
 	}
-
 	if _, err := os.Stat(outputPath); os.IsNotExist(err) {
 		alternatives := []string{
 			filepath.Join(repoRoot, "index.scip"),
@@ -97,7 +86,6 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 		_ = os.RemoveAll(tmpDir)
 		return "", fmt.Errorf("scip output not found at %s", outputPath)
 	}
-
 	return outputPath, nil
 }
 
@@ -112,7 +100,6 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 	indexerName := p.Name()
 	lang := p.languages[0]
 	st := scipstrategy.Resolve(indexerName, lang)
-
 	// Phase 1: Iterate over all definition symbols (internal + external), build a [SCIP symbol → graph node ID] mapping table.
 	for _, doc := range index.Documents {
 		relPath := normalizeSCIPPath(doc.RelativePath, scipPathPrefix)
@@ -157,7 +144,6 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			}
 		}
 	}
-
 	nodes, err := g.AllNodesContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read graph nodes: %w", err)
@@ -176,15 +162,13 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 	if result.SymbolsTotal > 0 {
 		result.CoveragePercent = float64(result.SymbolsCovered) / float64(result.SymbolsTotal) * 100
 	}
-
 	if p.definitionsOnly {
 		if p.logger != nil {
 			p.logger.Debug("scip: definitions-only fast path; skipping reference pass",
-				zap.Int("symbols_covered", result.SymbolsCovered))
+				slog.Int("symbols_covered", result.SymbolsCovered))
 		}
 		return result, nil
 	}
-
 	// Phase 2: Process all symbol references, create/confirm code reference relationship edges.
 	for _, doc := range index.Documents {
 		relPath := normalizeSCIPPath(doc.RelativePath, scipPathPrefix)
@@ -200,7 +184,6 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if occ.IsDefinition() && !occ.IsCall() && !occ.IsReference() && !occ.IsImplementation() {
 				continue
 			}
-
 			refLine := occ.StartLine()
 			refNode, err := findContainingNode(ctx, g, relPath, refLine)
 			if err != nil {
@@ -263,7 +246,6 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			result.EdgesAdded++
 		}
 	}
-
 	// Phase 3: Process SCIP interface implementation relationships, generate implements edges.
 	// Iterate over relationships of both internal and external symbols.
 	processRelationships := func(symbol string, rels []scipclient.SCIPRelationship) error {
@@ -315,11 +297,9 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			return nil, err
 		}
 	}
-
 	if err := p.detectImplementsFallback(ctx, g, result); err != nil {
 		return nil, fmt.Errorf("detect interface implementations: %w", err)
 	}
-
 	// Phase 4: Extract type information from SCIP symbol documentation, enrich node metadata.
 	// Collect all modified nodes and batch-write them to storage at the end.
 	var stampedNodes []*basetypes.Node
@@ -351,7 +331,6 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			return nil, fmt.Errorf("persist SCIP metadata: %w", err)
 		}
 	}
-
 	return result, nil
 }
 
@@ -376,7 +355,6 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 	if len(interfaceMethods) == 0 {
 		return nil
 	}
-
 	// Collect methods implemented by each type.
 	typeMethods := make(map[string][]string)
 	for _, n := range nodes {
@@ -390,7 +368,6 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 			}
 		}
 	}
-
 	// Detect implementation relationships: type methods cover all interface methods.
 	for ifaceID, ifaceMethods := range interfaceMethods {
 		for typeID, tMethods := range typeMethods {

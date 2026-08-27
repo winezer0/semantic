@@ -3,14 +3,13 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
+	"log/slog"
 )
 
 // enrichPhaseCallHierarchy 执行调用层级查询阶段：遍历 function/method 节点，升级 stub calls 并补充缺失的 calls 边。
@@ -41,11 +40,10 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 	if !p.Supports("textDocument/prepareCallHierarchy") {
 		if p.logger != nil {
 			p.logger.Debug("LSP does not support callHierarchy, skipping phase",
-				zap.String("provider", p.Name()))
+				slog.String("provider", p.Name()))
 		}
 		return false, nil
 	}
-
 	edgesBefore := result.EdgesConfirmed + result.EdgesAdded
 	nodes, err := g.AllNodesContext(ctx)
 	if err != nil {
@@ -124,10 +122,10 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	}
 	if p.logger != nil {
 		p.logger.Debug("recordHierarchyCall",
-			zap.String("from", from.Name),
-			zap.String("to", to.Name),
-			zap.Bool("asOutgoing", asOutgoing),
-			zap.Int("fromOutEdges", len(outEdges)),
+			slog.String("from", from.Name),
+			slog.String("to", to.Name),
+			slog.Bool("asOutgoing", asOutgoing),
+			slog.Int("fromOutEdges", len(outEdges)),
 		)
 	}
 	// 解析策略层，为认领提供 ExpectedKinds 等 hint
@@ -148,7 +146,6 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		}
 		return nil
 	}
-
 	// 缺陷修复: 精确 ID 匹配失败后,尝试按 name 语义匹配 UNRS stub
 	// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
 	// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
@@ -172,7 +169,6 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 			return nil
 		}
 	}
-
 	// 使用策略层构建带 hint 的认领参数（先按行号+名称，再按精确名称）
 	spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
 		FromNode: from,

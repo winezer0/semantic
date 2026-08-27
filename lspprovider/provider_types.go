@@ -2,17 +2,17 @@ package lspprovider
 
 import (
 	"fmt"
+	"github.com/winezer0/semantic/health"
+	"github.com/winezer0/semantic/health/cmdcheck"
+	"github.com/winezer0/semantic/internal/logging"
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/semtypes"
+	"log/slog"
 	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/winezer0/semantic/health"
-	"github.com/winezer0/semantic/health/cmdcheck"
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
 )
 
 const (
@@ -28,7 +28,7 @@ type Provider struct {
 	workspaceFolders []string                                           // 额外的工作区目录列表
 	languages        []string                                           // 该 Provider 支持的语言列表 (如 ["go"], ["rust"])
 	maxParallel      int                                                // 允许的最大并发请求数
-	logger           *zap.Logger                                        // 日志记录器
+	logger           *slog.Logger                                       // 日志记录器
 	spec             *semtypes.LSPProviderConfig                        // 该 Provider 的原始配置信息
 	client           *lspclient.Client                                  // 底层的 LSP JSON-RPC 客户端实例
 	sourceCache      map[string][]byte                                  // 文件源码缓存，避免重复读取磁盘
@@ -54,7 +54,6 @@ type Provider struct {
 	healthChecks     []semtypes.HealthCheckSpec                         // 健康检查配置列表
 	initDelay        time.Duration                                      // 发送 initialized 通知后的强制等待时间 (兜底机制)
 	initTimeout      time.Duration                                      // 等待 LSP 服务端后台任务完成的最大超时时间
-
 	// 以下三个字段用于实现基于 LSP `$/progress` 通知的智能等待机制。
 	// 添加原因：像 rust-analyzer、jdtls 这样的重量级 LSP 在启动后需要在后台进行耗时的索引或构建。
 	// 如果我们在它们索引完成前发送查询请求，会得到空结果。
@@ -63,7 +62,6 @@ type Provider struct {
 	progressMu     sync.RWMutex    // 保护 activeProgress 状态的读写锁
 	activeProgress map[string]bool // 记录当前正在运行的后台任务 Token (收到 begin 时添加，收到 end 时删除)
 	readyCond      *sync.Cond      // 条件变量，用于在所有后台任务完成 (activeProgress 为空) 时唤醒等待的协程
-
 	// reconnectDocPath tracks the document path being used by the current request so that
 	// after a reconnect we can ensure this specific document is fully reopened before retrying.
 	// Protected by reconnectMu.
@@ -71,19 +69,19 @@ type Provider struct {
 }
 
 // NewProvider 创建基础 LSP Provider 实例。
-func NewProvider(command string, args []string, languages []string, maxParallel int, logger *zap.Logger) *Provider {
+func NewProvider(command string, args []string, languages []string, maxParallel int, logger *slog.Logger) *Provider {
 	if maxParallel <= 0 {
 		maxParallel = 10
 	}
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	p := &Provider{
 		command:        command,
 		args:           append([]string(nil), args...),
 		languages:      append([]string(nil), languages...),
 		maxParallel:    maxParallel,
-		logger:         logger,
+		logger:         logging.Normalize(logger),
 		sourceCache:    map[string][]byte{},
 		docVersions:    map[string]int{},
 		openDocs:       map[string]bool{},
@@ -103,7 +101,7 @@ func NewProvider(command string, args []string, languages []string, maxParallel 
 }
 
 // NewProviderFromConfig 根据服务配置创建 Provider。
-func NewProviderFromConfig(cfg *semtypes.LSPProviderConfig, logger *zap.Logger) *Provider {
+func NewProviderFromConfig(cfg *semtypes.LSPProviderConfig, logger *slog.Logger) *Provider {
 	if cfg == nil || !cfg.Enabled {
 		return nil
 	}
@@ -114,13 +112,11 @@ func NewProviderFromConfig(cfg *semtypes.LSPProviderConfig, logger *zap.Logger) 
 	p.connect = cfg.Connect
 	p.healthChecks = append([]semtypes.HealthCheckSpec(nil), cfg.HealthCheck...)
 	p.initDelay = time.Duration(cfg.InitDelay) * time.Second
-
 	if cfg.InitTimeout > 0 {
 		p.initTimeout = time.Duration(cfg.InitTimeout) * time.Second
 	} else {
 		p.initTimeout = 10 * time.Second // 默认 10 秒
 	}
-
 	return p
 }
 

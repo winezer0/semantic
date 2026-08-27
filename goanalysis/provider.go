@@ -2,28 +2,26 @@ package goanalysis
 
 import (
 	"fmt"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/semantic/health"
+	"github.com/winezer0/semantic/internal/logging"
+	"github.com/winezer0/semantic/semtypes"
 	"go/ast"
 	"go/token"
 	"go/types"
+	"golang.org/x/tools/go/packages"
+	"log/slog"
 	"os/exec"
 	"path/filepath"
 	"sync"
-
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/semantic/health"
-	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
-	"golang.org/x/tools/go/packages"
 )
 
 // Provider implements compiler-level code analysis precision using the Go native toolchain (go/packages, go/types).
 type Provider struct {
 	includeTest bool
-	logger      *zap.Logger
-
+	logger      *slog.Logger
 	// healthCheck specifies the health check items. When empty, uses the default three-level cascade probe.
 	healthCheck []semtypes.HealthCheckSpec
-
 	// stateMu protects stashes. Stashes are indexed by repo absolute path, populated by EnrichRepo,
 	// used by LookupTypeAtLine to answer per-binding type queries in the contract pipeline without reloading packages.
 	// When multiple repos complete enrich before contract extraction (in any order, possibly concurrently),
@@ -40,17 +38,15 @@ type goStash struct {
 }
 
 // NewProvider creates a go/types provider.
-func NewProvider(includeTest bool, logger *zap.Logger) *Provider {
+func NewProvider(includeTest bool, logger *slog.Logger) *Provider {
 	return &Provider{
 		includeTest: includeTest,
-		logger:      logger,
+		logger:      logging.Normalize(logger),
 	}
 }
-
 func (p *Provider) Name() string        { return "go-typecheck" }
 func (p *Provider) Languages() []string { return []string{basetypes.LanguageGo} }
 func (p *Provider) Close() error        { return nil }
-
 func (p *Provider) Available() bool {
 	// go/packages requires the Go toolchain. Check if 'go' is on PATH.
 	// Since this is a Go binary, the toolchain is almost always present.

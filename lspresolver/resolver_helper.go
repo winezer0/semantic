@@ -1,13 +1,13 @@
 package lspresolver
 
 import (
+	"github.com/winezer0/semantic/internal/logging"
+	"github.com/winezer0/semantic/lspprovider"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/winezer0/semantic/lspprovider"
-	"go.uber.org/zap"
 )
 
 // ResolverHelper is an LSP definition query helper for the resolver.
@@ -22,13 +22,13 @@ type ResolverHelper struct {
 	workspaceRoot string
 	extensions    map[string]struct{}
 	timeout       time.Duration
-	logger        *zap.Logger
+	logger        *slog.Logger
 }
 
 // NewResolverHelper creates a resolver helper based on a single Provider.
-func NewResolverHelper(provider *lspprovider.Provider, workspaceRoot string, timeout time.Duration, logger *zap.Logger) *ResolverHelper {
+func NewResolverHelper(provider *lspprovider.Provider, workspaceRoot string, timeout time.Duration, logger *slog.Logger) *ResolverHelper {
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	if timeout <= 0 {
 		timeout = 1500 * time.Millisecond
@@ -37,7 +37,7 @@ func NewResolverHelper(provider *lspprovider.Provider, workspaceRoot string, tim
 		workspaceRoot = abs
 	}
 	exts := defaultExtensions(provider)
-	helper := &ResolverHelper{provider: provider, poolSize: 1, workspaceRoot: workspaceRoot, extensions: exts, timeout: timeout, logger: logger}
+	helper := &ResolverHelper{provider: provider, poolSize: 1, workspaceRoot: workspaceRoot, extensions: exts, timeout: timeout, logger: logging.Normalize(logger)}
 	helper.spawnOnce.Do(func() {
 		helper.pool = make(chan *lspprovider.Provider, 1)
 		if provider != nil {
@@ -49,14 +49,14 @@ func NewResolverHelper(provider *lspprovider.Provider, workspaceRoot string, tim
 }
 
 // NewLazyResolverHelper creates a resolver helper from a lazy factory.
-func NewLazyResolverHelper(lookup func() (*lspprovider.Provider, error), workspaceRoot string, extensions []string, timeout time.Duration, logger *zap.Logger) *ResolverHelper {
+func NewLazyResolverHelper(lookup func() (*lspprovider.Provider, error), workspaceRoot string, extensions []string, timeout time.Duration, logger *slog.Logger) *ResolverHelper {
 	return NewPooledResolverHelper(lookup, workspaceRoot, extensions, timeout, 1, logger)
 }
 
 // NewPooledResolverHelper creates a resolver helper with a Provider pool.
-func NewPooledResolverHelper(spawn func() (*lspprovider.Provider, error), workspaceRoot string, extensions []string, timeout time.Duration, poolSize int, logger *zap.Logger) *ResolverHelper {
+func NewPooledResolverHelper(spawn func() (*lspprovider.Provider, error), workspaceRoot string, extensions []string, timeout time.Duration, poolSize int, logger *slog.Logger) *ResolverHelper {
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	if timeout <= 0 {
 		timeout = 1500 * time.Millisecond
@@ -74,7 +74,7 @@ func NewPooledResolverHelper(spawn func() (*lspprovider.Provider, error), worksp
 	if len(exts) == 0 {
 		exts = defaultExtensions(nil)
 	}
-	return &ResolverHelper{spawnFn: spawn, poolSize: poolSize, workspaceRoot: workspaceRoot, extensions: exts, timeout: timeout, logger: logger}
+	return &ResolverHelper{spawnFn: spawn, poolSize: poolSize, workspaceRoot: workspaceRoot, extensions: exts, timeout: timeout, logger: logging.Normalize(logger)}
 }
 
 // SupportsPath reports whether this helper handles the given path.

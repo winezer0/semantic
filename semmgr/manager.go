@@ -2,17 +2,17 @@ package semmgr
 
 import (
 	"fmt"
-	"sort"
-	"sync"
-	"time"
-
 	"github.com/winezer0/semantic/goanalysis"
+	"github.com/winezer0/semantic/internal/logging"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/lspresolver"
 	"github.com/winezer0/semantic/scip"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes"
-	"go.uber.org/zap"
+	"log/slog"
+	"sort"
+	"sync"
+	"time"
 )
 
 // Manager is responsible for coordinating multiple semantic services and orchestrating
@@ -23,8 +23,7 @@ type Manager struct {
 	// config is the global configuration for the semantic enrichment layer.
 	config semtypes.Config
 	// logger is the logger instance.
-	logger *zap.Logger
-
+	logger *slog.Logger
 	// mu protects concurrent reads/writes to internal state.
 	mu sync.RWMutex
 	// lastResults caches the enrichment results from each service's last run.
@@ -39,10 +38,10 @@ type Manager struct {
 // NewManager creates a semantic enrichment manager instance from the given config.
 // Internally it registers semantic services based on the config, probes availability,
 // and prints initialization logs.
-func NewManager(cfg semtypes.Config, logger *zap.Logger) *Manager {
+func NewManager(cfg semtypes.Config, logger *slog.Logger) *Manager {
 	m := &Manager{
 		config:      cfg,
-		logger:      logger,
+		logger:      logging.Normalize(logger),
 		lastResults: make(map[string]*semtypes.EnrichResult),
 		healthCache: make(map[string]error),
 	}
@@ -52,23 +51,21 @@ func NewManager(cfg semtypes.Config, logger *zap.Logger) *Manager {
 // RegisterProvider registers a semantic parsing service with the manager.
 func (m *Manager) RegisterProvider(p semtypes.Provider) {
 	m.providers = append(m.providers, p)
-
 	// Run deep availability check and cache the result.
 	healthErr := p.HealthCheck("")
 	healthOK := healthErr == nil
 	m.healthCache[p.Name()] = healthErr
-
 	// Log registration with key info: name, supported languages, fast check, deep check.
 	m.logger.Info("semantic provider registered",
-		zap.String("name", p.Name()),
-		zap.Strings("languages", p.Languages()),
-		zap.Bool("available", p.Available()),
-		zap.Bool("health_ok", healthOK),
+		slog.String("name", p.Name()),
+		slog.Any("languages", p.Languages()),
+		slog.Bool("available", p.Available()),
+		slog.Bool("health_ok", healthOK),
 	)
 	if healthErr != nil {
 		m.logger.Warn("semantic provider health check failed",
-			zap.String("name", p.Name()),
-			zap.Error(healthErr),
+			slog.String("name", p.Name()),
+			slog.Any("error", healthErr),
 		)
 	}
 }
@@ -171,14 +168,12 @@ func (m *Manager) selectProviders() map[string]semtypes.Provider {
 	for _, pc := range m.config.LSP {
 		collectConfig(pc.Name, pc.Priority, pc.Enabled)
 	}
-
 	// Step 2: Group by language, storing each candidate service + its priority.
 	type langCandidate struct {
 		provider semtypes.Provider // Provider instance.
 		priority int               // Effective priority value.
 	}
 	langCandidates := make(map[string][]langCandidate)
-
 	for _, p := range m.providers {
 		// Supplemental services are skipped — they don't participate in language priority competition.
 		if semtypes.IsSupplemental(p) {
@@ -202,7 +197,6 @@ func (m *Manager) selectProviders() map[string]semtypes.Provider {
 			})
 		}
 	}
-
 	// Step 3: For each language, select the highest priority (lowest number) service.
 	result := make(map[string]semtypes.Provider)
 	for lang, candidates := range langCandidates {
@@ -211,7 +205,6 @@ func (m *Manager) selectProviders() map[string]semtypes.Provider {
 		})
 		result[lang] = candidates[0].provider
 	}
-
 	return result
 }
 
@@ -220,7 +213,6 @@ func (m *Manager) selectProviders() map[string]semtypes.Provider {
 func (m *Manager) Stats() []semtypes.ProviderStatus {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-
 	var statuses []semtypes.ProviderStatus
 	for _, p := range m.providers {
 		for _, lang := range p.Languages() {
@@ -234,19 +226,16 @@ func (m *Manager) Stats() []semtypes.ProviderStatus {
 					status = "ready"
 				}
 			}
-
 			ps := semtypes.ProviderStatus{
 				Name:        p.Name(),
 				Language:    lang,
 				Status:      status,
 				HealthError: healthErrStr,
 			}
-
 			if lr, ok := m.lastResults[p.Name()]; ok {
 				ps.CoveragePercent = lr.CoveragePercent
 				ps.LastResult = lr
 			}
-
 			statuses = append(statuses, ps)
 		}
 	}
@@ -334,30 +323,26 @@ func DefaultConfig() semtypes.Config {
 func (m *Manager) RegisterBuiltinProviders() {
 	logger := m.logger
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
-
 	// Layer 1: In-process type resolver.
 	for _, tc := range m.config.TSTypes {
 		if p := tstypes.NewProviderFromConfig(&tc, logger); p != nil {
 			m.RegisterProvider(p)
 		}
 	}
-
 	// Layer 2: go/types compiler-level Go Provider.
 	for _, gc := range m.config.GoAnalysis {
 		if p := goanalysis.NewProviderFromConfig(&gc, logger); p != nil {
 			m.RegisterProvider(p)
 		}
 	}
-
 	// Layer 3: SCIP offline indexer.
 	for _, sc := range m.config.SCIP {
 		if p := scip.NewProviderFromConfig(&sc, m.config.TimeoutSeconds, logger); p != nil {
 			m.RegisterProvider(p)
 		}
 	}
-
 	// Layer 4: Register LSP Provider directly, no longer through Router.
 	lspprovider.RefreshSpecIndexes(m.config.LSP)
 	for _, lc := range m.config.LSP {
@@ -396,18 +381,14 @@ func (m *Manager) BuildLSPHelper(workspaceRoot, repoPrefix string) semtypes.LSPH
 		m.logger.Debug("no available LSP provider for resolver helper")
 		return nil
 	}
-
 	helper := lspresolver.NewResolverHelper(lp, workspaceRoot, 1500*time.Millisecond, m.logger)
 	if helper == nil {
 		return nil
 	}
-
 	registry := lspresolver.NewResolverHelperRegistry()
 	registry.Register(repoPrefix, helper)
-
 	m.logger.Info("LSP-assisted resolution enabled via semmgr",
-		zap.String("repo_prefix", repoPrefix),
-		zap.String("workspace_root", workspaceRoot))
-
+		slog.String("repo_prefix", repoPrefix),
+		slog.String("workspace_root", workspaceRoot))
 	return registry
 }

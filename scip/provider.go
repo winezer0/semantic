@@ -2,12 +2,12 @@ package scip
 
 import (
 	"fmt"
+	"github.com/winezer0/semantic/health"
+	"github.com/winezer0/semantic/internal/logging"
+	"github.com/winezer0/semantic/semtypes"
+	"log/slog"
 	"os/exec"
 	"time"
-
-	"github.com/winezer0/semantic/health"
-	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
 )
 
 // Provider runs SCIP indexing tools and imports the generated index data into the global code relationship graph.
@@ -16,7 +16,7 @@ type Provider struct {
 	args      []string      // Additional args to pass to the indexer on startup.
 	languages []string      // Language identifiers this provider supports.
 	timeout   time.Duration // Index execution timeout duration.
-	logger    *zap.Logger   // Logger instance.
+	logger    *slog.Logger  // Logger instance.
 	// healthCheck lists health check items. When empty, uses the default three-level cascade probe.
 	healthCheck []semtypes.HealthCheckSpec
 	// definitionsOnly enables fast-path processing: only imports symbol definition records
@@ -28,7 +28,7 @@ type Provider struct {
 
 // NewProvider creates a SCIP index provider with the given command, args, and supported languages.
 // timeoutSec: index execution timeout in seconds; if <= 0, defaults to 120 seconds.
-func NewProvider(command string, args []string, languages []string, timeoutSec int, logger *zap.Logger) *Provider {
+func NewProvider(command string, args []string, languages []string, timeoutSec int, logger *slog.Logger) *Provider {
 	if timeoutSec <= 0 {
 		timeoutSec = 120
 	}
@@ -37,7 +37,7 @@ func NewProvider(command string, args []string, languages []string, timeoutSec i
 		args:      args,
 		languages: languages,
 		timeout:   time.Duration(timeoutSec) * time.Second,
-		logger:    logger,
+		logger:    logging.Normalize(logger),
 	}
 }
 

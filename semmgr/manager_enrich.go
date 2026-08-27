@@ -3,14 +3,13 @@ package semmgr
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"strings"
-	"time"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"time"
 )
 
 // EnrichAll schedules all available semantic services to perform full semantic enrichment
@@ -26,30 +25,25 @@ func (m *Manager) EnrichAll(ctx context.Context, g memstore.ContextStore, roots 
 	if !m.config.Enabled {
 		return nil, nil
 	}
-
 	// Build a map: language → best filtered service (sorted by config priority).
 	// This includes all services pre-registered via RegisterProvider (SCIP, go analysis, LSP, etc.)
 	langProviders := m.selectProviders()
-
 	var results []*semtypes.EnrichResult
-
 	// Iterate each language's optimal service and execute semantic enrichment.
 	for lang, provider := range langProviders {
 		if !provider.Available() {
 			m.logger.Debug("semantic provider unavailable, skipping",
-				zap.String("provider", provider.Name()),
-				zap.String("language", lang),
+				slog.String("provider", provider.Name()),
+				slog.String("language", lang),
 			)
 			continue
 		}
-
 		var err error
 		results, err = m.runEnrichForProvider(ctx, g, roots, lang, provider, results)
 		if err != nil {
 			return nil, err
 		}
 	}
-
 	// Finally execute supplemental semantic services (SupplementalProvider), which do not
 	// participate in language priority competition.
 	for _, p := range m.providers {
@@ -67,7 +61,6 @@ func (m *Manager) EnrichAll(ctx context.Context, g memstore.ContextStore, roots 
 			return nil, err
 		}
 	}
-
 	return results, nil
 }
 
@@ -87,7 +80,6 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 	// Iterate all pending repositories.
 	for repoName, repoRoot := range roots {
 		start := time.Now()
-
 		// Check if the repo root has graph nodes matching the provider's language; skip if not.
 		hasLanguage, err := m.hasLanguageInRepo(ctx, g, provider, repoRoot)
 		if err != nil {
@@ -95,19 +87,17 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 		}
 		if !hasLanguage {
 			m.logger.Debug("semantic enrichment skipped — no matching language files in repo",
-				zap.String("provider", provider.Name()),
-				zap.String("language", lang),
-				zap.String("repo", repoName),
+				slog.String("provider", provider.Name()),
+				slog.String("language", lang),
+				slog.String("repo", repoName),
 			)
 			continue
 		}
-
 		m.logger.Info("semantic enrichment starting",
-			zap.String("provider", provider.Name()),
-			zap.String("language", lang),
-			zap.String("repo", repoName),
+			slog.String("provider", provider.Name()),
+			slog.String("language", lang),
+			slog.String("repo", repoName),
 		)
-
 		// repoName is the key in the roots map; in multi-repo mode it carries the repo prefix.
 		// MultiIndexer uses the repo prefix as the roots index; single-repo indexers pass their own PkgName().
 		// Services implementing the RepoScopedProvider interface use this prefix to scope files
@@ -122,30 +112,27 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 		}
 		if err != nil {
 			m.logger.Warn("semantic enrichment failed",
-				zap.String("provider", provider.Name()),
-				zap.String("language", lang),
-				zap.Error(err),
+				slog.String("provider", provider.Name()),
+				slog.String("language", lang),
+				slog.Any("error", err),
 			)
 			return nil, fmt.Errorf("semantic enrichment failed for %q: %w", repoName, err)
 		}
-
 		if result != nil {
 			result.DurationMs = time.Since(start).Milliseconds()
 			results = append(results, result)
-
 			m.mu.Lock()
 			m.lastResults[provider.Name()] = result
 			m.mu.Unlock()
-
 			m.logger.Info("semantic enrichment complete",
-				zap.String("provider", provider.Name()),
-				zap.String("language", lang),
-				zap.Int("confirmed", result.EdgesConfirmed),     // Number of confirmed trusted relationship edges.
-				zap.Int("added", result.EdgesAdded),             // Newly added code relationship edges.
-				zap.Int("refuted", result.EdgesRefuted),         // False-positive edges removed.
-				zap.Int("nodes_enriched", result.NodesEnriched), // Total nodes supplemented with semantic metadata.
-				zap.Float64("coverage", result.CoveragePercent), // Code semantic coverage percentage.
-				zap.Int64("duration_ms", result.DurationMs),
+				slog.String("provider", provider.Name()),
+				slog.String("language", lang),
+				slog.Int("confirmed", result.EdgesConfirmed),     // Number of confirmed trusted relationship edges.
+				slog.Int("added", result.EdgesAdded),             // Newly added code relationship edges.
+				slog.Int("refuted", result.EdgesRefuted),         // False-positive edges removed.
+				slog.Int("nodes_enriched", result.NodesEnriched), // Total nodes supplemented with semantic metadata.
+				slog.Float64("coverage", result.CoveragePercent), // Code semantic coverage percentage.
+				slog.Int64("duration_ms", result.DurationMs),
 			)
 		}
 	}
@@ -159,10 +146,8 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 	if !m.config.Enabled {
 		return nil, nil
 	}
-
 	// Get the best primary service for each language (built-in SCIP/go-typecheck, etc.)
 	langProviders := m.selectProviders()
-
 	// Determine the file's programming language via its associated code nodes.
 	nodes, err := memstore.ReadFileNodesStrict(ctx, g, filePath)
 	if err != nil {
@@ -172,7 +157,6 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 		return nil, nil
 	}
 	lang := nodes[0].Language
-
 	var primary *semtypes.EnrichResult
 	var primaryErr error
 	// If a primary service exists for this language, run incremental file enrichment.
@@ -192,9 +176,9 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 			res, err := p.EnrichFile(ctx, g, repoRoot, filePath)
 			if err != nil {
 				m.logger.Debug("supplemental incremental enrichment failed",
-					zap.String("provider", p.Name()),
-					zap.String("file", filePath),
-					zap.Error(err),
+					slog.String("provider", p.Name()),
+					slog.String("file", filePath),
+					slog.Any("error", err),
 				)
 				break
 			}
@@ -205,7 +189,6 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 			break
 		}
 	}
-
 	return primary, primaryErr
 }
 
@@ -223,7 +206,6 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 	for _, l := range providerLangs {
 		langSet[strings.ToLower(l)] = true
 	}
-
 	normRoot := filepath.Clean(repoRoot) + string(filepath.Separator)
 	nodes, err := g.AllNodesContext(ctx)
 	if err != nil {

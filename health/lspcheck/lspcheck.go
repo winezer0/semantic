@@ -4,13 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/semtypes"
+	"log/slog"
 	"path/filepath"
 	"sync"
 	"time"
-
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/semtypes"
-	"go.uber.org/zap"
 )
 
 // DefaultMaxLSPTimeout is the maximum allowed time for LSP health checks; exceeding this indicates abnormal environment.
@@ -20,7 +19,7 @@ const DefaultMaxLSPTimeout = 10 * time.Second
 type TransportFactory func(command string, args, env []string, workspaceRoot string) (lspclient.Transport, error)
 
 // CheckTimeout performs LSP health check with timeout control.
-func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration) error {
+func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *slog.Logger, timeout time.Duration) error {
 	if timeout <= 0 || timeout > DefaultMaxLSPTimeout {
 		timeout = DefaultMaxLSPTimeout
 	}
@@ -32,18 +31,15 @@ func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCh
 //  1. Project config file validation (optional): when spec.ProjectConfigFiles is non-empty, check if workspace has matching files
 //  2. LSP connection establishment: start client and complete initialize/initialized handshake
 //     The entire check is controlled by the top-level context timeout. On timeout, the child process is forcefully killed to ensure no leaks.
-func CheckTimeoutWithTransport(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration, factory TransportFactory) error {
+func CheckTimeoutWithTransport(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *slog.Logger, timeout time.Duration, factory TransportFactory) error {
 	workspace := workspaceRoot(spec)
-
 	ctx, cancel := context.WithTimeout(context.Background(), timeout+2*time.Second)
 	defer cancel()
-
 	// Share client reference for forced kill on timeout.
 	var (
 		clientMu sync.Mutex
 		client   *lspclient.Client
 	)
-
 	done := make(chan error, 1)
 	go func() {
 		defer func() {
@@ -51,7 +47,6 @@ func CheckTimeoutWithTransport(command string, args, env []string, spec *semtype
 				done <- fmt.Errorf("lsp health check panicked: %v", r)
 			}
 		}()
-
 		var c *lspclient.Client
 		var err error
 		if factory != nil {
@@ -68,12 +63,10 @@ func CheckTimeoutWithTransport(command string, args, env []string, spec *semtype
 			done <- fmt.Errorf("start lsp client: %w", err)
 			return
 		}
-
 		// Register for the outer scope so it can force kill on timeout.
 		clientMu.Lock()
 		client = c
 		clientMu.Unlock()
-
 		c.CallTimeout = timeout
 		params := defaultInitializeParams(spec)
 		if err := c.Call("initialize", params, &lspclient.InitializeResult{}); err != nil {
@@ -95,7 +88,6 @@ func CheckTimeoutWithTransport(command string, args, env []string, spec *semtype
 		done <- nil
 		_ = c.Shutdown()
 	}()
-
 	select {
 	case err := <-done:
 		return err
@@ -126,14 +118,12 @@ func killClient(client *lspclient.Client) error {
 		return nil
 	}
 }
-
 func workspaceRoot(spec *semtypes.LSPHealthCheckSpec) string {
 	if spec != nil && spec.WorkspaceRoot != "" {
 		return spec.WorkspaceRoot
 	}
 	return "."
 }
-
 func defaultInitializeParams(spec *semtypes.LSPHealthCheckSpec) lspclient.InitializeParams {
 	root := workspaceRoot(spec)
 	params := lspclient.InitializeParams{
@@ -164,7 +154,6 @@ func defaultInitializeParams(spec *semtypes.LSPHealthCheckSpec) lspclient.Initia
 	}
 	return params
 }
-
 func pathToURI(path string) string {
 	return "file:///" + filepath.ToSlash(filepath.Clean(path))
 }
@@ -180,7 +169,6 @@ func CheckProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string
 	if workspace == "" {
 		return nil
 	}
-
 	for _, pattern := range spec.ProjectConfigFiles {
 		matches, err := filepath.Glob(filepath.Join(workspace, pattern))
 		if err != nil {
@@ -190,7 +178,6 @@ func CheckProjectConfigFiles(spec *semtypes.LSPHealthCheckSpec, workspace string
 			return nil
 		}
 	}
-
 	return fmt.Errorf("missing required project config file: need one of %v in %s — LSP cannot resolve cross-file semantic relationships without project context",
 		spec.ProjectConfigFiles, workspace)
 }
