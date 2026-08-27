@@ -58,7 +58,7 @@ func TestDataGoLSP(t *testing.T) {
 		len(diff.Added), len(diff.Removed), len(diff.Updated))
 
 	// Output detailed edge info.
-	outDir := filepath.Join(repoRoot, "testdata-parser", "reports", "go", "lsp")
+	outDir := filepath.Join(repoRoot, "testdata-semantic-results", "go", "lsp")
 	os.MkdirAll(outDir, 0755)
 	writeArtifacts(t, outDir, before, after, diff, summary)
 

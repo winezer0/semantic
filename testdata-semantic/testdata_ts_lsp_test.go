@@ -53,7 +53,7 @@ func TestDataTsLSP(t *testing.T) {
 		t.Logf("  kind=%s added=%d removed=%d upgraded=%d", s.Kind, s.Added, s.Removed, s.Updated)
 	}
 
-	rdir := filepath.Join(repoRoot, "testdata-parser", "reports", "ts", "lsp")
+	rdir := filepath.Join(repoRoot, "testdata-semantic-results", "ts", "lsp")
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 

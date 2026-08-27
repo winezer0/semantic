@@ -52,7 +52,7 @@ func TestDataCsTSTypes(t *testing.T) {
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 
-	rdir := filepath.Join(repoRoot, "testdata-parser", "reports", "cs", "tstypes")
+	rdir := filepath.Join(repoRoot, "testdata-semantic-results", "cs", "tstypes")
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 	t.Logf("[cs/tstypes] added=%d removed=%d upgraded=%d",

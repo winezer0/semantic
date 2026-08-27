@@ -52,7 +52,7 @@ func TestDataKotlinTSTypes(t *testing.T) {
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 
-	rdir := filepath.Join(repoRoot, "testdata-parser", "reports", "kotlin", "tstypes")
+	rdir := filepath.Join(repoRoot, "testdata-semantic-results", "kotlin", "tstypes")
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 	t.Logf("[kotlin/tstypes] added=%d removed=%d upgraded=%d",

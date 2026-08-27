@@ -52,7 +52,7 @@ func TestDataRustTSTypes(t *testing.T) {
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 
-	rdir := filepath.Join(repoRoot, "testdata-parser", "reports", "rust", "tstypes")
+	rdir := filepath.Join(repoRoot, "testdata-semantic-results", "rust", "tstypes")
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 	t.Logf("[rust/tstypes] added=%d removed=%d upgraded=%d",

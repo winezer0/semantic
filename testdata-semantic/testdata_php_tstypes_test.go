@@ -52,7 +52,7 @@ func TestDataPhpTSTypes(t *testing.T) {
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)
 
-	rdir := filepath.Join(repoRoot, "testdata-parser", "reports", "php", "tstypes")
+	rdir := filepath.Join(repoRoot, "testdata-semantic-results", "php", "tstypes")
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 	t.Logf("[php/tstypes] added=%d removed=%d upgraded=%d",

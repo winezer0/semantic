@@ -100,7 +100,7 @@ func TestDataGoAnalysis(t *testing.T) {
 			s.Kind, s.Added, s.Removed, s.Updated)
 	}
 
-	outDir := filepath.Join(repoRoot, "testdata-parser", "reports", "go", "analysis")
+	outDir := filepath.Join(repoRoot, "testdata-semantic-results", "go", "analysis")
 	writeArtifactsBaseGoAnalysis(t, outDir, "go-analysis", before, after, diff, summary)
 
 	assertEdge(t, g, edgeMatch{
