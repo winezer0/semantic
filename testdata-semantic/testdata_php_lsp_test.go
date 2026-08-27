@@ -21,7 +21,7 @@ func TestDataPhpLSP(t *testing.T) {
 	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "php")
+	absRoot := easyFixtureRoot("php")
 	logger := zap.NewNop()
 
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}

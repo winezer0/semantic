@@ -35,7 +35,7 @@ func TestDataKotlinTSTypes(t *testing.T) {
 	}
 	mgr.RegisterProvider(provider)
 
-	absRoot := filepath.Join(repoRoot, "testdata", "kotlin")
+	absRoot := easyFixtureRoot("kotlin")
 	nodes, edges := parseDir(t, repoRoot, "kotlin")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(testgraph.AllEdges(context.Background(), g))

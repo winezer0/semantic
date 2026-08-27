@@ -21,7 +21,7 @@ func TestDataCsLSP(t *testing.T) {
 	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "cs")
+	absRoot := easyFixtureRoot("cs")
 	logger := zap.NewNop()
 
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}

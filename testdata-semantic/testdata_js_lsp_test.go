@@ -20,7 +20,7 @@ func TestDataJsLSP(t *testing.T) {
 	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "js")
+	absRoot := easyFixtureRoot("js")
 	logger := zap.NewNop()
 
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}

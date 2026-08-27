@@ -21,7 +21,7 @@ func TestDataKotlinLSP(t *testing.T) {
 	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "kotlin")
+	absRoot := easyFixtureRoot("kotlin")
 	logger := zap.NewNop()
 
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}

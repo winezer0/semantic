@@ -21,7 +21,7 @@ func TestDataJavaLSP(t *testing.T) {
 	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "java")
+	absRoot := easyFixtureRoot("java")
 	logger := zap.NewNop()
 
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}

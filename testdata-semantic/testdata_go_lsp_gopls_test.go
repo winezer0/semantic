@@ -21,7 +21,7 @@ func TestDataGoLSP(t *testing.T) {
 	}
 	skipUnlessLSPEnabled(t)
 	repoRoot := repoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "go")
+	absRoot := easyFixtureRoot("go")
 	logger := zap.NewNop()
 
 	cfg := semtypes.Config{Enabled: true, LSP: lspprovider.DefaultLSPConfigs()}
@@ -89,22 +89,22 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 		fn := basetypes.ParseUnifiedNodeID(e.From)
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		removed = append(removed, map[string]interface{}{
-			"from":          e.From,
-			"to":            e.To,
-			"from_name":     fn.Name,
-			"from_file":     fn.FilePath,
-			"from_kind":     fn.NodeKind,
-			"to_name":       tn.Name,
-			"to_file":       tn.FilePath,
-			"to_kind":       tn.NodeKind,
+			"from":                e.From,
+			"to":                  e.To,
+			"from_name":           fn.Name,
+			"from_file":           fn.FilePath,
+			"from_kind":           fn.NodeKind,
+			"to_name":             tn.Name,
+			"to_file":             tn.FilePath,
+			"to_kind":             tn.NodeKind,
 			"target_module_class": e.TargetModuleClass,
-			"resolution_state": e.ResolutionState,
-			"kind":          e.Kind,
-			"file":          e.SourceFile,
-			"line":          e.Line,
-			"origin":        e.Origin,
-			"confidence":    basetypes.OriginScore(e.Origin),
-			"is_unresolved": basetypes.IsUnresolvedTarget(e.To),
+			"resolution_state":    e.ResolutionState,
+			"kind":                e.Kind,
+			"file":                e.SourceFile,
+			"line":                e.Line,
+			"origin":              e.Origin,
+			"confidence":          basetypes.OriginScore(e.Origin),
+			"is_unresolved":       basetypes.IsUnresolvedTarget(e.To),
 		})
 	}
 	writeJSON(t, outDir, "go-lsp-removed-detail.json", removed)

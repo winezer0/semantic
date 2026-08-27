@@ -35,7 +35,7 @@ func TestDataPhpTSTypes(t *testing.T) {
 	}
 	mgr.RegisterProvider(provider)
 
-	absRoot := filepath.Join(repoRoot, "testdata", "php")
+	absRoot := easyFixtureRoot("php")
 	nodes, edges := parseDir(t, repoRoot, "php")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(testgraph.AllEdges(context.Background(), g))

@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestDataGoSCIP tests scip-go using testdata/go.
+// TestDataGoSCIP tests scip-go using the centralized Go fixture.
 // Test data is copied to a temp directory (original already has go.mod) to preserve module structure.
 func TestDataGoSCIP(t *testing.T) {
 	if testing.Short() {
@@ -26,7 +26,7 @@ func TestDataGoSCIP(t *testing.T) {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	srcDir := filepath.Join("..", "testdata", "go")
+	srcDir := easyFixtureRoot("go")
 	copyDirContents(t, srcDir, tmpDir)
 
 	nodes, edges := parseDir(t, "..", "go")

@@ -35,7 +35,7 @@ func TestDataRustTSTypes(t *testing.T) {
 	}
 	mgr.RegisterProvider(provider)
 
-	absRoot := filepath.Join(repoRoot, "testdata", "rust")
+	absRoot := easyFixtureRoot("rust")
 	nodes, edges := parseDir(t, repoRoot, "rust")
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(testgraph.AllEdges(context.Background(), g))

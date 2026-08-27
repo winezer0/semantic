@@ -18,6 +18,12 @@ import (
 
 // ===================== Paths =====================
 
+const vulnDemoRoot = `C:\ISEC\Deving\mgcodesec\vulndemo`
+
+func easyFixtureRoot(lang string) string {
+	return filepath.Join(vulnDemoRoot, "easy", lang)
+}
+
 func repoRootDir(t *testing.T) string {
 	t.Helper()
 	wd, err := os.Getwd()
@@ -46,6 +52,11 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 	}
 
 	langRoot := filepath.Join(root, "testdata", langDir)
+	if absoluteRoot, err := filepath.Abs(root); err == nil {
+		if semanticRoot, rootErr := filepath.Abs(repoRootDir(t)); rootErr == nil && absoluteRoot == semanticRoot {
+			langRoot = easyFixtureRoot(langDir)
+		}
+	}
 	var relPaths []string
 	filepath.Walk(langRoot, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() {

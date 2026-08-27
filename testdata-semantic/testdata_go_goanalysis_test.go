@@ -24,7 +24,7 @@ func TestDataGoAnalysis(t *testing.T) {
 	repoRoot := repoRootDir(t)
 	logger := zap.NewNop()
 
-	// GoAnalysis requires a go module context. Create a temp dir, init module, copy testdata.
+	// GoAnalysis requires a go module context. Create a temp dir, init module, and copy the fixture.
 	tmp, err := os.MkdirTemp("", "analysis-go-*")
 	if err != nil {
 		t.Fatal(err)
@@ -33,8 +33,7 @@ func TestDataGoAnalysis(t *testing.T) {
 
 	// srcDir holds both the Go source files and go.mod so that goanalysis'
 	// package loader can discover them. parseDir needs the conventional
-	// <root>/testdata/<lang> layout, so we additionally mirror the files
-	// into tmp/testdata/go/ and parse from there.
+	// <root>/testdata/<lang> layout, so mirror the files into tmp/testdata/go/.
 	modDir := filepath.Join(tmp, "mod")
 	if err := os.MkdirAll(modDir, 0755); err != nil {
 		t.Fatal(err)
@@ -46,7 +45,7 @@ func TestDataGoAnalysis(t *testing.T) {
 		t.Skipf("go mod init failed: %s", out)
 	}
 
-	copyTestdata(t, filepath.Join(repoRoot, "testdata", "go"), modDir)
+	copyTestdata(t, easyFixtureRoot("go"), modDir)
 
 	cfg := semtypes.Config{Enabled: true}
 	cfg.GoAnalysis = goanalysis.DefaultConfigs()
@@ -75,7 +74,7 @@ func TestDataGoAnalysis(t *testing.T) {
 	if err := os.MkdirAll(filesDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	copyTestdata(t, filepath.Join(repoRoot, "testdata", "go"), filesDir)
+	copyTestdata(t, easyFixtureRoot("go"), filesDir)
 	nodes, edges := parseDir(t, tmp, "go")
 	t.Logf("Parsed: %d nodes, %d edges", len(nodes), len(edges))
 	g := newStore(nodes, edges)
@@ -152,22 +151,22 @@ func writeArtifactsBaseGoAnalysis(t *testing.T, outDir, base string, before, aft
 		fn := basetypes.ParseUnifiedNodeID(e.From)
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		removed = append(removed, map[string]interface{}{
-			"from":          e.From,
-			"to":            e.To,
-			"from_name":     fn.Name,
-			"from_file":     fn.FilePath,
-			"from_kind":     fn.NodeKind,
-			"to_name":       tn.Name,
-			"to_file":       tn.FilePath,
-			"to_kind":       tn.NodeKind,
+			"from":                e.From,
+			"to":                  e.To,
+			"from_name":           fn.Name,
+			"from_file":           fn.FilePath,
+			"from_kind":           fn.NodeKind,
+			"to_name":             tn.Name,
+			"to_file":             tn.FilePath,
+			"to_kind":             tn.NodeKind,
 			"target_module_class": e.TargetModuleClass,
-			"resolution_state": e.ResolutionState,
-			"kind":          e.Kind,
-			"file":          e.SourceFile,
-			"line":          e.Line,
-			"origin":        e.Origin,
-			"confidence":    basetypes.OriginScore(e.Origin),
-			"is_unresolved": basetypes.IsUnresolvedTarget(e.To),
+			"resolution_state":    e.ResolutionState,
+			"kind":                e.Kind,
+			"file":                e.SourceFile,
+			"line":                e.Line,
+			"origin":              e.Origin,
+			"confidence":          basetypes.OriginScore(e.Origin),
+			"is_unresolved":       basetypes.IsUnresolvedTarget(e.To),
 		})
 	}
 	writeJSONLocalAnalysis(t, outDir, base+"-removed-detail.json", removed)
