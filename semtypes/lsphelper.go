@@ -15,7 +15,6 @@ type LSPHelper interface {
 	// SupportsPath checks whether this helper can handle queries for the file corresponding to relPath.
 	// Implementation generally matches by file extension; returns false to let the resolver skip LSP query logic and use fallback.
 	SupportsPath(relPath string) bool
-
 	// Definition queries the definition location for the identifier name at the specified file and line.
 	// Returns the repository-relative path of the definition and the definition line (1-based);
 	// ok = false when service is unavailable, request times out, or definition is not found.

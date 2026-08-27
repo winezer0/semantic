@@ -2,14 +2,13 @@ package tstypes
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/prequery"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 // maxFileBytes 用于在语义增强阶段拦截异常超大生成源码文件；
@@ -94,7 +93,6 @@ func analyzeFile(spec *langspec.LangSpec, ref fileRef) (*fileFacts, error) {
 		return nil, err
 	}
 	defer tree.Close()
-
 	facts := &fileFacts{
 		file: ref.node.FilePath,
 		//pkgName:    ref.node.PkgName,

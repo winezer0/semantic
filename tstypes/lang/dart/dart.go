@@ -1,12 +1,11 @@
 package dart
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/dart"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func DartSpec() *langspec.LangSpec {
@@ -36,7 +35,6 @@ func DartSpec() *langspec.LangSpec {
 		Imports:      dartImports,
 	}
 }
-
 func dartSupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 	var out []langspec.SuperRef
 	addTypes := func(c *sitter.Node, kind basetypes.EdgeKind) {
@@ -59,7 +57,6 @@ func dartSupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 	})
 	return out
 }
-
 func dartFields(n *sitter.Node, src []byte) []langspec.Binding {
 	body := n.ChildByFieldName("body")
 	if body == nil {
@@ -97,7 +94,6 @@ func dartFields(n *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func dartExtractFirstName(n *sitter.Node, src []byte) string {
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		c := n.NamedChild(i)
@@ -110,7 +106,6 @@ func dartExtractFirstName(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func dartExtractInitType(n *sitter.Node, src []byte) string {
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		c := n.NamedChild(i)
@@ -125,7 +120,6 @@ func dartExtractInitType(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func dartParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	for i := 0; i < int(fn.NamedChildCount()); i++ {
 		c := fn.NamedChild(i)
@@ -160,7 +154,6 @@ func dartParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	}
 	return nil
 }
-
 func dartReturnType(fn *sitter.Node, src []byte) string {
 	for i := 0; i < int(fn.NamedChildCount()); i++ {
 		c := fn.NamedChild(i)
@@ -175,7 +168,6 @@ func dartReturnType(fn *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func dartLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	if n.Type() != "local_variable_declaration" {
 		return langspec.LocalBind{}, false
@@ -210,7 +202,6 @@ func dartLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func dartCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "expression_statement" {
 		return nil, "", false
@@ -238,7 +229,6 @@ func dartCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	}
 	return nil, "", false
 }
-
 func dartNewExprType(n *sitter.Node, src []byte) string {
 	if n.Type() != "expression_statement" && n.Type() != "initialized_variable_definition" {
 		return ""
@@ -257,7 +247,6 @@ func dartNewExprType(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func dartFieldRef(n *sitter.Node, src []byte) (string, bool) {
 	if n.Type() != "expression_statement" {
 		return "", false
@@ -282,7 +271,6 @@ func dartFieldRef(n *sitter.Node, src []byte) (string, bool) {
 	}
 	return "", false
 }
-
 func dartImports(root *sitter.Node, src []byte) []langspec.Import {
 	var out []langspec.Import
 	langspec.ForEachNamedChild(root, func(c *sitter.Node) {
@@ -317,7 +305,6 @@ func dartImports(root *sitter.Node, src []byte) []langspec.Import {
 	})
 	return out
 }
-
 func extractDartURI(n *sitter.Node, src []byte) string {
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		c := n.NamedChild(i)

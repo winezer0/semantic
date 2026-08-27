@@ -302,3 +302,4 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 	e.moduleByPath[importPath] = moduleID
 	return moduleID, nil
 }
+

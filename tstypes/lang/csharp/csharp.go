@@ -1,12 +1,11 @@
 package csharp
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/csharp"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func CSharpSpec() *langspec.LangSpec {
@@ -142,7 +141,6 @@ func csharpParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func csharpLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	switch n.Type() {
 	case "local_declaration_statement":
@@ -174,7 +172,6 @@ func csharpLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func csharpDeclaratorName(d *sitter.Node, src []byte) string {
 	if name := langspec.FieldText(d, "name", src); name != "" {
 		return name
@@ -184,7 +181,6 @@ func csharpDeclaratorName(d *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func csharpCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "invocation_expression" {
 		return nil, "", false

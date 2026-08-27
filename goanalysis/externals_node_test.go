@@ -67,3 +67,4 @@ func TestExternals_IsMajorVersion(t *testing.T) {
 		assert.Equal(t, cases[k], isMajorVersion(k), "input=%q", k)
 	}
 }
+

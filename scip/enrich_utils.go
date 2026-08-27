@@ -3,15 +3,14 @@ package scip
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/scipclient"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 // extractSymbolName extracts a short symbol name from a full SCIP symbol identifier string.
@@ -98,38 +97,30 @@ func inferEdgeKindFromRoles(from, to *basetypes.Node, symbolRoles int32) basetyp
 	if to == nil {
 		return ""
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Call != 0 {
 		return basetypes.EdgeCalls
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Declaration != 0 {
 		switch to.Kind {
 		case basetypes.KindFunction, basetypes.KindMethod:
 			return basetypes.EdgeCalls
 		}
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Type != 0 {
 		return basetypes.EdgeReferences
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Implementation != 0 {
 		return basetypes.EdgeImplements
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Parameter != 0 {
 		return basetypes.EdgeParamOf
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Receiver != 0 {
 		return basetypes.EdgeMemberOf
 	}
-
 	if symbolRoles&scipclient.SymbolRole_Reference != 0 {
 		return basetypes.EdgeReferences
 	}
-
 	return inferEdgeKind(from, to)
 }
 
@@ -201,7 +192,6 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 	var best *basetypes.Edge
 	bestScore := 0
 	bestCount := 0
-
 	edges, err := g.GetOutEdgesContext(ctx, fromID)
 	if err != nil {
 		return nil, err
@@ -210,7 +200,6 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 		if len(kinds) > 0 && !edgeKindAllowed(edge.Kind, kinds) {
 			continue
 		}
-
 		score, err := scoreSCIPEdgeCandidate(ctx, g, edge, toID, line, resolvedSymbol, targetKind)
 		if err != nil {
 			return nil, err
@@ -228,11 +217,9 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 			bestCount++
 		}
 	}
-
 	if best == nil || bestScore == 0 || bestCount != 1 {
 		return nil, nil
 	}
-
 	oldKey := basetypes.EdgeKeyOf(best)
 	best.To = toID
 	if oldKey.To != toID {
@@ -250,7 +237,6 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 	if edge == nil {
 		return 0, nil
 	}
-
 	if targetKind == basetypes.KindFunction || targetKind == basetypes.KindMethod {
 		edgeTargetKind, err := nodeKindFromID(ctx, g, edge.To)
 		if err != nil {
@@ -260,19 +246,16 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 			return 0, nil
 		}
 	}
-
 	score := 0
 	if edge.To == toID {
 		score += 100
 	}
-
 	if line > 0 && edge.Line > 0 {
 		if edge.Line != line {
 			return 0, nil
 		}
 		score += 50
 	}
-
 	existingSymbol := extractNodeIDSymbol(edge.To)
 	if existingSymbol == "" || resolvedSymbol == "" {
 		return 0, nil
@@ -281,29 +264,24 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 		return 0, nil
 	}
 	score += 40
-
 	if isUnresolvedNodeID(edge.To) {
 		score += 15
 	}
-
 	edgeClass := classifyNodeID(edge.To, edge.TargetModuleClass)
 	toClass := classifyNodeID(toID, basetypes.ModuleUnknown)
 	if edgeClass != "unknown" && toClass != "unknown" && edgeClass == toClass {
 		score += 10
 	}
-
 	edgeOwner := extractOwnerHint(edge.To)
 	toOwner := extractOwnerHint(toID)
 	if edgeOwner != "" && toOwner != "" && edgeOwner == toOwner {
 		score += 8
 	}
-
 	edgeModule := extractModuleHint(edge.To, edge.TargetModuleClass)
 	toModule := extractModuleHint(toID, basetypes.ModuleUnknown)
 	if edgeModule != "" && toModule != "" && edgeModule == toModule {
 		score += 8
 	}
-
 	return score, nil
 }
 

@@ -51,3 +51,4 @@ func TestMatchPattern_BadRegex(t *testing.T) {
 		t.Fatalf("MatchPattern bad regex: ok=%v err=%v", ok, err)
 	}
 }
+

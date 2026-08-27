@@ -1,10 +1,9 @@
 package lspstrategy
 
 import (
-	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
+	"sync"
 )
 
 // ReferenceContext provides context for reference classification.
@@ -41,7 +40,6 @@ type SemanticStrategy interface {
 	Name() string
 	// Match reports whether this strategy applies to the given provider and language.
 	Match(providerName string, language string) bool
-
 	// ClassifyReference decides what edge type an LSP reference result should be interpreted as.
 	ClassifyReference(ctx ReferenceContext) basetypes.EdgeKind
 	// ClassifyTypeRelation decides the edge type for type hierarchy (extends/implements).

@@ -1,17 +1,15 @@
 package scipstrategy
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/scipclient"
+	"strings"
 )
 
 // DefaultStrategy is the global default SCIP strategy, implementing the current hardcoded general logic.
 type DefaultStrategy struct{}
 
-func (s *DefaultStrategy) Name() string { return "default" }
-
+func (s *DefaultStrategy) Name() string           { return "default" }
 func (s *DefaultStrategy) Match(_, _ string) bool { return true }
 
 // InferEdgeKind prefers inference from SCIP SymbolRoles, falling back to symbol suffix heuristics.
@@ -83,7 +81,6 @@ func (s *DefaultStrategy) ExtractSymbolName(symbol string) string {
 	}
 	return last
 }
-
 func init() {
 	Register(&DefaultStrategy{})
 }

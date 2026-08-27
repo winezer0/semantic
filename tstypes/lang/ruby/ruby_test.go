@@ -1,12 +1,11 @@
 package ruby
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/ruby"
+	"testing"
 )
 
 func TestRubySpec_ReturnsValidSpec(t *testing.T) {
@@ -23,7 +22,6 @@ func TestRubySpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("Imports should be nil for Ruby")
 	}
 }
-
 func TestRubySupertypes_Extends(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Sub < Svc
@@ -36,7 +34,6 @@ end
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RubySpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -50,7 +47,6 @@ end
 	if classNode == nil {
 		t.Fatal("no class found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 1 {
 		t.Fatalf("supers = %d, want 1", len(supers))
@@ -59,7 +55,6 @@ end
 		t.Errorf("supers[0] = %+v, want Svc/Extends", supers[0])
 	}
 }
-
 func TestRubySupertypes_IncludeModule(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Impl
@@ -73,7 +68,6 @@ end
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RubySpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -87,7 +81,6 @@ end
 	if classNode == nil {
 		t.Fatal("no class found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 1 {
 		t.Fatalf("supers = %d, want 1", len(supers))
@@ -96,7 +89,6 @@ end
 		t.Errorf("supers[0] = %+v, want Greeter/Implements", supers[0])
 	}
 }
-
 func TestRubyNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`def main
@@ -109,7 +101,6 @@ end
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RubySpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -130,13 +121,11 @@ end
 	if callNode == nil {
 		t.Fatal("no call found")
 	}
-
 	typ := spec.NewExprType(callNode, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestRubyCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`def main
@@ -149,7 +138,6 @@ end
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RubySpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -170,7 +158,6 @@ end
 	if callNode == nil {
 		t.Fatal("no call found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -185,7 +172,6 @@ end
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestRubyCall_NewIsFiltered(t *testing.T) {
 	t.Parallel()
 	src := []byte(`def main
@@ -198,7 +184,6 @@ end
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RubySpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -219,14 +204,12 @@ end
 	if callNode == nil {
 		t.Fatal("no call found")
 	}
-
 	// "new" calls should be filtered by Call (handled by NewExprType instead)
 	_, _, ok := spec.Call(callNode, src)
 	if ok {
 		t.Error("Call should return ok=false for .new calls")
 	}
 }
-
 func TestRubyFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class App
@@ -241,7 +224,6 @@ end
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RubySpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -255,7 +237,6 @@ end
 	if classNode == nil {
 		t.Fatal("no class found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) != 1 {
 		t.Fatalf("fields = %d, want 1", len(fields))

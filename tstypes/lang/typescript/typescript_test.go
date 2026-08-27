@@ -1,12 +1,11 @@
 package typescript
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/typescript"
+	"testing"
 )
 
 func TestTypeScriptSpec_ReturnsValidSpec(t *testing.T) {
@@ -19,7 +18,6 @@ func TestTypeScriptSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want this", spec.SelfName)
 	}
 }
-
 func TestTypeScriptSupertypes(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Impl extends Svc implements Greeter {
@@ -31,7 +29,6 @@ func TestTypeScriptSupertypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := TypeScriptSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -45,7 +42,6 @@ func TestTypeScriptSupertypes(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 2 {
 		t.Fatalf("supers = %d, want 2", len(supers))
@@ -57,7 +53,6 @@ func TestTypeScriptSupertypes(t *testing.T) {
 		t.Errorf("supers[1] = %+v, want Greeter/Implements", supers[1])
 	}
 }
-
 func TestTypeScriptFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -70,7 +65,6 @@ func TestTypeScriptFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := TypeScriptSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -84,7 +78,6 @@ func TestTypeScriptFields(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) < 1 {
 		t.Fatalf("fields = %d, want >= 1", len(fields))
@@ -93,7 +86,6 @@ func TestTypeScriptFields(t *testing.T) {
 		t.Errorf("fields[0] = %+v, want name/string", fields[0])
 	}
 }
-
 func TestTypeScriptCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`function main() {
@@ -105,7 +97,6 @@ func TestTypeScriptCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := TypeScriptSpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -126,7 +117,6 @@ func TestTypeScriptCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no call_expression found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -141,7 +131,6 @@ func TestTypeScriptCall(t *testing.T) {
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestTypeScriptNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`function main() {
@@ -153,7 +142,6 @@ func TestTypeScriptNewExprType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := TypeScriptSpec()
 	root := tree.RootNode()
 	var newExpr *sitter.Node
@@ -174,13 +162,11 @@ func TestTypeScriptNewExprType(t *testing.T) {
 	if newExpr == nil {
 		t.Fatal("no new_expression found")
 	}
-
 	typ := spec.NewExprType(newExpr, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestTypeScriptImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`import { Svc } from "./svc";
@@ -192,7 +178,6 @@ import App from "./app";
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := TypeScriptSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) != 2 {

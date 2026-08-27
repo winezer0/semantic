@@ -4,26 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/semmgr"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/semantic/semmgr"
 )
 
 // ===================== Paths =====================
-
 const vulnDemoRoot = `C:\ISEC\Deving\mgcodesec\vulndemo`
 
 func easyFixtureRoot(lang string) string {
 	return filepath.Join(vulnDemoRoot, "easy", lang)
 }
-
 func repoRootDir(t *testing.T) string {
 	t.Helper()
 	wd, err := os.Getwd()
@@ -39,18 +36,15 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 	t.Helper()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-
 	ext, ok := reg.GetByLanguage(langDirToExt(langDir))
 	if !ok {
 		return nil, nil
 	}
-
 	// Build extension set for fast filtering.
 	extSet := make(map[string]bool, len(ext.Extensions()))
 	for _, e := range ext.Extensions() {
 		extSet[e] = true
 	}
-
 	langRoot := filepath.Join(root, "testdata", langDir)
 	if absoluteRoot, err := filepath.Abs(root); err == nil {
 		if semanticRoot, rootErr := filepath.Abs(repoRootDir(t)); rootErr == nil && absoluteRoot == semanticRoot {
@@ -71,7 +65,6 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 		return nil
 	})
 	sort.Strings(relPaths)
-
 	var allNodes []*basetypes.Node
 	var allEdges []*basetypes.Edge
 	for _, rel := range relPaths {
@@ -88,7 +81,6 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 	}
 	return allNodes, allEdges
 }
-
 func langDirToExt(langDir string) string {
 	switch langDir {
 	case "go":
@@ -123,7 +115,6 @@ func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.Context
 }
 
 // ===================== LSP Availability Check =====================
-
 // assertLSPProviderReady checks whether the LSP Provider for the given language is actually available.
 // The check flow is done inside lspcheck:
 //  1. Project config file validation: when spec.ProjectConfigFiles is non-empty, check for required files under absRoot
@@ -163,7 +154,6 @@ func skipUnlessLSPEnabled(t *testing.T) {
 }
 
 // ===================== ID-format-agnostic Matching =====================
-
 type edgeMatch struct {
 	FromKind basetypes.NodeKind
 	FromName string
@@ -201,7 +191,6 @@ func findEdge(store memstore.ContextStore, m edgeMatch) (*basetypes.Edge, error)
 	}
 	return nil, nil
 }
-
 func assertEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	t.Helper()
 	e, err := findEdge(store, m)
@@ -213,7 +202,6 @@ func assertEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
 	}
 }
-
 func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	t.Helper()
 	e, err := findEdge(store, m)
@@ -235,7 +223,6 @@ func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 func assertExternalSymbolEdge(t *testing.T, store memstore.ContextStore,
 	fromName, fromFile, kind string,
 	pkgName, typeName, method, expectedPrefix string) {
-
 	t.Helper()
 	edges, err := store.AllEdgesContext(context.Background())
 	if err != nil {
@@ -282,23 +269,19 @@ func assertExternalSymbolEdge(t *testing.T, store memstore.ContextStore,
 }
 
 // ===================== Edge Diff =====================
-
 type EdgeKey struct {
 	From, To string
 	Kind     basetypes.EdgeKind
 }
-
 type EdgeJSONDiff struct {
 	Added   []*basetypes.Edge `json:"added"`
 	Removed []*basetypes.Edge `json:"removed"`
 	Updated []EdgeUpdate      `json:"updated"`
 }
-
 type EdgeUpdate struct {
 	Before *basetypes.Edge `json:"before"`
 	After  *basetypes.Edge `json:"after"`
 }
-
 type EdgeKindSummary struct {
 	Kind    basetypes.EdgeKind `json:"kind"`
 	Added   int                `json:"added"`
@@ -318,11 +301,9 @@ func cloneEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 	}
 	return out
 }
-
 func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 	beforeMap := map[EdgeKey]*basetypes.Edge{}
 	afterMap := map[EdgeKey]*basetypes.Edge{}
-
 	for _, e := range before {
 		if e != nil {
 			beforeMap[EdgeKey{e.From, e.To, e.Kind}] = e
@@ -333,10 +314,8 @@ func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 			afterMap[EdgeKey{e.From, e.To, e.Kind}] = e
 		}
 	}
-
 	var added, removed []*basetypes.Edge
 	var updated []EdgeUpdate
-
 	for k, e := range afterMap {
 		if _, ok := beforeMap[k]; !ok {
 			added = append(added, e)
@@ -354,18 +333,14 @@ func calcDiff(before, after []*basetypes.Edge) EdgeJSONDiff {
 			}
 		}
 	}
-
 	sort.Slice(added, func(i, j int) bool { return added[i].From < added[j].From })
 	sort.Slice(removed, func(i, j int) bool { return removed[i].From < removed[j].From })
 	sort.Slice(updated, func(i, j int) bool { return updated[i].After.From < updated[j].After.From })
-
 	return EdgeJSONDiff{Added: added, Removed: removed, Updated: updated}
 }
-
 func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 	type counts struct{ added, removed, updated int }
 	m := map[basetypes.EdgeKind]counts{}
-
 	for _, e := range diff.Added {
 		c := m[e.Kind]
 		c.added++
@@ -381,7 +356,6 @@ func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 		c.updated++
 		m[u.After.Kind] = c
 	}
-
 	var summary []EdgeKindSummary
 	for k, c := range m {
 		summary = append(summary, EdgeKindSummary{Kind: k, Added: c.added, Removed: c.removed, Updated: c.updated})
@@ -389,7 +363,6 @@ func summarizeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 	sort.Slice(summary, func(i, j int) bool { return summary[i].Kind < summary[j].Kind })
 	return summary
 }
-
 func itoa(n int) string { return fmt.Sprintf("%d", n) }
 
 // Returns nodes / edges. root is the temp directory, srcDirName is the subdirectory name (usually "src").
@@ -397,7 +370,6 @@ func parseGoModDir(t *testing.T, root, srcDirName string) ([]*basetypes.Node, []
 	t.Helper()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-
 	srcRoot := filepath.Join(root, srcDirName)
 	var relPaths []string
 	filepath.Walk(srcRoot, func(path string, info os.FileInfo, err error) error {
@@ -409,7 +381,6 @@ func parseGoModDir(t *testing.T, root, srcDirName string) ([]*basetypes.Node, []
 		return nil
 	})
 	sort.Strings(relPaths)
-
 	var allNodes []*basetypes.Node
 	var allEdges []*basetypes.Edge
 	for _, rel := range relPaths {

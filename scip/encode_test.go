@@ -2,12 +2,10 @@ package scip
 
 import (
 	"encoding/binary"
-
 	"github.com/winezer0/semantic/scipclient"
 )
 
 // The following Protobuf encoding helper functions are used only in tests.
-
 func encodeSCIPForTesting(index *scipclient.SCIPIndex) []byte {
 	var buf []byte
 	for _, doc := range index.Documents {
@@ -17,7 +15,6 @@ func encodeSCIPForTesting(index *scipclient.SCIPIndex) []byte {
 	}
 	return buf
 }
-
 func encodeSCIPDocumentForTesting(doc *scipclient.SCIPDocument) []byte {
 	var buf []byte
 	if doc.RelativePath != "" {
@@ -36,7 +33,6 @@ func encodeSCIPDocumentForTesting(doc *scipclient.SCIPDocument) []byte {
 	}
 	return buf
 }
-
 func encodeSCIPOccurrenceForTesting(occ *scipclient.SCIPOccurrence) []byte {
 	var buf []byte
 	if len(occ.Range) > 0 {
@@ -57,7 +53,6 @@ func encodeSCIPOccurrenceForTesting(occ *scipclient.SCIPOccurrence) []byte {
 	}
 	return buf
 }
-
 func encodeSCIPSymbolInfoForTesting(sym *scipclient.SCIPSymbolInfo) []byte {
 	var buf []byte
 	if sym.Symbol != "" {
@@ -75,7 +70,6 @@ func encodeSCIPSymbolInfoForTesting(sym *scipclient.SCIPSymbolInfo) []byte {
 	}
 	return buf
 }
-
 func encodeSCIPRelationshipForTesting(rel *scipclient.SCIPRelationship) []byte {
 	var buf []byte
 	if rel.Symbol != "" {
@@ -88,11 +82,9 @@ func encodeSCIPRelationshipForTesting(rel *scipclient.SCIPRelationship) []byte {
 	}
 	return buf
 }
-
 func appendTag(buf []byte, fieldNum, wireType int) []byte {
 	return binary.AppendUvarint(buf, uint64(fieldNum<<3|wireType))
 }
-
 func appendBytes(buf, data []byte) []byte {
 	buf = binary.AppendUvarint(buf, uint64(len(data)))
 	return append(buf, data...)

@@ -1,11 +1,10 @@
 package dart
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/dart"
+	"testing"
 )
 
 func TestDartSpec_ReturnsValidSpec(t *testing.T) {
@@ -18,7 +17,6 @@ func TestDartSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("Languages = %v, want [dart]", spec.Languages)
 	}
 }
-
 func TestDartFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -31,7 +29,6 @@ func TestDartFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := DartSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -44,7 +41,6 @@ func TestDartFields(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_definition found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) != 2 {
 		t.Fatalf("fields = %d, want 2; fields: %v", len(fields), fields)
@@ -56,7 +52,6 @@ func TestDartFields(t *testing.T) {
 		t.Errorf("fields[1].Name = %q, want count", fields[1].Name)
 	}
 }
-
 func TestDartParams(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -68,7 +63,6 @@ func TestDartParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := DartSpec()
 	root := tree.RootNode()
 	var methodNode *sitter.Node
@@ -89,7 +83,6 @@ func TestDartParams(t *testing.T) {
 	if methodNode == nil {
 		t.Fatal("no method_signature found")
 	}
-
 	params := spec.Params(methodNode, src)
 	if len(params) != 2 {
 		t.Fatalf("params = %d, want 2", len(params))
@@ -101,7 +94,6 @@ func TestDartParams(t *testing.T) {
 		t.Errorf("params[1] = %+v, want x/int", params[1])
 	}
 }
-
 func TestDartCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -115,7 +107,6 @@ func TestDartCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := DartSpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -136,7 +127,6 @@ func TestDartCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no expression_statement found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -151,7 +141,6 @@ func TestDartCall(t *testing.T) {
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestDartNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -165,7 +154,6 @@ func TestDartNewExprType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := DartSpec()
 	root := tree.RootNode()
 	var initNode *sitter.Node
@@ -186,13 +174,11 @@ func TestDartNewExprType(t *testing.T) {
 	if initNode == nil {
 		t.Fatal("no initialized_variable_definition found")
 	}
-
 	typ := spec.NewExprType(initNode, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestDartSupertypes(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Impl extends Base implements IFace {
@@ -204,7 +190,6 @@ func TestDartSupertypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := DartSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -217,7 +202,6 @@ func TestDartSupertypes(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_definition found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 2 {
 		t.Fatalf("supers = %d, want 2; supers: %v", len(supers), supers)
@@ -229,7 +213,6 @@ func TestDartSupertypes(t *testing.T) {
 		t.Errorf("supers[1].Name = %q, want IFace", supers[1].Name)
 	}
 }
-
 func TestDartReturnType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -242,7 +225,6 @@ func TestDartReturnType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := DartSpec()
 	root := tree.RootNode()
 	var methods []*sitter.Node

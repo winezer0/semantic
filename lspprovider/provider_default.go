@@ -6,7 +6,6 @@ import (
 
 // DefaultLSPConfigs 返回内置 LSP 服务配置列表。
 func DefaultLSPConfigs() []semtypes.LSPProviderConfig {
-
 	var allLSPProviderConfigs = [][]semtypes.LSPProviderConfig{
 		DefaultGoLSPServers,
 		DefaultJsTsLSPServers,
@@ -29,13 +28,11 @@ func DefaultLSPConfigs() []semtypes.LSPProviderConfig {
 		DefaultJSONLSPServers,
 		DefaultBashLSPServers,
 	}
-
 	// 一次性合并所有语言分组
 	var DefaultLSPServers []semtypes.LSPProviderConfig
 	for _, group := range allLSPProviderConfigs {
 		DefaultLSPServers = append(DefaultLSPServers, group...)
 	}
-
 	// DefaultLSPServers 内置全部LSP语言服务标准配置列表
 	// 每条ServerSpec对应一套语言服务的启动参数、支持后缀、优先级、并发限制等完整规则
 	// 优先级规则说明：数值越小优先级越高；同一文件后缀匹配多个服务时，优先选用优先级更低的服务

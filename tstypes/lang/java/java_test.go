@@ -1,12 +1,11 @@
 package java
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/java"
+	"testing"
 )
 
 func TestJavaSpec_ReturnsValidSpec(t *testing.T) {
@@ -22,7 +21,6 @@ func TestJavaSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want this", spec.SelfName)
 	}
 }
-
 func TestJavaSupertypes_ExtendsAndImplements(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Dog extends Animal implements Pet, Runnable {}`)
@@ -32,7 +30,6 @@ func TestJavaSupertypes_ExtendsAndImplements(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := JavaSpec()
 	root := tree.RootNode()
 	// Find class_declaration
@@ -46,7 +43,6 @@ func TestJavaSupertypes_ExtendsAndImplements(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 3 {
 		t.Fatalf("supers = %d, want 3; supers: %v", len(supers), supers)
@@ -64,7 +60,6 @@ func TestJavaSupertypes_ExtendsAndImplements(t *testing.T) {
 		t.Errorf("supers[2] = %+v, want Runnable/Implements", supers[2])
 	}
 }
-
 func TestJavaFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -77,7 +72,6 @@ func TestJavaFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := JavaSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -90,7 +84,6 @@ func TestJavaFields(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) != 2 {
 		t.Fatalf("fields = %d, want 2", len(fields))
@@ -102,7 +95,6 @@ func TestJavaFields(t *testing.T) {
 		t.Errorf("fields[1] = %+v, want count/int", fields[1])
 	}
 }
-
 func TestJavaParams(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -114,7 +106,6 @@ func TestJavaParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := JavaSpec()
 	root := tree.RootNode()
 	// Find method_declaration
@@ -136,7 +127,6 @@ func TestJavaParams(t *testing.T) {
 	if methodNode == nil {
 		t.Fatal("no method_declaration found")
 	}
-
 	params := spec.Params(methodNode, src)
 	if len(params) != 2 {
 		t.Fatalf("params = %d, want 2", len(params))
@@ -148,7 +138,6 @@ func TestJavaParams(t *testing.T) {
 		t.Errorf("params[1] = %+v, want y/int", params[1])
 	}
 }
-
 func TestJavaCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -162,7 +151,6 @@ func TestJavaCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := JavaSpec()
 	root := tree.RootNode()
 	// Find method_invocation
@@ -184,7 +172,6 @@ func TestJavaCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no method_invocation found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -199,7 +186,6 @@ func TestJavaCall(t *testing.T) {
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestJavaImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`import java.util.List;
@@ -211,7 +197,6 @@ import java.util.Map;
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := JavaSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) != 2 {
@@ -224,7 +209,6 @@ import java.util.Map;
 		t.Errorf("imports[1] = %+v", imports[1])
 	}
 }
-
 func TestJavaLocalBinding(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -239,7 +223,6 @@ func TestJavaLocalBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := JavaSpec()
 	root := tree.RootNode()
 	// Find local_variable_declaration
@@ -261,7 +244,6 @@ func TestJavaLocalBinding(t *testing.T) {
 	if declNode == nil {
 		t.Fatal("no local_variable_declaration found")
 	}
-
 	lb, ok := spec.LocalBinding(declNode, src)
 	if !ok {
 		t.Fatal("LocalBinding returned ok=false")

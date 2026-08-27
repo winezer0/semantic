@@ -140,3 +140,4 @@ func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 		basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: name, PkgName: importPath, IsResolved: true}.ToNodeID(),
 	}
 }
+

@@ -43,7 +43,6 @@ var DefaultRubyLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultLuaLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Lua 语言服务
@@ -66,7 +65,6 @@ var DefaultLuaLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultSwiftLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Swift sourcekit-lsp（苹果官方）
@@ -86,7 +84,6 @@ var DefaultSwiftLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultHaskellLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Haskell 语言服务
@@ -108,7 +105,6 @@ var DefaultHaskellLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultElixirLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Elixir 语言服务
@@ -129,7 +125,6 @@ var DefaultElixirLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultOCamlLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// OCaml ocamllsp
@@ -150,7 +145,6 @@ var DefaultOCamlLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultZigLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Zig zls LSP
@@ -171,7 +165,6 @@ var DefaultZigLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultHclLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Terraform HCL 基础设施配置语言
@@ -196,7 +189,6 @@ var DefaultHclLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultYamlLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// YAML配置文件LSP
@@ -218,7 +210,6 @@ var DefaultYamlLSPServers = []semtypes.LSPProviderConfig{
 		HealthCheck: []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"--version"}}}},
 	},
 }
-
 var DefaultJSONLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// JSON/JSONC 配置文件LSP
@@ -243,7 +234,6 @@ var DefaultJSONLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultBashLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Shell/Bash脚本语言服务

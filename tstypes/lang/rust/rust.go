@@ -1,12 +1,11 @@
 package rust
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/rust"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func RustSpec() *langspec.LangSpec {
@@ -50,7 +49,6 @@ func RustSpec() *langspec.LangSpec {
 		Imports: rustImports,
 	}
 }
-
 func rustTypeDeclName(n *sitter.Node, src []byte) string {
 	if n.Type() == "impl_item" {
 		t := n.ChildByFieldName("type")
@@ -61,7 +59,6 @@ func rustTypeDeclName(n *sitter.Node, src []byte) string {
 	}
 	return langspec.FieldText(n, "name", src)
 }
-
 func rustSupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 	if n.Type() != "impl_item" {
 		return nil
@@ -113,7 +110,6 @@ func rustParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func rustLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	switch n.Type() {
 	case "let_declaration":
@@ -135,7 +131,6 @@ func rustLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func rustCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "call_expression" {
 		return nil, "", false
@@ -151,7 +146,6 @@ func rustCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	}
 	return val, field.Content(src), true
 }
-
 func rustNewExprType(n *sitter.Node, src []byte) string {
 	switch n.Type() {
 	case "struct_expression":
@@ -243,7 +237,6 @@ func rustUseImports(n *sitter.Node, src []byte, prefix string) []langspec.Import
 	}
 	return nil
 }
-
 func joinUsePath(prefix, rest string) string {
 	for _, tok := range []string{"crate", "self", "super"} {
 		rest = strings.TrimPrefix(rest, tok+"/")
@@ -259,7 +252,6 @@ func joinUsePath(prefix, rest string) string {
 	}
 	return prefix + "/" + rest
 }
-
 func useParent(full string) string {
 	if i := strings.LastIndex(full, "/"); i >= 0 {
 		return full[:i]

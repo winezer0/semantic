@@ -3,13 +3,12 @@ package tstypes
 import (
 	"context"
 	"fmt"
-	"sort"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"sort"
 )
 
 // applier 承载单次语义增强流程中所有对图存储的读写操作。
@@ -125,7 +124,6 @@ func (a *applier) flush() {
 }
 
 // --- 调用关系落地处理模块 ------------------------------------------------
-
 // applyCall 处理单条函数调用事实，解析调用接收者类型、查找目标方法，成功匹配后创建/更新调用关联边
 func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichResult) error {
 	recvType := cf.recvType
@@ -204,7 +202,6 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 }
 
 // --- 父类/父接口继承关系 ------------------------------------------------
-
 // applySuper 处理单条继承/实现语义事实，生成或更新类型与父类型之间的extends/implements关联边
 func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichResult) error {
 	typeNode, ok := idx.superTypes[sf.typeName]
@@ -282,7 +279,6 @@ func isUnresolvableStub(to string) bool {
 }
 
 // --- 节点元数据 ----------------------------------------------------------
-
 // applyMeta 处理单条元数据事实，为目标节点补充语义元信息；不会覆盖已存在的元数据字段，修改节点后缓存待批量刷入图存储
 func (a *applier) applyMeta(idx *fileIndex, mf metaFact, res *semtypes.EnrichResult) {
 	var node *basetypes.Node

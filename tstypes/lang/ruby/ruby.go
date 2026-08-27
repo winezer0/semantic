@@ -1,12 +1,11 @@
 package ruby
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/ruby"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func RubySpec() *langspec.LangSpec {
@@ -84,14 +83,12 @@ func rubySupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 	})
 	return out
 }
-
 func rubyBody(n *sitter.Node) *sitter.Node {
 	if body := n.ChildByFieldName("body"); body != nil {
 		return body
 	}
 	return langspec.FirstChildOfType(n, "body_statement")
 }
-
 func rubyConstantText(n *sitter.Node, src []byte) string {
 	switch n.Type() {
 	case "constant":
@@ -157,7 +154,6 @@ func rubyParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func rubyLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	if n.Type() != "assignment" {
 		return langspec.LocalBind{}, false
@@ -175,7 +171,6 @@ func rubyLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func rubyCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "call" {
 		return nil, "", false
@@ -190,7 +185,6 @@ func rubyCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	}
 	return recv, method, true
 }
-
 func rubyNewExprType(n *sitter.Node, src []byte) string {
 	if n.Type() != "call" {
 		return ""

@@ -1,11 +1,10 @@
 package lspresolver
 
 import (
+	"github.com/winezer0/semantic/semtypes"
 	"path/filepath"
 	"strings"
 	"sync"
-
-	"github.com/winezer0/semantic/semtypes"
 )
 
 // ResolverHelperRegistry is an LSPHelper registry for multi-repository scenarios.
@@ -13,7 +12,6 @@ type ResolverHelperRegistry struct {
 	mu      sync.RWMutex
 	entries []registryEntry
 }
-
 type registryEntry struct {
 	prefix string
 	helper semtypes.LSPHelper

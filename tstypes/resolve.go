@@ -1,10 +1,9 @@
 package tstypes
 
 import (
+	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"strings"
-
-	"github.com/winezer0/parser/basetypes"
 )
 
 // receiverTypeKinds 定义方法调用接收者允许匹配的节点类型集合：

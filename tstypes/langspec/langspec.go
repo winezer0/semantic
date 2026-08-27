@@ -35,28 +35,22 @@ type Import struct {
 
 // LangSpec 通用引擎的语言适配配置
 type LangSpec struct {
-	ProviderName string
-	Languages    []string
-
-	GrammarFor func(filePath string) *sitter.Language
-
-	TypeDeclTypes map[string]bool
-	FuncDeclTypes map[string]bool
-
-	SelfName string
-
-	TypeDeclName func(n *sitter.Node, src []byte) string
-	Supertypes   func(n *sitter.Node, src []byte) []SuperRef
-	Fields       func(n *sitter.Node, src []byte) []Binding
-	Params       func(fn *sitter.Node, src []byte) []Binding
-	ReturnType   func(fn *sitter.Node, src []byte) string
-	LocalBinding func(n *sitter.Node, src []byte) (LocalBind, bool)
-	Call         func(n *sitter.Node, src []byte) (recv *sitter.Node, method string, ok bool)
-	NewExprType  func(n *sitter.Node, src []byte) string
-	FieldRef     func(n *sitter.Node, src []byte) (string, bool)
-	Imports      func(root *sitter.Node, src []byte) []Import
-
+	ProviderName   string
+	Languages      []string
+	GrammarFor     func(filePath string) *sitter.Language
+	TypeDeclTypes  map[string]bool
+	FuncDeclTypes  map[string]bool
+	SelfName       string
+	TypeDeclName   func(n *sitter.Node, src []byte) string
+	Supertypes     func(n *sitter.Node, src []byte) []SuperRef
+	Fields         func(n *sitter.Node, src []byte) []Binding
+	Params         func(fn *sitter.Node, src []byte) []Binding
+	ReturnType     func(fn *sitter.Node, src []byte) string
+	LocalBinding   func(n *sitter.Node, src []byte) (LocalBind, bool)
+	Call           func(n *sitter.Node, src []byte) (recv *sitter.Node, method string, ok bool)
+	NewExprType    func(n *sitter.Node, src []byte) string
+	FieldRef       func(n *sitter.Node, src []byte) (string, bool)
+	Imports        func(root *sitter.Node, src []byte) []Import
 	SupertypeKinds map[basetypes.NodeKind]bool
-
-	NormalizeType func(t string) string
+	NormalizeType  func(t string) string
 }

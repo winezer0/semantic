@@ -3,11 +3,10 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspclient"
+	"path/filepath"
 )
 
 // nodeLocator 维护图节点到文件的索引，用于将 LSP 返回的位置信息匹配到图节点。

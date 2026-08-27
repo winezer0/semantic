@@ -3,9 +3,8 @@ package lspprovider
 import (
 	"encoding/json"
 	"fmt"
-	"path/filepath"
-
 	"github.com/winezer0/semantic/lspclient"
+	"path/filepath"
 )
 
 // request 执行一次可自动重连的 LSP 请求。
@@ -48,34 +47,28 @@ func (p *Provider) Definition(repoRoot, relPath string, line, column int) ([]lsp
 	if err != nil {
 		return nil, err
 	}
-
 	if rawResult == nil {
 		return nil, nil
 	}
-
 	// LSP 规范允许返回 Location | Location[] | LocationLink[] | null
 	// 这里我们尝试将 rawResult 转换为 []lspclient.Location
 	// 由于 json.Unmarshal 已经将 rawResult 解析为 map[string]any 或 []any，
 	// 我们需要重新序列化再反序列化，或者使用类型断言。
 	// 最简单的方法是使用 json.Marshal 和 json.Unmarshal
-
 	// 先尝试解析为数组
 	var locations []lspclient.Location
 	rawBytes, err := json.Marshal(rawResult)
 	if err != nil {
 		return nil, err
 	}
-
 	if err := json.Unmarshal(rawBytes, &locations); err == nil {
 		return locations, nil
 	}
-
 	// 如果解析为数组失败，尝试解析为单个 Location
 	var singleLocation lspclient.Location
 	if err := json.Unmarshal(rawBytes, &singleLocation); err == nil {
 		return []lspclient.Location{singleLocation}, nil
 	}
-
 	return nil, fmt.Errorf("unexpected definition result type")
 }
 

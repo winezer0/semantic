@@ -1,10 +1,9 @@
 package lspprovider
 
 import (
+	"github.com/winezer0/semantic/semtypes"
 	"path/filepath"
 	"strings"
-
-	"github.com/winezer0/semantic/semtypes"
 )
 
 var extToSpec map[string]*semtypes.LSPProviderConfig

@@ -10,7 +10,6 @@ import (
 // Windows bug, exercised here via the pure helpers so these assertions run
 // (and would have caught the bug) on the Linux/macOS CI runners — Windows
 // only builds in CI, it does not run the test suite.
-
 func TestSlashAbsToURI(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ in, want string }{
@@ -26,7 +25,6 @@ func TestSlashAbsToURI(t *testing.T) {
 		}
 	}
 }
-
 func TestURIToSlashAbs(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ in, want string }{
@@ -74,7 +72,6 @@ func TestPathToURI_RoundTrip_NativeOS(t *testing.T) {
 		t.Errorf("round-trip on %s: PathToURI(%q) -> %q -> %q", runtime.GOOS, abs, uri, got)
 	}
 }
-
 func TestURIToRepoRel(t *testing.T) {
 	t.Parallel()
 	repo, _ := filepath.Abs("myrepo")

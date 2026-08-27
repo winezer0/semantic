@@ -78,7 +78,6 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 		return
 	}
 	t := n.Type()
-
 	if b.spec.TypeDeclTypes[t] && b.spec.TypeDeclName != nil {
 		name := b.spec.TypeDeclName(n, b.src)
 		if name != "" {
@@ -102,7 +101,6 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 			return
 		}
 	}
-
 	if b.spec.FuncDeclTypes[t] {
 		fEnv := newScope(env, scopeFunc)
 		if b.spec.Params != nil {
@@ -120,7 +118,6 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 		b.walkChildren(n, fEnv)
 		return
 	}
-
 	if b.spec.LocalBinding != nil {
 		if lb, ok := b.spec.LocalBinding(n, b.src); ok {
 			typ := b.spec.Normalize(lb.DeclType)
@@ -137,7 +134,6 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 			}
 		}
 	}
-
 	if b.spec.Call != nil {
 		if recv, method, ok := b.spec.Call(n, b.src); ok && method != "" {
 			if cf, grounded := b.receiverFact(recv, env); grounded {
@@ -147,7 +143,6 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 			}
 		}
 	}
-
 	b.walkChildren(n, env)
 }
 

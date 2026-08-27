@@ -1,14 +1,13 @@
 package typescript
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/javascript"
 	"github.com/winezer0/parser/tsitter/tsx"
 	"github.com/winezer0/parser/tsitter/typescript"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func TypeScriptSpec() *langspec.LangSpec {
@@ -175,7 +174,6 @@ func tsParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func tsLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	switch n.Type() {
 	case "variable_declarator":
@@ -201,7 +199,6 @@ func tsLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func tsCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "call_expression" {
 		return nil, "", false
@@ -259,7 +256,6 @@ func tsImports(root *sitter.Node, src []byte) []langspec.Import {
 	})
 	return out
 }
-
 func typeAnnotationText(annot *sitter.Node, src []byte) string {
 	if annot == nil {
 		return ""

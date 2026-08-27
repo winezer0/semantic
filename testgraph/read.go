@@ -3,10 +3,9 @@ package testgraph
 
 import (
 	"context"
-	"iter"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"iter"
 )
 
 func Node(ctx context.Context, store memstore.ContextStore, id string) *basetypes.Node {
@@ -16,7 +15,6 @@ func Node(ctx context.Context, store memstore.ContextStore, id string) *basetype
 	}
 	return node
 }
-
 func OutEdges(ctx context.Context, store memstore.ContextStore, id string) []*basetypes.Edge {
 	edges, err := store.GetOutEdgesContext(ctx, id)
 	if err != nil {
@@ -24,7 +22,6 @@ func OutEdges(ctx context.Context, store memstore.ContextStore, id string) []*ba
 	}
 	return edges
 }
-
 func InEdges(ctx context.Context, store memstore.ContextStore, id string) []*basetypes.Edge {
 	edges, err := store.GetInEdgesContext(ctx, id)
 	if err != nil {
@@ -32,7 +29,6 @@ func InEdges(ctx context.Context, store memstore.ContextStore, id string) []*bas
 	}
 	return edges
 }
-
 func AllNodes(ctx context.Context, store memstore.ContextStore) []*basetypes.Node {
 	nodes, err := store.AllNodesContext(ctx)
 	if err != nil {
@@ -40,7 +36,6 @@ func AllNodes(ctx context.Context, store memstore.ContextStore) []*basetypes.Nod
 	}
 	return nodes
 }
-
 func AllEdges(ctx context.Context, store memstore.ContextStore) []*basetypes.Edge {
 	edges, err := store.AllEdgesContext(ctx)
 	if err != nil {
@@ -48,7 +43,6 @@ func AllEdges(ctx context.Context, store memstore.ContextStore) []*basetypes.Edg
 	}
 	return edges
 }
-
 func NodesByName(ctx context.Context, store memstore.ContextStore, name string) []*basetypes.Node {
 	nodes, err := store.FindNodesByNameContext(ctx, name)
 	if err != nil {
@@ -56,7 +50,6 @@ func NodesByName(ctx context.Context, store memstore.ContextStore, name string) 
 	}
 	return nodes
 }
-
 func NodesByNameInRepo(ctx context.Context, store memstore.ContextStore, name, repo string) []*basetypes.Node {
 	nodes, err := store.FindNodesByNameContext(ctx, name)
 	if err != nil {
@@ -73,7 +66,6 @@ func NodesByNameInRepo(ctx context.Context, store memstore.ContextStore, name, r
 	}
 	return filtered
 }
-
 func EdgesByKind(ctx context.Context, store memstore.ContextStore, kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		edges, err := store.EdgesByKindContext(ctx, kind)

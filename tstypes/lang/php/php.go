@@ -1,12 +1,11 @@
 package php
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/php"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func PhpSpec() *langspec.LangSpec {
@@ -37,7 +36,6 @@ func PhpSpec() *langspec.LangSpec {
 		Imports:      phpImports,
 	}
 }
-
 func phpFindChild(n *sitter.Node, typeName string) *sitter.Node {
 	return langspec.FirstChildOfType(n, typeName)
 }
@@ -91,7 +89,6 @@ func phpFields(n *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func phpPropertyType(n *sitter.Node, src []byte) string {
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		c := n.NamedChild(i)
@@ -102,7 +99,6 @@ func phpPropertyType(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func phpExtractVarName(n *sitter.Node, src []byte) string {
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		c := n.NamedChild(i)
@@ -112,7 +108,6 @@ func phpExtractVarName(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func phpStripDollar(s string) string {
 	return strings.TrimPrefix(s, "$")
 }
@@ -145,7 +140,6 @@ func phpParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func phpReturnType(fn *sitter.Node, src []byte) string {
 	for i := 0; i < int(fn.NamedChildCount()); i++ {
 		c := fn.NamedChild(i)
@@ -156,7 +150,6 @@ func phpReturnType(fn *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func phpLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	switch n.Type() {
 	case "expression_statement":
@@ -184,7 +177,6 @@ func phpLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func phpCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "member_call_expression" {
 		return nil, "", false
@@ -208,7 +200,6 @@ func phpCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	}
 	return recv, method, true
 }
-
 func phpNewExprType(n *sitter.Node, src []byte) string {
 	if n.Type() != "object_creation_expression" {
 		return ""
@@ -222,7 +213,6 @@ func phpNewExprType(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 func phpFieldRef(n *sitter.Node, src []byte) (string, bool) {
 	if n.Type() != "member_access_expression" {
 		return "", false

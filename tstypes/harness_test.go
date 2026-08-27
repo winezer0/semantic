@@ -2,15 +2,14 @@ package tstypes
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/testgraph"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
 )
 
 // buildFixture writes the fixture files under a temp dir, indexes them
@@ -23,7 +22,6 @@ func buildFixture(t *testing.T, files map[string]string) (*graph_memory.MemorySt
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-
 	for rel, content := range files {
 		abs := filepath.Join(dir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {

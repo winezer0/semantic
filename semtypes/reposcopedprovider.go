@@ -2,7 +2,6 @@ package semtypes
 
 import (
 	"context"
-
 	"github.com/winezer0/parser/memstore"
 )
 

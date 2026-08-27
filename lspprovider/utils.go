@@ -1,13 +1,12 @@
 package lspprovider
 
 import (
-	"os/exec"
-	"path/filepath"
-	"strings"
-
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspuri"
 	"github.com/winezer0/semantic/semtypes"
+	"os/exec"
+	"path/filepath"
+	"strings"
 )
 
 // pathToURI 将本地路径转换为 file URI。

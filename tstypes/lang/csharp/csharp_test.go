@@ -1,12 +1,11 @@
 package csharp
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/csharp"
+	"testing"
 )
 
 func TestCSharpSpec_ReturnsValidSpec(t *testing.T) {
@@ -19,7 +18,6 @@ func TestCSharpSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want this", spec.SelfName)
 	}
 }
-
 func TestCSharpSupertypes_BaseList(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Impl : Svc, IGreeter {
@@ -31,7 +29,6 @@ func TestCSharpSupertypes_BaseList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := CSharpSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -45,7 +42,6 @@ func TestCSharpSupertypes_BaseList(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 2 {
 		t.Fatalf("supers = %d, want 2", len(supers))
@@ -58,7 +54,6 @@ func TestCSharpSupertypes_BaseList(t *testing.T) {
 		t.Errorf("supers[1].Name = %q, want IGreeter", supers[1].Name)
 	}
 }
-
 func TestCSharpSupertypes_InterfaceExtends(t *testing.T) {
 	t.Parallel()
 	src := []byte(`interface IDerived : IBase {
@@ -70,7 +65,6 @@ func TestCSharpSupertypes_InterfaceExtends(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := CSharpSpec()
 	root := tree.RootNode()
 	var ifaceNode *sitter.Node
@@ -84,7 +78,6 @@ func TestCSharpSupertypes_InterfaceExtends(t *testing.T) {
 	if ifaceNode == nil {
 		t.Fatal("no interface_declaration found")
 	}
-
 	supers := spec.Supertypes(ifaceNode, src)
 	if len(supers) != 1 {
 		t.Fatalf("supers = %d, want 1", len(supers))
@@ -93,7 +86,6 @@ func TestCSharpSupertypes_InterfaceExtends(t *testing.T) {
 		t.Errorf("supers[0] = %+v, want IBase/Extends", supers[0])
 	}
 }
-
 func TestCSharpFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -106,7 +98,6 @@ func TestCSharpFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := CSharpSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -120,7 +111,6 @@ func TestCSharpFields(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) != 2 {
 		t.Fatalf("fields = %d, want 2", len(fields))
@@ -132,7 +122,6 @@ func TestCSharpFields(t *testing.T) {
 		t.Errorf("fields[1] = %+v, want Count/int", fields[1])
 	}
 }
-
 func TestCSharpCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -146,7 +135,6 @@ func TestCSharpCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := CSharpSpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -167,7 +155,6 @@ func TestCSharpCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no invocation_expression found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -182,7 +169,6 @@ func TestCSharpCall(t *testing.T) {
 		t.Errorf("method = %q, want Run", method)
 	}
 }
-
 func TestCSharpNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -196,7 +182,6 @@ func TestCSharpNewExprType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := CSharpSpec()
 	root := tree.RootNode()
 	var newExpr *sitter.Node
@@ -217,13 +202,11 @@ func TestCSharpNewExprType(t *testing.T) {
 	if newExpr == nil {
 		t.Fatal("no object_creation_expression found")
 	}
-
 	typ := spec.NewExprType(newExpr, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestCSharpImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`using System.Collections.Generic;
@@ -236,7 +219,6 @@ using static System.Math;
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := CSharpSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) != 2 {

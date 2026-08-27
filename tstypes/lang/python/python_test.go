@@ -1,12 +1,11 @@
 package python
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/python"
+	"testing"
 )
 
 func TestPythonSpec_ReturnsValidSpec(t *testing.T) {
@@ -19,7 +18,6 @@ func TestPythonSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want self", spec.SelfName)
 	}
 }
-
 func TestPythonSupertypes(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Dog(Animal, Pet):
@@ -31,7 +29,6 @@ func TestPythonSupertypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PythonSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -44,7 +41,6 @@ func TestPythonSupertypes(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_definition found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 2 {
 		t.Fatalf("supers = %d, want 2", len(supers))
@@ -56,12 +52,10 @@ func TestPythonSupertypes(t *testing.T) {
 		t.Errorf("supers[1] = %+v, want Pet/Extends", supers[1])
 	}
 }
-
 func TestPythonFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo:
     name = "test"
-
     def __init__(self):
         self.worker = Svc()
 `)
@@ -71,7 +65,6 @@ func TestPythonFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PythonSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -84,7 +77,6 @@ func TestPythonFields(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_definition found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	// Should find "name" (class-level) and "worker" (self.x inside __init__ with constructor)
 	if len(fields) < 1 {
@@ -102,7 +94,6 @@ func TestPythonFields(t *testing.T) {
 		t.Errorf("self.worker/Svc field not found in fields: %v", fields)
 	}
 }
-
 func TestPythonCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`def main():
@@ -114,7 +105,6 @@ func TestPythonCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PythonSpec()
 	root := tree.RootNode()
 	// Find call -> attribute
@@ -136,7 +126,6 @@ func TestPythonCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no call found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -151,7 +140,6 @@ func TestPythonCall(t *testing.T) {
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestPythonNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`def main():
@@ -163,7 +151,6 @@ func TestPythonNewExprType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PythonSpec()
 	root := tree.RootNode()
 	// Find the call node for Svc()
@@ -185,13 +172,11 @@ func TestPythonNewExprType(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no call found")
 	}
-
 	typ := spec.NewExprType(callNode, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestPythonImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`from app.svc import Svc
@@ -203,7 +188,6 @@ from app.util import helper as h
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PythonSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) != 2 {
@@ -216,7 +200,6 @@ from app.util import helper as h
 		t.Errorf("imports[1] = %+v", imports[1])
 	}
 }
-
 func TestPythonSupertypes_FiltersObject(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo(object):
@@ -228,7 +211,6 @@ func TestPythonSupertypes_FiltersObject(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PythonSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -241,7 +223,6 @@ func TestPythonSupertypes_FiltersObject(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_definition found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 0 {
 		t.Errorf("supers = %d, want 0 (object filtered); supers: %v", len(supers), supers)

@@ -1,57 +1,47 @@
 package lspstrategy
 
 import (
-	"testing"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
+	"testing"
 )
 
 // --- Registry ---
-
 func TestResolve_ReturnsDefaultWhenNoSpecificStrategy(t *testing.T) {
 	s := Resolve("gopls", "go")
 	require.NotNil(t, s)
 	assert.Equal(t, "default", s.Name())
 }
-
 func TestResolve_ProviderExactMatch(t *testing.T) {
 	custom := &mockStrategy{name: "clangd-cpp", provider: "clangd", language: "cpp"}
 	Register(custom)
 	defer clearRegistry()
-
 	s := Resolve("clangd", "cpp")
 	require.NotNil(t, s)
 	assert.Equal(t, "clangd-cpp", s.Name())
 }
-
 func TestResolve_PriorityProviderExactOverDefault(t *testing.T) {
 	Register(&mockStrategy{name: "clangd-cpp", provider: "clangd", language: "cpp"})
 	defer clearRegistry()
-
 	s := Resolve("clangd", "cpp")
 	require.NotNil(t, s)
 	assert.Equal(t, "clangd-cpp", s.Name())
 }
-
 func TestResolve_ProviderDefaultFallback(t *testing.T) {
 	lang := &mockStrategy{name: "lang-go", provider: "", language: "go"}
 	Register(lang)
 	defer clearRegistry()
-
 	s := Resolve("gopls", "go")
 	require.NotNil(t, s)
 	assert.Equal(t, "lang-go", s.Name(), "language match should beat global default")
 }
-
 func TestResolve_ReturnsNilWhenNoMatch(t *testing.T) {
 	clearRegistry()
 	s := Resolve("gopls", "go")
 	assert.Nil(t, s)
 }
-
 func TestRegister(t *testing.T) {
 	clearRegistry()
 	Register(&DefaultStrategy{})
@@ -59,12 +49,10 @@ func TestRegister(t *testing.T) {
 }
 
 // --- DefaultStrategy ---
-
 func TestDefaultStrategy_Name(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, "default", (&DefaultStrategy{}).Name())
 }
-
 func TestDefaultStrategy_Match(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -73,7 +61,6 @@ func TestDefaultStrategy_Match(t *testing.T) {
 	assert.False(t, s.Match("", "go"))
 	assert.False(t, s.Match("gopls", "go"))
 }
-
 func TestDefaultStrategy_ClassifyReference_Import(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -82,7 +69,6 @@ func TestDefaultStrategy_ClassifyReference_Import(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeKind(""), kind, "import should be skipped")
 }
-
 func TestDefaultStrategy_ClassifyReference_Local(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -91,7 +77,6 @@ func TestDefaultStrategy_ClassifyReference_Local(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeReads, kind)
 }
-
 func TestDefaultStrategy_ClassifyReference_MemberOf(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -101,7 +86,6 @@ func TestDefaultStrategy_ClassifyReference_MemberOf(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeMemberOf, kind)
 }
-
 func TestDefaultStrategy_ClassifyReference_GenericRef(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -111,14 +95,12 @@ func TestDefaultStrategy_ClassifyReference_GenericRef(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeReferences, kind)
 }
-
 func TestDefaultStrategy_ClassifyReference_NilTarget(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{TargetNode: nil})
 	assert.Equal(t, basetypes.EdgeKind(""), kind)
 }
-
 func TestDefaultStrategy_BuildClaimSpec(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -134,7 +116,6 @@ func TestDefaultStrategy_BuildClaimSpec(t *testing.T) {
 	assert.Equal(t, 42, spec.Line)
 	assert.Equal(t, []basetypes.NodeKind{basetypes.KindFunction}, spec.ExpectedKinds)
 }
-
 func TestDefaultStrategy_BuildClaimSpec_NilToNode(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -146,13 +127,11 @@ func TestDefaultStrategy_BuildClaimSpec_NilToNode(t *testing.T) {
 	assert.Empty(t, spec.NewTargetID)
 	assert.Empty(t, spec.ExpectedKinds)
 }
-
 func TestDefaultStrategy_ShouldPromoteReference(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	assert.False(t, s.ShouldPromoteReference(ReferenceContext{}))
 }
-
 func TestDefaultStrategy_ClassifyTypeRelation_Impl(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -162,7 +141,6 @@ func TestDefaultStrategy_ClassifyTypeRelation_Impl(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeImplements, kind)
 }
-
 func TestDefaultStrategy_ClassifyTypeRelation_Extends(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -172,7 +150,6 @@ func TestDefaultStrategy_ClassifyTypeRelation_Extends(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeExtends, kind)
 }
-
 func TestDefaultStrategy_ClassifyTypeRelation_InterfaceToInterface(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
@@ -184,7 +161,6 @@ func TestDefaultStrategy_ClassifyTypeRelation_InterfaceToInterface(t *testing.T)
 }
 
 // --- helpers ---
-
 type mockStrategy struct {
 	name     string
 	provider string
@@ -207,7 +183,6 @@ func (m *mockStrategy) BuildClaimSpec(ctx ClaimContext) enrich.ClaimSpec {
 func (m *mockStrategy) ShouldPromoteReference(ctx ReferenceContext) bool {
 	return false
 }
-
 func clearRegistry() {
 	strategiesMu.Lock()
 	defer strategiesMu.Unlock()

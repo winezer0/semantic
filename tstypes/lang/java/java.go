@@ -1,12 +1,11 @@
 package java
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/java"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func JavaSpec() *langspec.LangSpec {
@@ -157,7 +156,6 @@ func javaParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func javaLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	switch n.Type() {
 	case "local_variable_declaration":
@@ -179,7 +177,6 @@ func javaLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func javaCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "method_invocation" {
 		return nil, "", false

@@ -2,7 +2,6 @@ package lspprovider
 
 import (
 	"encoding/json"
-
 	"github.com/winezer0/semantic/semtypes"
 )
 
@@ -28,7 +27,6 @@ var DefaultGoLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultJsTsLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// TypeScript/JavaScript 官方主流LSP
@@ -99,7 +97,6 @@ var DefaultJsTsLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultPyLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Python官方推荐pyright静态类型检查LSP
@@ -156,7 +153,6 @@ var DefaultPyLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultRustLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Rust 官方rust-analyzer
@@ -196,7 +192,6 @@ var DefaultRustLSPServers = []semtypes.LSPProviderConfig{
 		Preflights: []string{"cargo-check"},
 	},
 }
-
 var DefaultCLangLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// C/C++/ObjC 主流clangd LSP
@@ -241,7 +236,6 @@ var DefaultCLangLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultKotlinLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// Kotlin 官方语言服务
@@ -266,7 +260,6 @@ var DefaultKotlinLSPServers = []semtypes.LSPProviderConfig{
 		}}},
 	},
 }
-
 var DefaultPhpLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// PHP phpactor
@@ -321,7 +314,6 @@ var DefaultPhpLSPServers = []semtypes.LSPProviderConfig{
 		}},
 	},
 }
-
 var DefaultCsharpLSPServers = []semtypes.LSPProviderConfig{
 	{
 		// C# omnisharp LSP

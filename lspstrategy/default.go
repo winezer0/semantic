@@ -1,10 +1,9 @@
 package lspstrategy
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
+	"strings"
 )
 
 // DefaultStrategy is the global default strategy implementing the current hardcoded general logic.

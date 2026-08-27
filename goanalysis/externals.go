@@ -216,3 +216,4 @@ func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *
 	e.edgesAdded++
 	return nil
 }
+

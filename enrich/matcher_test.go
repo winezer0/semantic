@@ -118,3 +118,4 @@ func TestNormalizeFilePath(t *testing.T) {
 	result := NormalizeFilePath("/home/user/repo/pkg/foo.go", "/home/user/repo")
 	assert.Equal(t, "pkg/foo.go", result)
 }
+

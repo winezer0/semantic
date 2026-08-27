@@ -1,11 +1,10 @@
 package swift
 
 import (
-	"strings"
-
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/swift"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
 )
 
 func SwiftSpec() *langspec.LangSpec {
@@ -96,7 +95,6 @@ func swiftFields(n *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func extractSwiftIdentifier(n *sitter.Node, src []byte) string {
 	for i := 0; i < int(n.NamedChildCount()); i++ {
 		if n.NamedChild(i).Type() == "simple_identifier" {

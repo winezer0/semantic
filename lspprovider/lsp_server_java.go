@@ -2,7 +2,6 @@ package lspprovider
 
 import (
 	"encoding/json"
-
 	"github.com/winezer0/semantic/semtypes"
 )
 

@@ -86,3 +86,4 @@ func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 	})
 	require.Nil(t, claimed)
 }
+

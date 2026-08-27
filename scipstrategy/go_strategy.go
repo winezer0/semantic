@@ -1,10 +1,9 @@
 package scipstrategy
 
 import (
-	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/scipclient"
+	"strings"
 )
 
 // GoStrategy is the scip-go indexer-specific strategy.
@@ -14,7 +13,6 @@ import (
 type GoStrategy struct{}
 
 func (s *GoStrategy) Name() string { return "scip-go" }
-
 func (s *GoStrategy) Match(indexerName, language string) bool {
 	return indexerName == "scip-go" || language == "go"
 }
@@ -88,7 +86,6 @@ func (s *GoStrategy) ExtractSymbolName(symbol string) string {
 	}
 	return last
 }
-
 func init() {
 	Register(&GoStrategy{})
 }

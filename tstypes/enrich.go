@@ -2,7 +2,6 @@ package tstypes
 
 import (
 	"context"
-
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
 )
@@ -24,13 +23,11 @@ func (p *Provider) enrichWithLock(ctx context.Context, g memstore.ContextStore, 
 		return nil
 	}
 	defer release()
-
 	ap := newApplier(ctx, g, p.spec, p.Name())
 	if err := ap.applyAll(facts, res); err != nil {
 		return err
 	}
 	ap.flush()
-
 	analyzed := make(map[string]bool, len(facts))
 	for _, f := range facts {
 		analyzed[f.file] = true

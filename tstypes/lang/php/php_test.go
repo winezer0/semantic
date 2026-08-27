@@ -1,12 +1,11 @@
 package php
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/php"
+	"testing"
 )
 
 func TestPhpSpec_ReturnsValidSpec(t *testing.T) {
@@ -19,7 +18,6 @@ func TestPhpSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want $this", spec.SelfName)
 	}
 }
-
 func TestPhpSupertypes_ExtendsAndImplements(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -33,7 +31,6 @@ class Impl extends Svc implements Greeter {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -47,7 +44,6 @@ class Impl extends Svc implements Greeter {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 2 {
 		t.Fatalf("supers = %d, want 2", len(supers))
@@ -59,7 +55,6 @@ class Impl extends Svc implements Greeter {
 		t.Errorf("supers[1] = %+v, want Greeter/Implements", supers[1])
 	}
 }
-
 func TestPhpFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -74,7 +69,6 @@ class Foo {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -88,7 +82,6 @@ class Foo {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) != 2 {
 		t.Fatalf("fields = %d, want 2", len(fields))
@@ -100,7 +93,6 @@ class Foo {
 		t.Errorf("fields[1] = %+v, want count/int", fields[1])
 	}
 }
-
 func TestPhpParams(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -114,7 +106,6 @@ class Foo {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var methodNode *sitter.Node
@@ -135,7 +126,6 @@ class Foo {
 	if methodNode == nil {
 		t.Fatal("no method_declaration found")
 	}
-
 	params := spec.Params(methodNode, src)
 	if len(params) != 2 {
 		t.Fatalf("params = %d, want 2", len(params))
@@ -147,7 +137,6 @@ class Foo {
 		t.Errorf("params[1] = %+v, want y/int", params[1])
 	}
 }
-
 func TestPhpCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -163,7 +152,6 @@ class Foo {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -184,7 +172,6 @@ class Foo {
 	if callNode == nil {
 		t.Fatal("no member_call_expression found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -199,7 +186,6 @@ class Foo {
 		t.Errorf("method = %q, want helper", method)
 	}
 }
-
 func TestPhpNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -215,7 +201,6 @@ class Foo {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var newExpr *sitter.Node
@@ -236,13 +221,11 @@ class Foo {
 	if newExpr == nil {
 		t.Fatal("no object_creation_expression found")
 	}
-
 	typ := spec.NewExprType(newExpr, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestPhpImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -255,7 +238,6 @@ use App\Services\{Foo, Bar};
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) < 2 {
@@ -266,7 +248,6 @@ use App\Services\{Foo, Bar};
 		t.Errorf("imports[0] = %+v", imports[0])
 	}
 }
-
 func TestPhpReturnType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -282,7 +263,6 @@ class Foo {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var methodNode *sitter.Node
@@ -303,13 +283,11 @@ class Foo {
 	if methodNode == nil {
 		t.Fatal("no method_declaration found")
 	}
-
 	rt := spec.ReturnType(methodNode, src)
 	if rt != "string" {
 		t.Errorf("ReturnType = %q, want string", rt)
 	}
 }
-
 func TestPhpFieldRef(t *testing.T) {
 	t.Parallel()
 	src := []byte(`<?php
@@ -325,7 +303,6 @@ class Foo {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := PhpSpec()
 	root := tree.RootNode()
 	var accessNode *sitter.Node
@@ -346,7 +323,6 @@ class Foo {
 	if accessNode == nil {
 		t.Fatal("no member_access_expression found")
 	}
-
 	field, ok := spec.FieldRef(accessNode, src)
 	if !ok {
 		t.Fatal("FieldRef returned ok=false")

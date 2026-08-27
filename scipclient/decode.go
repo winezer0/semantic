@@ -24,7 +24,6 @@ func (r *protoReader) readVarint() (uint64, error) {
 	if r.pos >= len(r.data) {
 		return 0, fmt.Errorf("unexpected EOF")
 	}
-
 	var val uint64
 	var shift uint
 	for {
@@ -126,13 +125,11 @@ func ParseSCIPFile(path string) (*SCIPIndex, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	// Try JSON first (compatible with test and dev scenarios).
 	var index SCIPIndex
 	if err := json.Unmarshal(data, &index); err == nil && len(index.Documents) > 0 {
 		return &index, nil
 	}
-
 	// Fall back to protobuf binary decoding.
 	idx, err := DecodeSCIPProtobuf(data)
 	if err != nil {
@@ -153,14 +150,12 @@ func ParseSCIPFile(path string) (*SCIPIndex, error) {
 //	Relationship message: field 1 = symbol, field 2 = is_implementation, field 3 = is_reference, field 4 = is_type_definition
 func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 	index := &SCIPIndex{}
-
 	reader := &protoReader{data: data}
 	for reader.hasMore() {
 		fieldNum, wireType, err := reader.readTag()
 		if err != nil {
 			return nil, err
 		}
-
 		switch fieldNum {
 		case 1: // Metadata — skip
 			if err := reader.skipField(wireType); err != nil {
@@ -192,7 +187,6 @@ func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 			}
 		}
 	}
-
 	return index, nil
 }
 
@@ -207,13 +201,11 @@ func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 	doc := &SCIPDocument{}
 	reader := &protoReader{data: data}
-
 	for reader.hasMore() {
 		fieldNum, wireType, err := reader.readTag()
 		if err != nil {
 			return nil, err
 		}
-
 		switch fieldNum {
 		case 1: // relative_path (string) — note: newer SCIP versions use field 1
 			s, err := reader.readString(wireType)
@@ -247,7 +239,6 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 			}
 		}
 	}
-
 	return doc, nil
 }
 
@@ -255,13 +246,11 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 	occ := &SCIPOccurrence{}
 	reader := &protoReader{data: data}
-
 	for reader.hasMore() {
 		fieldNum, wireType, err := reader.readTag()
 		if err != nil {
 			return nil, err
 		}
-
 		switch fieldNum {
 		case 1: // range (repeated int32, packed)
 			if wireType == 2 { // length-delimited (packed encoding)
@@ -302,7 +291,6 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 			}
 		}
 	}
-
 	return occ, nil
 }
 
@@ -310,13 +298,11 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 func decodeSCIPSymbolInfo(data []byte) (*SCIPSymbolInfo, error) {
 	sym := &SCIPSymbolInfo{}
 	reader := &protoReader{data: data}
-
 	for reader.hasMore() {
 		fieldNum, wireType, err := reader.readTag()
 		if err != nil {
 			return nil, err
 		}
-
 		switch fieldNum {
 		case 1: // symbol (string)
 			s, err := reader.readString(wireType)
@@ -346,7 +332,6 @@ func decodeSCIPSymbolInfo(data []byte) (*SCIPSymbolInfo, error) {
 			}
 		}
 	}
-
 	return sym, nil
 }
 
@@ -354,13 +339,11 @@ func decodeSCIPSymbolInfo(data []byte) (*SCIPSymbolInfo, error) {
 func decodeSCIPRelationship(data []byte) (*SCIPRelationship, error) {
 	rel := &SCIPRelationship{}
 	reader := &protoReader{data: data}
-
 	for reader.hasMore() {
 		fieldNum, wireType, err := reader.readTag()
 		if err != nil {
 			return nil, err
 		}
-
 		switch fieldNum {
 		case 1: // symbol (string)
 			s, err := reader.readString(wireType)
@@ -392,7 +375,6 @@ func decodeSCIPRelationship(data []byte) (*SCIPRelationship, error) {
 			}
 		}
 	}
-
 	return rel, nil
 }
 

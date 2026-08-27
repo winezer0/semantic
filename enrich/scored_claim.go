@@ -144,3 +144,4 @@ func trailingSymbolName(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
 	return tn.Name
 }
+

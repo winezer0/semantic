@@ -1,13 +1,12 @@
 package python
 
 import (
-	"strings"
-	"unicode"
-
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/python"
 	"github.com/winezer0/semantic/tstypes/langspec"
+	"strings"
+	"unicode"
 )
 
 func PythonSpec() *langspec.LangSpec {
@@ -155,7 +154,6 @@ func pyParams(fn *sitter.Node, src []byte) []langspec.Binding {
 	})
 	return out
 }
-
 func pyLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	if n.Type() != "assignment" {
 		return langspec.LocalBind{}, false
@@ -177,7 +175,6 @@ func pyLocalBinding(n *sitter.Node, src []byte) (langspec.LocalBind, bool) {
 	}
 	return langspec.LocalBind{}, false
 }
-
 func pyCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "call" {
 		return nil, "", false
@@ -192,7 +189,6 @@ func pyCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	}
 	return obj, langspec.FieldText(fn, "attribute", src), true
 }
-
 func pyNewExprType(n *sitter.Node, src []byte) string {
 	if n.Type() != "call" {
 		return ""

@@ -1,11 +1,10 @@
 package kotlin
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/kotlin"
+	"testing"
 )
 
 func TestKotlinSpec_ReturnsValidSpec(t *testing.T) {
@@ -21,7 +20,6 @@ func TestKotlinSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want this", spec.SelfName)
 	}
 }
-
 func TestKotlinSupertypes_ClassExtends(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Impl : Svc, IGreeter {
@@ -33,7 +31,6 @@ func TestKotlinSupertypes_ClassExtends(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -47,7 +44,6 @@ func TestKotlinSupertypes_ClassExtends(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	supers := spec.Supertypes(classNode, src)
 	if len(supers) != 2 {
 		t.Fatalf("supers = %d, want 2; supers: %v", len(supers), supers)
@@ -59,7 +55,6 @@ func TestKotlinSupertypes_ClassExtends(t *testing.T) {
 		t.Errorf("supers[1].Name = %q, want IGreeter", supers[1].Name)
 	}
 }
-
 func TestKotlinFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -72,7 +67,6 @@ func TestKotlinFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var classNode *sitter.Node
@@ -86,7 +80,6 @@ func TestKotlinFields(t *testing.T) {
 	if classNode == nil {
 		t.Fatal("no class_declaration found")
 	}
-
 	fields := spec.Fields(classNode, src)
 	if len(fields) != 2 {
 		t.Fatalf("fields = %d, want 2; fields: %v", len(fields), fields)
@@ -98,7 +91,6 @@ func TestKotlinFields(t *testing.T) {
 		t.Errorf("fields[1].Name = %q, want count", fields[1].Name)
 	}
 }
-
 func TestKotlinParams(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -110,7 +102,6 @@ func TestKotlinParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var methodNode *sitter.Node
@@ -131,7 +122,6 @@ func TestKotlinParams(t *testing.T) {
 	if methodNode == nil {
 		t.Fatal("no function_declaration found")
 	}
-
 	params := spec.Params(methodNode, src)
 	if len(params) != 2 {
 		t.Fatalf("params = %d, want 2", len(params))
@@ -143,7 +133,6 @@ func TestKotlinParams(t *testing.T) {
 		t.Errorf("params[1] = %+v, want x/Int", params[1])
 	}
 }
-
 func TestKotlinCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -157,7 +146,6 @@ func TestKotlinCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -178,7 +166,6 @@ func TestKotlinCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no call_expression found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -193,7 +180,6 @@ func TestKotlinCall(t *testing.T) {
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestKotlinNewExprType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -207,7 +193,6 @@ func TestKotlinNewExprType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var newExpr *sitter.Node
@@ -238,13 +223,11 @@ func TestKotlinNewExprType(t *testing.T) {
 	if newExpr == nil {
 		t.Fatal("no constructor call_expression found")
 	}
-
 	typ := spec.NewExprType(newExpr, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestKotlinImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`import com.example.Svc
@@ -256,7 +239,6 @@ import com.example.Util
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) != 2 {
@@ -269,7 +251,6 @@ import com.example.Util
 		t.Errorf("imports[1] = %+v, want {Local:Util Path:com/example/Util}", imports[1])
 	}
 }
-
 func TestKotlinFieldRef(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -283,7 +264,6 @@ func TestKotlinFieldRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var navNode *sitter.Node
@@ -310,7 +290,6 @@ func TestKotlinFieldRef(t *testing.T) {
 	if navNode == nil {
 		t.Fatal("no this.navigation_expression found")
 	}
-
 	name, ok := spec.FieldRef(navNode, src)
 	if !ok {
 		t.Fatal("FieldRef returned ok=false")
@@ -319,7 +298,6 @@ func TestKotlinFieldRef(t *testing.T) {
 		t.Errorf("FieldRef = %q, want worker", name)
 	}
 }
-
 func TestKotlinReturnType(t *testing.T) {
 	t.Parallel()
 	src := []byte(`class Foo {
@@ -332,7 +310,6 @@ func TestKotlinReturnType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := KotlinSpec()
 	root := tree.RootNode()
 	var methods []*sitter.Node
@@ -352,7 +329,6 @@ func TestKotlinReturnType(t *testing.T) {
 	if len(methods) != 2 {
 		t.Fatalf("found %d methods, want 2", len(methods))
 	}
-
 	rt1 := spec.ReturnType(methods[0], src)
 	if rt1 != "String" {
 		t.Errorf("greet return type = %q, want String", rt1)

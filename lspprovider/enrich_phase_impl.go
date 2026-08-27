@@ -3,7 +3,6 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"

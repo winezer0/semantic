@@ -1,10 +1,9 @@
 package lspprovider
 
 import (
+	"github.com/winezer0/semantic/lspclient"
 	"os"
 	"path/filepath"
-
-	"github.com/winezer0/semantic/lspclient"
 )
 
 // readSource 读取文件内容并写入 Provider 级缓存，加写锁保护并发。

@@ -40,7 +40,6 @@ type LSPHealthCheckSpec struct {
 type HealthCheckSpec struct {
 	OS       []string            `mapstructure:"os" yaml:"os,omitempty"`             // List of supported operating systems (e.g. "windows", "linux", "darwin"); empty means all systems supported.
 	Strategy HealthCheckStrategy `mapstructure:"strategy" yaml:"strategy,omitempty"` // Health check strategy; empty or command means command output probing, lsp means LSP handshake probing.
-
 	// Strategy branches: depending on the Strategy value, only one of these fields takes effect.
 	CMD *CMDHealthCheckSpec `mapstructure:"cmd" yaml:"cmd,omitempty"` // Command strategy additional parameters; takes effect when strategy is empty or command.
 	LSP *LSPHealthCheckSpec `mapstructure:"lsp" yaml:"lsp,omitempty"` // LSP strategy additional parameters; takes effect when strategy is lsp.

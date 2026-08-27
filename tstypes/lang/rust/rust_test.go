@@ -1,12 +1,11 @@
 package rust
 
 import (
-	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/rust"
+	"testing"
 )
 
 func TestRustSpec_ReturnsValidSpec(t *testing.T) {
@@ -19,7 +18,6 @@ func TestRustSpec_ReturnsValidSpec(t *testing.T) {
 		t.Errorf("SelfName = %q, want self", spec.SelfName)
 	}
 }
-
 func TestRustSupertypes_ImplTrait(t *testing.T) {
 	t.Parallel()
 	src := []byte(`impl Greeter for Widget {
@@ -31,7 +29,6 @@ func TestRustSupertypes_ImplTrait(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RustSpec()
 	root := tree.RootNode()
 	var implNode *sitter.Node
@@ -44,7 +41,6 @@ func TestRustSupertypes_ImplTrait(t *testing.T) {
 	if implNode == nil {
 		t.Fatal("no impl_item found")
 	}
-
 	supers := spec.Supertypes(implNode, src)
 	if len(supers) != 1 {
 		t.Fatalf("supers = %d, want 1", len(supers))
@@ -53,7 +49,6 @@ func TestRustSupertypes_ImplTrait(t *testing.T) {
 		t.Errorf("supers[0] = %+v, want Greeter/Implements", supers[0])
 	}
 }
-
 func TestRustTypeDeclName_ImplItem(t *testing.T) {
 	t.Parallel()
 	src := []byte(`impl MyStruct {
@@ -65,7 +60,6 @@ func TestRustTypeDeclName_ImplItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RustSpec()
 	root := tree.RootNode()
 	var implNode *sitter.Node
@@ -78,13 +72,11 @@ func TestRustTypeDeclName_ImplItem(t *testing.T) {
 	if implNode == nil {
 		t.Fatal("no impl_item found")
 	}
-
 	name := spec.TypeDeclName(implNode, src)
 	if name != "MyStruct" {
 		t.Errorf("TypeDeclName = %q, want MyStruct", name)
 	}
 }
-
 func TestRustFields(t *testing.T) {
 	t.Parallel()
 	src := []byte(`struct Foo {
@@ -97,7 +89,6 @@ func TestRustFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RustSpec()
 	root := tree.RootNode()
 	var structNode *sitter.Node
@@ -110,7 +101,6 @@ func TestRustFields(t *testing.T) {
 	if structNode == nil {
 		t.Fatal("no struct_item found")
 	}
-
 	fields := spec.Fields(structNode, src)
 	if len(fields) != 2 {
 		t.Fatalf("fields = %d, want 2", len(fields))
@@ -122,7 +112,6 @@ func TestRustFields(t *testing.T) {
 		t.Errorf("fields[1] = %+v, want count/u32", fields[1])
 	}
 }
-
 func TestRustNewExprType_StructExpression(t *testing.T) {
 	t.Parallel()
 	src := []byte(`fn main() {
@@ -134,7 +123,6 @@ func TestRustNewExprType_StructExpression(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RustSpec()
 	root := tree.RootNode()
 	var structExpr *sitter.Node
@@ -155,13 +143,11 @@ func TestRustNewExprType_StructExpression(t *testing.T) {
 	if structExpr == nil {
 		t.Fatal("no struct_expression found")
 	}
-
 	typ := spec.NewExprType(structExpr, src)
 	if typ != "Svc" {
 		t.Errorf("NewExprType = %q, want Svc", typ)
 	}
 }
-
 func TestRustCall(t *testing.T) {
 	t.Parallel()
 	src := []byte(`fn main() {
@@ -173,7 +159,6 @@ func TestRustCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RustSpec()
 	root := tree.RootNode()
 	var callNode *sitter.Node
@@ -194,7 +179,6 @@ func TestRustCall(t *testing.T) {
 	if callNode == nil {
 		t.Fatal("no call_expression found")
 	}
-
 	recv, method, ok := spec.Call(callNode, src)
 	if !ok {
 		t.Fatal("Call returned ok=false")
@@ -209,7 +193,6 @@ func TestRustCall(t *testing.T) {
 		t.Errorf("method = %q, want run", method)
 	}
 }
-
 func TestRustImports(t *testing.T) {
 	t.Parallel()
 	src := []byte(`use crate::engine::Svc;
@@ -221,7 +204,6 @@ use crate::greeter::Greeter;
 		t.Fatal(err)
 	}
 	defer tree.Close()
-
 	spec := RustSpec()
 	imports := spec.Imports(tree.RootNode(), src)
 	if len(imports) != 2 {

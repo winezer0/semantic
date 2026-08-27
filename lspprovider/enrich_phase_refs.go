@@ -3,12 +3,11 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/semtypes"
+	"sync"
 )
 
 // enrichPhaseReferences 执行引用确认阶段：对低置信边做 references 查询，确认已有边或补充新的 references 边。
@@ -18,7 +17,6 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 		node   *basetypes.Node
 		refs   []lspclient.Location
 	}
-
 	results := make(chan referenceResult, len(targets))
 	errCh := make(chan error, len(targets))
 	sem := make(chan struct{}, p.maxParallel)
@@ -29,7 +27,6 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-
 			toNode, err := g.GetNodeContext(ctx, target.edge.To)
 			if err != nil {
 				errCh <- fmt.Errorf("read reference target node %q: %w", target.edge.To, err)
@@ -58,7 +55,6 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 	for err := range errCh {
 		return err
 	}
-
 	for item := range results {
 		if err := p.applyReferenceLocations(ctx, g, loc, absRoot, item.target.node, item.target.edge, item.node, item.refs, result); err != nil {
 			return fmt.Errorf("apply reference locations: %w", err)

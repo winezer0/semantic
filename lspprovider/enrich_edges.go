@@ -240,3 +240,4 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 	}
 	return line
 }
+
