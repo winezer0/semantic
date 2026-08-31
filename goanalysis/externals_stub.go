@@ -3,6 +3,8 @@ package goanalysis
 import (
 	"fmt"
 	"go/types"
+	"path/filepath"
+	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
@@ -10,13 +12,13 @@ import (
 
 // claimAndUpgradeStub attempts to claim an existing canonical unresolved edge from callerID.
 // Returns the upgraded edge on success, nil otherwise.
-func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
+func (e *externalsAttribution) claimAndUpgradeStub(callerID, importPath string, obj types.Object, newTarget, sourceFile string, line int) (*basetypes.Edge, error) {
 	if edge, err := e.claimByExactStub(callerID, importPath, obj, newTarget); err != nil {
 		return nil, fmt.Errorf("claim exact stub: %w", err)
 	} else if edge != nil {
 		return edge, nil
 	}
-	if edge, err := e.claimByLineAndName(callerID, importPath, obj, newTarget, line); err != nil {
+	if edge, err := e.claimByLineAndName(callerID, importPath, obj, newTarget, sourceFile, line); err != nil {
 		return nil, fmt.Errorf("claim line stub: %w", err)
 	} else if edge != nil {
 		return edge, nil
@@ -48,7 +50,7 @@ func (e *externalsAttribution) claimByExactStub(callerID string, importPath stri
 }
 
 // claimByLineAndName matches canonical unresolved edges by import path, line, and symbol.
-func (e *externalsAttribution) claimByLineAndName(callerID string, importPath string, obj types.Object, newTarget string, line int) (*basetypes.Edge, error) {
+func (e *externalsAttribution) claimByLineAndName(callerID, importPath string, obj types.Object, newTarget, sourceFile string, line int) (*basetypes.Edge, error) {
 	if line <= 0 {
 		return nil, nil
 	}
@@ -65,6 +67,9 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, importPath st
 		if edge.Line != line {
 			continue
 		}
+		if sourceFile != "" && edge.SourceFile != "" && !sameSourceFile(edge.SourceFile, sourceFile) {
+			continue
+		}
 		if expected != "" && edge.Kind != expected {
 			continue
 		}
@@ -72,7 +77,16 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, importPath st
 			continue
 		}
 		target := basetypes.ParseUnifiedNodeID(edge.To)
-		if importPath != "" && target.PkgName != importPath {
+		if importPath != "" && target.PkgName != "" && target.PkgName != importPath {
+			continue
+		}
+		if importPath != "" && target.PkgName == "" && target.NodeKind != basetypes.KindMethod {
+			continue
+		}
+		if target.TypeName != "" && target.TypeName != externalReceiverType(obj) {
+			continue
+		}
+		if receiverType, _ := edge.Meta[basetypes.MetaReceiverType].(string); receiverType != "" && receiverType != externalReceiverType(obj) {
 			continue
 		}
 		if !stubTargetTrailingNameMatches(edge.To, name) {
@@ -88,6 +102,20 @@ func (e *externalsAttribution) claimByLineAndName(callerID string, importPath st
 		return edge, nil
 	}
 	return nil, nil
+}
+
+func sameSourceFile(left, right string) bool {
+	left = filepath.ToSlash(filepath.Clean(left))
+	right = filepath.ToSlash(filepath.Clean(right))
+	return left == right || strings.TrimPrefix(left, "./") == strings.TrimPrefix(right, "./")
+}
+
+func externalReceiverType(obj types.Object) string {
+	fn, ok := obj.(*types.Func)
+	if !ok || fn.Signature() == nil || fn.Signature().Recv() == nil {
+		return ""
+	}
+	return receiverTypeName(fn.Signature().Recv().Type())
 }
 
 // wantedEdgeKind returns the expected EdgeKind for obj as determined by goanalysis.
@@ -140,4 +168,3 @@ func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 		basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: name, PkgName: importPath, IsResolved: true}.ToNodeID(),
 	}
 }
-

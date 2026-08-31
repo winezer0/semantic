@@ -307,6 +307,63 @@ func Write() {
 	assert.Same(t, stubEdge, realEdge, "canonical unresolved edge should be upgraded in place")
 }
 
+func TestExternals_ClaimsLocalReceiverMethodStub(t *testing.T) {
+	t.Parallel()
+	skipGoAnalysisIntegration(t)
+	// A selector whose receiver is a local parameter has no package path in the
+	// parser stub. The receiver type and source location still identify the
+	// external method resolved by go/types.
+	root := resolvedTempDir(t)
+	writeGoMod(t, root, "example.com/localreceiver")
+	writeFile(t, root, "main.go", `package main
+
+import "io"
+
+func ReadOne(r io.Reader, buf []byte) {
+	_, _ = r.Read(buf)
+}
+`)
+
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{
+		ID: "main.go::ReadOne", Kind: basetypes.KindFunction, Name: "ReadOne",
+		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: basetypes.LanguageGo,
+	})
+	stubEdge := &basetypes.Edge{
+		From: "main.go::ReadOne",
+		To: basetypes.ToNode{
+			NodeKind: basetypes.KindMethod, Method: "Read", Name: "Read",
+			FilePath: "main.go", StartLine: 6, Language: basetypes.LanguageGo,
+			IsResolved: false,
+		}.ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 6,
+		Origin: basetypes.OriginTextMatched,
+	}
+	g.AddEdge(stubEdge)
+
+	p := newTestProvider(t)
+	_, err := p.Enrich(context.Background(), g, root)
+	require.NoError(t, err)
+
+	expectedID := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Read", TypeName: "Reader", PkgName: "io",
+		Language: basetypes.LanguageGo, IsResolved: true,
+	}.ToNodeID()
+	realNode := testgraph.Node(context.Background(), g, expectedID)
+	require.NotNil(t, realNode, "expected io.Reader.Read external method node")
+
+	var realEdge *basetypes.Edge
+	for _, edge := range testgraph.OutEdges(context.Background(), g, "main.go::ReadOne") {
+		if edge.To == expectedID && edge.Kind == basetypes.EdgeCalls {
+			realEdge = edge
+			break
+		}
+	}
+	require.NotNil(t, realEdge, "expected EdgeCalls ReadOne to io.Reader.Read")
+	assert.Equal(t, basetypes.OriginLSPResolved, realEdge.Origin)
+	assert.Same(t, stubEdge, realEdge, "local receiver stub should be upgraded in place")
+}
+
 func TestExternals_CanonicalClaimDoesNotMatchAcrossLines(t *testing.T) {
 	t.Parallel()
 	skipGoAnalysisIntegration(t)
@@ -558,4 +615,3 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	}
 	assert.Equal(t, 1, count)
 }
-

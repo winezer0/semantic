@@ -237,7 +237,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			// add a new edge. Internal symbol: confirm or add as before.
 			if external {
 				importPath := obj.Pkg().Path()
-				if upgraded, err := externals.claimAndUpgradeStub(callerNode.ID, importPath, obj, targetNodeID, pos.Line); err != nil {
+				if upgraded, err := externals.claimAndUpgradeStub(callerNode.ID, importPath, obj, targetNodeID, relPath, pos.Line); err != nil {
 					return fmt.Errorf("claim external stub: %w", err)
 				} else if upgraded != nil {
 					result.EdgesConfirmed++
@@ -440,4 +440,3 @@ func findNodesByNameInRepo(ctx context.Context, g memstore.ContextStore, name, r
 	}
 	return out, nil
 }
-
