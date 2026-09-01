@@ -28,3 +28,9 @@
 
 - enrich、SCIP、Go analysis 与 TypeScript 类型增强已直接写入模块归属、解析状态、声明来源和边界分类。
 - 删除对旧 Source 分类的生产与消费依赖；全量测试 318 项及 `go vet ./...` 通过。
+
+## 2026-09-01：统一关系描述目录
+
+- 关系分类的实现归属 parser/basetypes；semantic 不复制 family/layer 映射，仅通过 `EdgeKind` 消费统一关系语义。
+- Topic/API 的契约关系继续使用 `provides/consumes`，发布与监听仅保留 `emits/listens_on` 事实证据。
+- 本次为开发阶段 breaking change，不增加 semantic 侧旧 API 兼容层。
