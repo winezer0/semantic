@@ -134,7 +134,7 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 		name := fmt.Sprintf("F%d", i)
 		fmt.Fprintf(&sb, "func %s() {}\n", name)
 		g.AddNode(&basetypes.Node{
-			ID: fmt.Sprintf("main.go::%s", name), Kind: basetypes.KindFunction, Name: name,
+			ID: lspTestNodeID(basetypes.KindFunction, name, "main.go", "go"), Kind: basetypes.KindFunction, Name: name,
 			FilePath: "main.go", StartLine: 3 + i, EndLine: 3 + i, Language: "go",
 		})
 	}
@@ -181,7 +181,7 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 			0o644,
 		))
 		g.AddNode(&basetypes.Node{
-			ID: fmt.Sprintf("%s::F", fn), Kind: basetypes.KindFunction, Name: "F",
+			ID: lspTestNodeID(basetypes.KindFunction, "F", fn, "go"), Kind: basetypes.KindFunction, Name: "F",
 			FilePath: fn, StartLine: 3, EndLine: 3, Language: "go",
 		})
 	}
@@ -231,7 +231,7 @@ func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
 			0o644,
 		))
 		g.AddNode(&basetypes.Node{
-			ID: fmt.Sprintf("%s::F", fn), Kind: basetypes.KindFunction, Name: "F",
+			ID: lspTestNodeID(basetypes.KindFunction, "F", fn, "go"), Kind: basetypes.KindFunction, Name: "F",
 			FilePath: fn, StartLine: 3, EndLine: 3, Language: "go",
 		})
 	}

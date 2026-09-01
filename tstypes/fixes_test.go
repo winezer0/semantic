@@ -46,8 +46,9 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	// The original stub target's inEdges bucket must hold no leftover
 	// reference to the (now-retargeted) edge. The in-place kind flip left
 	// one behind because removeEdgeFromBucket was handed the post-flip key.
-	if stale := testgraph.InEdges(context.Background(), g, "UNRS::Greeter"); len(stale) != 0 {
-		t.Fatalf("stub UNRS::Greeter retains %d stale in-edge(s): %v", len(stale), stale)
+	stubID := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Greeter", Language: "csharp", IsResolved: false}.ToNodeID()
+	if stale := testgraph.InEdges(context.Background(), g, stubID); len(stale) != 0 {
+		t.Fatalf("stub %s retains %d stale in-edge(s): %v", stubID, len(stale), stale)
 	}
 	// The resolved interface must carry exactly the one implements in-edge.
 	implCount := 0
@@ -92,7 +93,7 @@ public class App {
 	run := nodeByNameKind(t, g, "run", basetypes.KindMethod)
 	// info() must NOT resolve to the repo-local a/Logger.java::Logger.info:
 	// the import hint refuted that candidate.
-	localInfo := "a/Logger.java::Logger.info"
+	localInfo := nodeByNameKind(t, g, "info", basetypes.KindMethod).ID
 	if e := callEdgeTo(g, run.ID, localInfo); e != nil {
 		t.Fatalf("info() falsely resolved to repo-local %s despite import hint pointing at org.slf4j", localInfo)
 	}

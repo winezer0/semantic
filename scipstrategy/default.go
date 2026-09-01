@@ -1,9 +1,10 @@
 package scipstrategy
 
 import (
+	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/scipclient"
-	"strings"
 )
 
 // DefaultStrategy is the global default SCIP strategy, implementing the current hardcoded general logic.
@@ -35,6 +36,9 @@ func (s *DefaultStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKi
 		return basetypes.EdgeMemberOf
 	}
 	if roles&scipclient.SymbolRole_Reference != 0 {
+		if basetypes.IsValueLikeNodeKind(targetNodeKind) {
+			return basetypes.EdgeReads
+		}
 		return basetypes.EdgeReferences
 	}
 	// ponytail: function call suffix fallback

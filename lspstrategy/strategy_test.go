@@ -77,12 +77,29 @@ func TestDefaultStrategy_ClassifyReference_Local(t *testing.T) {
 	})
 	assert.Equal(t, basetypes.EdgeReads, kind)
 }
+
+func TestDefaultStrategy_ClassifyReference_ValueKindsAsReads(t *testing.T) {
+	t.Parallel()
+	s := &DefaultStrategy{}
+	for _, kind := range []basetypes.NodeKind{
+		basetypes.KindVariable,
+		basetypes.KindField,
+		basetypes.KindConstant,
+		basetypes.KindParam,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			assert.Equal(t, basetypes.EdgeReads, s.ClassifyReference(ReferenceContext{
+				TargetNode: &basetypes.Node{Kind: kind},
+			}))
+		})
+	}
+}
 func TestDefaultStrategy_ClassifyReference_MemberOf(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{
-		FromNode:   &basetypes.Node{Kind: basetypes.KindMethod, ID: "pkg.Type.Method"},
-		TargetNode: &basetypes.Node{Kind: basetypes.KindType, ID: "pkg.Type"},
+		FromNode:   &basetypes.Node{Kind: basetypes.KindMethod, TypeName: "Type", ID: strategyTestID(basetypes.KindMethod, "Method", "pkg.go")},
+		TargetNode: &basetypes.Node{Kind: basetypes.KindType, Name: "Type", ID: strategyTestID(basetypes.KindType, "Type", "pkg.go")},
 	})
 	assert.Equal(t, basetypes.EdgeMemberOf, kind)
 }
@@ -91,7 +108,7 @@ func TestDefaultStrategy_ClassifyReference_GenericRef(t *testing.T) {
 	s := &DefaultStrategy{}
 	kind := s.ClassifyReference(ReferenceContext{
 		FromNode:   &basetypes.Node{Kind: basetypes.KindFunction},
-		TargetNode: &basetypes.Node{Kind: basetypes.KindFunction, ID: "pkg.Foo"},
+		TargetNode: &basetypes.Node{Kind: basetypes.KindFunction, ID: strategyTestID(basetypes.KindFunction, "Foo", "pkg.go")},
 	})
 	assert.Equal(t, basetypes.EdgeReferences, kind)
 }
@@ -105,14 +122,14 @@ func TestDefaultStrategy_BuildClaimSpec(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	spec := s.BuildClaimSpec(ClaimContext{
-		FromNode: &basetypes.Node{ID: "a.go::Foo"},
-		ToNode:   &basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction},
+		FromNode: &basetypes.Node{ID: strategyTestID(basetypes.KindFunction, "Foo", "a.go")},
+		ToNode:   &basetypes.Node{ID: strategyTestID(basetypes.KindFunction, "Bar", "b.go"), Kind: basetypes.KindFunction},
 		Kind:     basetypes.EdgeCalls,
 		Line:     42,
 	})
-	assert.Equal(t, "a.go::Foo", spec.FromID)
+	assert.Equal(t, strategyTestID(basetypes.KindFunction, "Foo", "a.go"), spec.FromID)
 	assert.Equal(t, basetypes.EdgeCalls, spec.Kind)
-	assert.Equal(t, "b.go::Bar", spec.NewTargetID)
+	assert.Equal(t, strategyTestID(basetypes.KindFunction, "Bar", "b.go"), spec.NewTargetID)
 	assert.Equal(t, 42, spec.Line)
 	assert.Equal(t, []basetypes.NodeKind{basetypes.KindFunction}, spec.ExpectedKinds)
 }
@@ -120,7 +137,7 @@ func TestDefaultStrategy_BuildClaimSpec_NilToNode(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	spec := s.BuildClaimSpec(ClaimContext{
-		FromNode: &basetypes.Node{ID: "a.go::Foo"},
+		FromNode: &basetypes.Node{ID: strategyTestID(basetypes.KindFunction, "Foo", "a.go")},
 		ToNode:   nil,
 		Kind:     basetypes.EdgeCalls,
 	})
@@ -136,8 +153,8 @@ func TestDefaultStrategy_ClassifyTypeRelation_Impl(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyTypeRelation(TypeRelationContext{
-		FromNode: &basetypes.Node{Kind: basetypes.KindType, ID: "pkg.Concrete"},
-		ToNode:   &basetypes.Node{Kind: basetypes.KindInterface, ID: "pkg.Ifacer"},
+		FromNode: &basetypes.Node{Kind: basetypes.KindType, ID: strategyTestID(basetypes.KindType, "Concrete", "pkg.go")},
+		ToNode:   &basetypes.Node{Kind: basetypes.KindInterface, ID: strategyTestID(basetypes.KindInterface, "Ifacer", "pkg.go")},
 	})
 	assert.Equal(t, basetypes.EdgeImplements, kind)
 }
@@ -145,8 +162,8 @@ func TestDefaultStrategy_ClassifyTypeRelation_Extends(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyTypeRelation(TypeRelationContext{
-		FromNode: &basetypes.Node{Kind: basetypes.KindType, ID: "pkg.Child"},
-		ToNode:   &basetypes.Node{Kind: basetypes.KindType, ID: "pkg.Parent"},
+		FromNode: &basetypes.Node{Kind: basetypes.KindType, ID: strategyTestID(basetypes.KindType, "Child", "pkg.go")},
+		ToNode:   &basetypes.Node{Kind: basetypes.KindType, ID: strategyTestID(basetypes.KindType, "Parent", "pkg.go")},
 	})
 	assert.Equal(t, basetypes.EdgeExtends, kind)
 }
@@ -154,13 +171,17 @@ func TestDefaultStrategy_ClassifyTypeRelation_InterfaceToInterface(t *testing.T)
 	t.Parallel()
 	s := &DefaultStrategy{}
 	kind := s.ClassifyTypeRelation(TypeRelationContext{
-		FromNode: &basetypes.Node{Kind: basetypes.KindInterface, ID: "pkg.ChildIface"},
-		ToNode:   &basetypes.Node{Kind: basetypes.KindInterface, ID: "pkg.ParentIface"},
+		FromNode: &basetypes.Node{Kind: basetypes.KindInterface, ID: strategyTestID(basetypes.KindInterface, "ChildIface", "pkg.go")},
+		ToNode:   &basetypes.Node{Kind: basetypes.KindInterface, ID: strategyTestID(basetypes.KindInterface, "ParentIface", "pkg.go")},
 	})
 	assert.Equal(t, basetypes.EdgeExtends, kind, "interface-to-interface should be extends, not implements")
 }
 
 // --- helpers ---
+func strategyTestID(kind basetypes.NodeKind, name, filePath string) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: filePath, IsResolved: true}.ToNodeID()
+}
+
 type mockStrategy struct {
 	name     string
 	provider string

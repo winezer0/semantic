@@ -243,7 +243,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					result.EdgesConfirmed++
 					continue
 				}
-				existing, err := enrich.FindEdgeByTarget(ctx, g, callerNode.ID, targetNodeID)
+				existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, edgeKindsForObject(obj))
 				if err != nil {
 					return fmt.Errorf("find external edge: %w", err)
 				}
@@ -265,7 +265,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 
 			// Check if the edge already exists.
-			existing, err := enrich.FindEdgeByTarget(ctx, g, callerNode.ID, targetNodeID)
+			existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, edgeKindsForObject(obj))
 			if err != nil {
 				return fmt.Errorf("find reference edge: %w", err)
 			}

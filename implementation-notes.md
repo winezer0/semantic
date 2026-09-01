@@ -1,5 +1,13 @@
 # Implementation Notes
 
+## 2026-09-01: references 渐进具体化
+
+- Go 显式变量、常量和命名结构体字段使用 `typed_as`；变量/常量语义增强优先归类为 `reads`，类型 fallback 引用补充 `RefContextType`。
+- Semantic provider 使用候选边类型集合匹配已有 Parser 边，避免具体边被错误重复为 `references`；LSP/SCIP 对值节点优先使用 `reads`。
+- 函数值保留 `references + RefContextCallback`，MyBatis 继续使用 `Via` 区分 include/resultMap；未新增 `includes` 等 Kind。
+- 删除无生产调用的 `RefuteEdge` API 和无调用的模板组件扫描函数；继续使用语言 JSX 解析器已接入的 `renders_child`。
+- Semantic 测试图统一使用 `ToNode.ToNodeID()` 生成 canonical 端点；LSP 接收者匹配改用结构化 `TypeName`，不再依赖旧式 ID 前缀。
+
 - 2026-07-26: Removed semantic's dependency on `github.com/winezer0/codeindex` by switching edge attribute persistence to the unified `parser/memstore.Store.PersistEdgeAttributes` contract and moving semantic tests from `codeindex/graph/graph_memory` to `parser/memstore`.
 
 - 2026-07-18: LSP enrichment definition/reference fallback requests use bounded provider concurrency and apply graph mutations sequentially, preventing large unresolved-target sets from serially exceeding integration-test timeouts. Go LSP defaults to direct stdio startup instead of `-remote=auto` for reliable test initialization.

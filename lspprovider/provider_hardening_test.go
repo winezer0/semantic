@@ -30,7 +30,7 @@ func seedRepo(t *testing.T, n int) (string, *graph_memory.MemoryStore) {
 	g := graph_memory.New()
 	for i := 0; i < n; i++ {
 		g.AddNode(&basetypes.Node{
-			ID:        fmt.Sprintf("main.go::F%d", i),
+			ID:        lspTestNodeID(basetypes.KindFunction, fmt.Sprintf("F%d", i), "main.go", "go"),
 			Kind:      basetypes.KindFunction,
 			Name:      fmt.Sprintf("F%d", i),
 			FilePath:  "main.go",

@@ -59,13 +59,6 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 	e.Meta[basetypes.MetaSemanticSource] = provider
 }
 
-// RefuteEdge removes a misclassified edge from the code relationship graph.
-// Returns true if the edge was successfully removed.
-func RefuteEdge(ctx context.Context, g memstore.ContextStore, e *basetypes.Edge) bool {
-	removed, _ := g.RemoveEdgeContext(ctx, e.From, e.To, e.Kind)
-	return removed
-}
-
 // AddSemanticEdge adds a semantic edge with explicit provenance.
 // If the target is an UNRS placeholder, the edge is rejected and nil is returned to prevent UNRS leakage.
 func AddSemanticEdge(
@@ -81,6 +74,14 @@ func AddSemanticEdge(
 	if g == nil || from == "" || origin == "" || basetypes.IsUnresolvedTarget(to) {
 		return nil
 	}
+	meta := map[string]any{
+		basetypes.MetaSemanticSource: provider,
+	}
+	if kind == basetypes.EdgeReferences {
+		if context := semanticReferenceContext(ctx, g, to); context != "" {
+			meta[basetypes.MetaRefContext] = context
+		}
+	}
 	e := &basetypes.Edge{
 		From:       from,
 		To:         to,
@@ -88,15 +89,34 @@ func AddSemanticEdge(
 		SourceFile: filePath,
 		Line:       line,
 		Origin:     origin,
-		Meta: map[string]any{
-			basetypes.MetaSemanticSource: provider,
-		},
+		Meta:       meta,
 	}
 	applyStructuredTargetSource(ctx, g, e)
 	if err := g.AddEdgeContext(ctx, e); err != nil {
 		return nil
 	}
 	return e
+}
+
+// semanticReferenceContext classifies a fallback reference from its resolved target kind.
+func semanticReferenceContext(ctx context.Context, g memstore.ContextStore, targetID string) string {
+	if g == nil || targetID == "" {
+		return ""
+	}
+	target, _ := g.GetNodeContext(ctx, targetID)
+	if target == nil {
+		return ""
+	}
+	switch {
+	case basetypes.IsTypeLikeNodeKind(target.Kind):
+		return basetypes.RefContextType
+	case basetypes.IsValueLikeNodeKind(target.Kind):
+		return basetypes.RefContextValue
+	case basetypes.IsCallableNodeKind(target.Kind):
+		return basetypes.RefContextCallback
+	default:
+		return ""
+	}
 }
 
 // applyStructuredTargetSource copies the target node's structured classification to the edge.
@@ -134,13 +154,23 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 
 // FindMatchingEdge finds an existing edge between two nodes with the specified relationship type.
 func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from string, to string, kind basetypes.EdgeKind) (*basetypes.Edge, error) {
+	return FindMatchingEdgeByKinds(ctx, g, from, to, []basetypes.EdgeKind{kind})
+}
+
+// FindMatchingEdgeByKinds finds an existing edge whose relationship type is one of the supplied kinds.
+func FindMatchingEdgeByKinds(ctx context.Context, g memstore.ContextStore, from, to string, kinds []basetypes.EdgeKind) (*basetypes.Edge, error) {
 	edges, err := g.GetOutEdgesContext(ctx, from)
 	if err != nil {
 		return nil, fmt.Errorf("read outgoing edges for %q: %w", from, err)
 	}
 	for _, e := range edges {
-		if e.To == to && e.Kind == kind {
-			return e, nil
+		if e.To != to {
+			continue
+		}
+		for _, kind := range kinds {
+			if e.Kind == kind {
+				return e, nil
+			}
 		}
 	}
 	return nil, nil
@@ -193,4 +223,3 @@ func EdgesByLanguage(ctx context.Context, g memstore.ContextStore, language stri
 	}
 	return result, nil
 }
-

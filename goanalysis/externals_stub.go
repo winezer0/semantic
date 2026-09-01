@@ -30,7 +30,7 @@ func (e *externalsAttribution) claimAndUpgradeStub(callerID, importPath string, 
 func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) (*basetypes.Edge, error) {
 	candidates := stubEdgeTargets(e.repoPrefix, importPath, obj)
 	for _, target := range candidates {
-		edge, err := enrich.FindEdgeByTarget(e.ctx, e.g, callerID, target)
+		edge, err := enrich.FindMatchingEdgeByKinds(e.ctx, e.g, callerID, target, edgeKindsForObject(obj))
 		if err != nil {
 			return nil, fmt.Errorf("find stub edge: %w", err)
 		}
@@ -70,7 +70,7 @@ func (e *externalsAttribution) claimByLineAndName(callerID, importPath string, o
 		if sourceFile != "" && edge.SourceFile != "" && !sameSourceFile(edge.SourceFile, sourceFile) {
 			continue
 		}
-		if expected != "" && edge.Kind != expected {
+		if expected != "" && !containsEdgeKind(edgeKindsForObject(obj), edge.Kind) {
 			continue
 		}
 		if !isStubTarget(edge) {
@@ -104,6 +104,36 @@ func (e *externalsAttribution) claimByLineAndName(callerID, importPath string, o
 	return nil, nil
 }
 
+// edgeKindsForObject returns parser edge kinds that may represent one go/types use.
+func edgeKindsForObject(obj types.Object) []basetypes.EdgeKind {
+	switch obj.(type) {
+	case *types.Func:
+		return []basetypes.EdgeKind{basetypes.EdgeCalls}
+	case *types.TypeName:
+		return []basetypes.EdgeKind{
+			basetypes.EdgeReferences,
+			basetypes.EdgeInstantiates,
+			basetypes.EdgeTypedAs,
+			basetypes.EdgeReturns,
+			basetypes.EdgeComposes,
+			basetypes.EdgeExtends,
+		}
+	case *types.Var, *types.Const:
+		return []basetypes.EdgeKind{basetypes.EdgeReads, basetypes.EdgeWrites, basetypes.EdgeReferences}
+	default:
+		return nil
+	}
+}
+
+func containsEdgeKind(kinds []basetypes.EdgeKind, want basetypes.EdgeKind) bool {
+	for _, kind := range kinds {
+		if kind == want {
+			return true
+		}
+	}
+	return false
+}
+
 func sameSourceFile(left, right string) bool {
 	left = filepath.ToSlash(filepath.Clean(left))
 	right = filepath.ToSlash(filepath.Clean(right))
@@ -126,8 +156,10 @@ func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 	switch obj.(type) {
 	case *types.Func:
 		return basetypes.EdgeCalls
-	case *types.TypeName, *types.Var, *types.Const:
+	case *types.TypeName:
 		return basetypes.EdgeReferences
+	case *types.Var, *types.Const:
+		return basetypes.EdgeReads
 	}
 	return ""
 }

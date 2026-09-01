@@ -1,9 +1,10 @@
 package lspstrategy
 
 import (
+	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
-	"strings"
 )
 
 // DefaultStrategy is the global default strategy implementing the current hardcoded general logic.
@@ -28,19 +29,27 @@ func (s *DefaultStrategy) ClassifyReference(ctx ReferenceContext) basetypes.Edge
 	if ctx.TargetNode.Kind == basetypes.KindImport {
 		return ""
 	}
-	// Local variables: uniformly classified as reads.
-	if ctx.TargetNode.Kind == basetypes.KindLocal {
+	// Value-like symbols are read when LSP does not provide write-site information.
+	if basetypes.IsValueLikeNodeKind(ctx.TargetNode.Kind) {
 		return basetypes.EdgeReads
 	}
 	// Method referencing receiver type: member_of.
 	if ctx.FromNode != nil &&
 		ctx.FromNode.Kind == basetypes.KindMethod &&
 		(ctx.TargetNode.Kind == basetypes.KindType || ctx.TargetNode.Kind == basetypes.KindInterface) &&
-		(strings.HasPrefix(ctx.FromNode.ID, string(ctx.TargetNode.ID)+".") || strings.HasPrefix(ctx.FromNode.ID, string(ctx.TargetNode.ID)+"#")) {
+		(methodReceiverMatchesType(ctx.FromNode, ctx.TargetNode) ||
+			strings.HasPrefix(ctx.FromNode.ID, string(ctx.TargetNode.ID)+".") || strings.HasPrefix(ctx.FromNode.ID, string(ctx.TargetNode.ID)+"#")) {
 		return basetypes.EdgeMemberOf
 	}
 	// Default: general symbol reference.
 	return basetypes.EdgeReferences
+}
+
+func methodReceiverMatchesType(method, receiver *basetypes.Node) bool {
+	if method == nil || receiver == nil || method.TypeName == "" || receiver.Name == "" {
+		return false
+	}
+	return method.TypeName == receiver.Name || strings.HasSuffix(method.TypeName, "."+receiver.Name)
 }
 
 // ClassifyTypeRelation decides the edge type for type hierarchy relationships.

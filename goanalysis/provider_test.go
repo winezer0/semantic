@@ -139,23 +139,23 @@ func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
 	g := graph_memory.New()
 	// Outer function spans lines 10-30.
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Outer", Kind: basetypes.KindFunction, Name: "Outer",
+		ID: goTestNodeID(basetypes.KindFunction, "Outer", "main.go"), Kind: basetypes.KindFunction, Name: "Outer",
 		FilePath: "main.go", StartLine: 10, EndLine: 30, Language: "go",
 	})
 	// Inner method spans lines 15-20 (smaller, should win for line 17).
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Inner", Kind: basetypes.KindMethod, Name: "Inner",
+		ID: goTestNodeID(basetypes.KindMethod, "Inner", "main.go"), Kind: basetypes.KindMethod, Name: "Inner",
 		FilePath: "main.go", StartLine: 15, EndLine: 20, Language: "go",
 	})
 	pos := token.Position{Filename: "/repo/main.go", Line: 17}
 	got, _ := findContainingFunc(context.Background(), g, "/repo", pos)
 	require.NotNil(t, got)
-	assert.Equal(t, "main.go::Inner", got.ID)
+	assert.Equal(t, goTestNodeID(basetypes.KindMethod, "Inner", "main.go"), got.ID)
 	// Line 25 is inside Outer only.
 	pos.Line = 25
 	got, _ = findContainingFunc(context.Background(), g, "/repo", pos)
 	require.NotNil(t, got)
-	assert.Equal(t, "main.go::Outer", got.ID)
+	assert.Equal(t, goTestNodeID(basetypes.KindFunction, "Outer", "main.go"), got.ID)
 	// Line 5 is in neither.
 	pos.Line = 5
 	got, _ = findContainingFunc(context.Background(), g, "/repo", pos)
@@ -211,8 +211,8 @@ func Make() *Widget {
 	require.NotNil(t, make_)
 	assert.Equal(t, basetypes.EdgeCalls, inferEdgeKindFromObj(make_))
 	assert.Equal(t, basetypes.EdgeReferences, inferEdgeKindFromObj(widget))
-	assert.Equal(t, basetypes.EdgeReferences, inferEdgeKindFromObj(counter))
-	assert.Equal(t, basetypes.EdgeReferences, inferEdgeKindFromObj(pi))
+	assert.Equal(t, basetypes.EdgeReads, inferEdgeKindFromObj(counter))
+	assert.Equal(t, basetypes.EdgeReads, inferEdgeKindFromObj(pi))
 }
 func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
 	t.Parallel()
@@ -277,10 +277,10 @@ func (EnglishGreeter) Greet() string {
 			switch tn.Name() {
 			case "Greeter":
 				interfaceType, _ = tn.Type().Underlying().(*types.Interface)
-				objToNode[obj] = "contract.go::Greeter"
+				objToNode[obj] = goTestNodeID(basetypes.KindInterface, "Greeter", "contract.go")
 			case "EnglishGreeter":
 				concreteType = tn.Type()
-				objToNode[obj] = "implementation.go::EnglishGreeter"
+				objToNode[obj] = goTestNodeID(basetypes.KindType, "EnglishGreeter", "implementation.go")
 			}
 		}
 	}
@@ -289,17 +289,17 @@ func (EnglishGreeter) Greet() string {
 	assert.True(t, types.Implements(concreteType, interfaceType))
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "contract.go::Greeter", Kind: basetypes.KindInterface, Name: "Greeter",
+		ID: goTestNodeID(basetypes.KindInterface, "Greeter", "contract.go"), Kind: basetypes.KindInterface, Name: "Greeter",
 		FilePath: "contract.go", StartLine: 3, EndLine: 5, Language: basetypes.LanguageGo,
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "implementation.go::EnglishGreeter", Kind: basetypes.KindType, Name: "EnglishGreeter",
+		ID: goTestNodeID(basetypes.KindType, "EnglishGreeter", "implementation.go"), Kind: basetypes.KindType, Name: "EnglishGreeter",
 		FilePath: "implementation.go", StartLine: 7, EndLine: 7, Language: basetypes.LanguageGo,
 	})
 	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	assert.Empty(t, result.Diagnostics)
-	assert.NotNil(t, findImplementationEdge(g, "implementation.go::EnglishGreeter", "contract.go::Greeter"))
+	assert.NotNil(t, findImplementationEdge(g, goTestNodeID(basetypes.KindType, "EnglishGreeter", "implementation.go"), goTestNodeID(basetypes.KindInterface, "Greeter", "contract.go")))
 }
 
 // TestGoAnalysis_LoadPackagesWithoutModuleReportsFailure verifies that load errors remain observable.
@@ -335,16 +335,16 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	twoPackageCallerFixture(t, root)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "pkg/a/a.go::Hello", Kind: basetypes.KindFunction, Name: "Hello",
+		ID: goTestNodeID(basetypes.KindFunction, "Hello", "pkg/a/a.go"), Kind: basetypes.KindFunction, Name: "Hello",
 		FilePath: "pkg/a/a.go", StartLine: 3, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "pkg/b/b.go::Caller", Kind: basetypes.KindFunction, Name: "Caller",
+		ID: goTestNodeID(basetypes.KindFunction, "Caller", "pkg/b/b.go"), Kind: basetypes.KindFunction, Name: "Caller",
 		FilePath: "pkg/b/b.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 	// Pre-seed an INFERRED call edge that go-typecheck should confirm.
 	g.AddEdge(&basetypes.Edge{
-		From: "pkg/b/b.go::Caller", To: "pkg/a/a.go::Hello", Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Caller", "pkg/b/b.go"), To: goTestNodeID(basetypes.KindFunction, "Hello", "pkg/a/a.go"), Kind: basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTInferred,
 	})
 	p := newTestProvider(t)
@@ -354,11 +354,11 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	assert.Equal(t, 2, result.SymbolsCovered, "should map Hello and Caller exactly")
 	assert.Equal(t, 1, result.EdgesConfirmed, "the INFERRED Caller→Hello edge must be confirmed")
 	// Verify the edge was upgraded in place.
-	edges := testgraph.OutEdges(context.Background(), g, "pkg/b/b.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Caller", "pkg/b/b.go"))
 	require.NotEmpty(t, edges)
 	var confirmed *basetypes.Edge
 	for _, e := range edges {
-		if e.To == "pkg/a/a.go::Hello" && e.Kind == basetypes.EdgeCalls {
+		if e.To == goTestNodeID(basetypes.KindFunction, "Hello", "pkg/a/a.go") && e.Kind == basetypes.EdgeCalls {
 			confirmed = e
 			break
 		}
@@ -377,11 +377,11 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 	twoPackageCallerFixture(t, root)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "pkg/a/a.go::Hello", Kind: basetypes.KindFunction, Name: "Hello",
+		ID: goTestNodeID(basetypes.KindFunction, "Hello", "pkg/a/a.go"), Kind: basetypes.KindFunction, Name: "Hello",
 		FilePath: "pkg/a/a.go", StartLine: 3, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "pkg/b/b.go::Caller", Kind: basetypes.KindFunction, Name: "Caller",
+		ID: goTestNodeID(basetypes.KindFunction, "Caller", "pkg/b/b.go"), Kind: basetypes.KindFunction, Name: "Caller",
 		FilePath: "pkg/b/b.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 	// No pre-seeded edge — the provider must discover the call.
@@ -389,10 +389,10 @@ func TestGoAnalysis_AddsMissingCallEdge(t *testing.T) {
 	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	require.Equal(t, 1, result.EdgesAdded, "the missing Caller→Hello edge must be added")
-	edges := testgraph.OutEdges(context.Background(), g, "pkg/b/b.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Caller", "pkg/b/b.go"))
 	var added *basetypes.Edge
 	for _, e := range edges {
-		if e.To == "pkg/a/a.go::Hello" && e.Kind == basetypes.EdgeCalls {
+		if e.To == goTestNodeID(basetypes.KindFunction, "Hello", "pkg/a/a.go") && e.Kind == basetypes.EdgeCalls {
 			added = e
 			break
 		}
@@ -422,25 +422,25 @@ func (e EnglishGreeter) Greet() string {
 `)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Greeter", Kind: basetypes.KindInterface, Name: "Greeter",
+		ID: goTestNodeID(basetypes.KindInterface, "Greeter", "main.go"), Kind: basetypes.KindInterface, Name: "Greeter",
 		FilePath: "main.go", StartLine: 3, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::EnglishGreeter", Kind: basetypes.KindType, Name: "EnglishGreeter",
+		ID: goTestNodeID(basetypes.KindType, "EnglishGreeter", "main.go"), Kind: basetypes.KindType, Name: "EnglishGreeter",
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::EnglishGreeter.Greet", Kind: basetypes.KindMethod, Name: "Greet",
+		ID: goTestNodeID(basetypes.KindMethod, "Greet", "main.go"), Kind: basetypes.KindMethod, Name: "Greet",
 		FilePath: "main.go", StartLine: 9, EndLine: 11, Language: "go",
 	})
 	p := newTestProvider(t)
 	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.EdgesAdded, 1, "the EnglishGreeter→Greeter implements edge and any reference edges must be added")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::EnglishGreeter")
+	edges := testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindType, "EnglishGreeter", "main.go"))
 	var impl *basetypes.Edge
 	for _, e := range edges {
-		if e.To == "main.go::Greeter" && e.Kind == basetypes.EdgeImplements {
+		if e.To == goTestNodeID(basetypes.KindInterface, "Greeter", "main.go") && e.Kind == basetypes.EdgeImplements {
 			impl = e
 			break
 		}
@@ -469,22 +469,22 @@ func (c Counter) Increment() int {
 `)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Reader", Kind: basetypes.KindInterface, Name: "Reader",
+		ID: goTestNodeID(basetypes.KindInterface, "Reader", "main.go"), Kind: basetypes.KindInterface, Name: "Reader",
 		FilePath: "main.go", StartLine: 3, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Counter", Kind: basetypes.KindType, Name: "Counter",
+		ID: goTestNodeID(basetypes.KindType, "Counter", "main.go"), Kind: basetypes.KindType, Name: "Counter",
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Counter.Increment", Kind: basetypes.KindMethod, Name: "Increment",
+		ID: goTestNodeID(basetypes.KindMethod, "Increment", "main.go"), Kind: basetypes.KindMethod, Name: "Increment",
 		FilePath: "main.go", StartLine: 9, EndLine: 11, Language: "go",
 	})
 	p := newTestProvider(t)
 	_, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
-	for _, e := range testgraph.OutEdges(context.Background(), g, "main.go::Counter") {
-		if e.Kind == basetypes.EdgeImplements && e.To == "main.go::Reader" {
+	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindType, "Counter", "main.go")) {
+		if e.Kind == basetypes.EdgeImplements && e.To == goTestNodeID(basetypes.KindInterface, "Reader", "main.go") {
 			t.Fatalf("Counter does not implement Reader; provider must not synthesize this edge")
 		}
 	}
@@ -502,14 +502,14 @@ func F() (int, error) {
 `)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::F", Kind: basetypes.KindFunction, Name: "F",
+		ID: goTestNodeID(basetypes.KindFunction, "F", "main.go"), Kind: basetypes.KindFunction, Name: "F",
 		FilePath: "main.go", StartLine: 3, EndLine: 5, Language: "go",
 	})
 	p := newTestProvider(t)
 	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.NodesEnriched, 1, "F should have semantic_type enriched")
-	node := testgraph.Node(context.Background(), g, "main.go::F")
+	node := testgraph.Node(context.Background(), g, goTestNodeID(basetypes.KindFunction, "F", "main.go"))
 	require.NotNil(t, node)
 	require.NotNil(t, node.Meta)
 	semType, ok := node.Meta[basetypes.MetaSemanticType].(string)
@@ -520,4 +520,8 @@ func F() (int, error) {
 	assert.Contains(t, retType, "int")
 	assert.Contains(t, retType, "error")
 	assert.Equal(t, "go-typecheck", node.Meta[basetypes.MetaSemanticSource])
+}
+
+func goTestNodeID(kind basetypes.NodeKind, name, filePath string) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
 }

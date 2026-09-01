@@ -13,8 +13,9 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID()
-	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: stubTarget, Kind: basetypes.EdgeCalls, Line: 12})
-	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "other", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
+	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.c")
+	g.AddEdge(&basetypes.Edge{From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, Line: 12})
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "other", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
 
 	newTarget := basetypes.ToNode{
 		FilePath:   "func_call.c",
@@ -29,7 +30,7 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 	}.ToNodeID()
 
 	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
-		FromID:      "main.c::main",
+		FromID:      callerID,
 		Kind:        basetypes.EdgeCalls,
 		NewTargetID: newTarget,
 		Line:        12,
@@ -41,11 +42,12 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
-	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
-	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Line: 12})
+	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.c")
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Line: 12})
 
 	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
-		FromID: "main.c::main",
+		FromID: callerID,
 		Kind:   basetypes.EdgeCalls,
 		NewTargetID: basetypes.ToNode{
 			FilePath:   "func_call.c",
@@ -66,10 +68,11 @@ func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
-	g.AddEdge(&basetypes.Edge{From: "main.c::main", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 20})
+	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.c")
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 20})
 
 	claimed := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
-		FromID: "main.c::main",
+		FromID: callerID,
 		Kind:   basetypes.EdgeCalls,
 		NewTargetID: basetypes.ToNode{
 			FilePath:   "func_call.c",
@@ -86,4 +89,3 @@ func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 	})
 	require.Nil(t, claimed)
 }
-

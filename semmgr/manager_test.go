@@ -2,12 +2,12 @@ package semmgr
 
 import (
 	"context"
-	"log/slog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/semtypes"
+	"log/slog"
 	"testing"
 )
 
@@ -56,7 +56,7 @@ func TestManager_EnrichAll(t *testing.T) {
 		available: true,
 	})
 	g := memstore.New()
-	g.AddNode(&basetypes.Node{ID: "main.go::main", Kind: basetypes.KindFunction, Name: "main", FilePath: "main.go", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "main", FilePath: "main.go", Language: "go", IsResolved: true}.ToNodeID(), Kind: basetypes.KindFunction, Name: "main", FilePath: "main.go", Language: "go"})
 	roots := map[string]string{"default": "/tmp/test"}
 	results, err := mgr.EnrichAll(context.Background(), g, roots)
 	require.NoError(t, err)

@@ -71,15 +71,15 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Greet", Kind: basetypes.KindFunction, Name: "Greet",
+		ID: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), Kind: basetypes.KindFunction, Name: "Greet",
 		FilePath: "main.go", StartLine: 9, EndLine: 12, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner", Kind: basetypes.KindType, Name: "Banner",
+		ID: goTestNodeID(basetypes.KindType, "Banner", "main.go"), Kind: basetypes.KindType, Name: "Banner",
 		FilePath: "main.go", StartLine: 5, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner.String", Kind: basetypes.KindMethod, Name: "String",
+		ID: goTestNodeID(basetypes.KindMethod, "String", "main.go"), Kind: basetypes.KindMethod, Name: "String",
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 
@@ -110,7 +110,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 
 	// Greet → fmt.Println connects via EdgeCalls with lsp_resolved provenance.
 	var callEdge *basetypes.Edge
-	for _, e := range testgraph.OutEdges(context.Background(), g, "main.go::Greet") {
+	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Greet", "main.go")) {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			callEdge = e
 			break
@@ -161,7 +161,7 @@ func Use() *packages.Config {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Use", Kind: basetypes.KindFunction, Name: "Use",
+		ID: goTestNodeID(basetypes.KindFunction, "Use", "main.go"), Kind: basetypes.KindFunction, Name: "Use",
 		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 
@@ -193,7 +193,7 @@ func Use() *packages.Config {
 	assert.Equal(t, "go", foundModule.Language)
 
 	var edge *basetypes.Edge
-	for _, e := range testgraph.OutEdges(context.Background(), g, "main.go::Use") {
+	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Use", "main.go")) {
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		if tn.PkgName == "golang.org/x/tools/go/packages" {
 			edge = e
@@ -212,20 +212,20 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Greet", Kind: basetypes.KindFunction, Name: "Greet",
+		ID: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), Kind: basetypes.KindFunction, Name: "Greet",
 		FilePath: "main.go", StartLine: 9, EndLine: 12, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner", Kind: basetypes.KindType, Name: "Banner",
+		ID: goTestNodeID(basetypes.KindType, "Banner", "main.go"), Kind: basetypes.KindType, Name: "Banner",
 		FilePath: "main.go", StartLine: 5, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner.String", Kind: basetypes.KindMethod, Name: "String",
+		ID: goTestNodeID(basetypes.KindMethod, "String", "main.go"), Kind: basetypes.KindMethod, Name: "String",
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		TargetModuleClass: basetypes.ModuleStandardLibrary,
 		ResolutionState:   basetypes.ResolutionExternal,
 		SourceFile:        "main.go", Line: 10,
@@ -241,7 +241,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	// verify that Origin/Confidence have been upgraded.
 
 	var realEdge *basetypes.Edge
-	for _, e := range testgraph.OutEdges(context.Background(), g, "main.go::Greet") {
+	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Greet", "main.go")) {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			realEdge = e
 			break
@@ -275,11 +275,11 @@ func Write() {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Write", Kind: basetypes.KindFunction, Name: "Write",
+		ID: goTestNodeID(basetypes.KindFunction, "Write", "main.go"), Kind: basetypes.KindFunction, Name: "Write",
 		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Write", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", Method: "Write", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Write", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", Method: "Write", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 6,
 		Origin: basetypes.OriginTextMatched,
 	}
@@ -296,7 +296,7 @@ func Write() {
 	assert.Equal(t, "File", realNode.Meta[basetypes.MetaReceiver])
 
 	var realEdge *basetypes.Edge
-	for _, e := range testgraph.OutEdges(context.Background(), g, "main.go::Write") {
+	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Write", "main.go")) {
 		if e.To == osFileWriteID && e.Kind == basetypes.EdgeCalls {
 			realEdge = e
 			break
@@ -326,11 +326,11 @@ func ReadOne(r io.Reader, buf []byte) {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::ReadOne", Kind: basetypes.KindFunction, Name: "ReadOne",
+		ID: goTestNodeID(basetypes.KindFunction, "ReadOne", "main.go"), Kind: basetypes.KindFunction, Name: "ReadOne",
 		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: basetypes.LanguageGo,
 	})
 	stubEdge := &basetypes.Edge{
-		From: "main.go::ReadOne",
+		From: goTestNodeID(basetypes.KindFunction, "ReadOne", "main.go"),
 		To: basetypes.ToNode{
 			NodeKind: basetypes.KindMethod, Method: "Read", Name: "Read",
 			FilePath: "main.go", StartLine: 6, Language: basetypes.LanguageGo,
@@ -353,7 +353,7 @@ func ReadOne(r io.Reader, buf []byte) {
 	require.NotNil(t, realNode, "expected io.Reader.Read external method node")
 
 	var realEdge *basetypes.Edge
-	for _, edge := range testgraph.OutEdges(context.Background(), g, "main.go::ReadOne") {
+	for _, edge := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "ReadOne", "main.go")) {
 		if edge.To == expectedID && edge.Kind == basetypes.EdgeCalls {
 			realEdge = edge
 			break
@@ -374,19 +374,19 @@ func TestExternals_CanonicalClaimDoesNotMatchAcrossLines(t *testing.T) {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Greet", Kind: basetypes.KindFunction, Name: "Greet",
+		ID: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), Kind: basetypes.KindFunction, Name: "Greet",
 		FilePath: "main.go", StartLine: 9, EndLine: 12, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner", Kind: basetypes.KindType, Name: "Banner",
+		ID: goTestNodeID(basetypes.KindType, "Banner", "main.go"), Kind: basetypes.KindType, Name: "Banner",
 		FilePath: "main.go", StartLine: 5, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner.String", Kind: basetypes.KindMethod, Name: "String",
+		ID: goTestNodeID(basetypes.KindMethod, "String", "main.go"), Kind: basetypes.KindMethod, Name: "String",
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 	wrongLineStub := &basetypes.Edge{
-		From: "main.go::Greet", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 99,
 	}
 	g.AddEdge(wrongLineStub)
@@ -552,7 +552,7 @@ func Loop(xs []int) int {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Loop", Kind: basetypes.KindFunction, Name: "Loop",
+		ID: goTestNodeID(basetypes.KindFunction, "Loop", "main.go"), Kind: basetypes.KindFunction, Name: "Loop",
 		FilePath: "main.go", StartLine: 3, EndLine: 9, Language: "go",
 	})
 
@@ -579,15 +579,15 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Greet", Kind: basetypes.KindFunction, Name: "Greet",
+		ID: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), Kind: basetypes.KindFunction, Name: "Greet",
 		FilePath: "main.go", StartLine: 9, EndLine: 12, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner", Kind: basetypes.KindType, Name: "Banner",
+		ID: goTestNodeID(basetypes.KindType, "Banner", "main.go"), Kind: basetypes.KindType, Name: "Banner",
 		FilePath: "main.go", StartLine: 5, EndLine: 5, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Banner.String", Kind: basetypes.KindMethod, Name: "String",
+		ID: goTestNodeID(basetypes.KindMethod, "String", "main.go"), Kind: basetypes.KindMethod, Name: "String",
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 
@@ -599,7 +599,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 
 	// Count Greet → fmt.Println edges. Re-enrichment must not produce duplicates.
 	matchingEdges := 0
-	for _, e := range testgraph.OutEdges(context.Background(), g, "main.go::Greet") {
+	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Greet", "main.go")) {
 		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			matchingEdges++
 		}

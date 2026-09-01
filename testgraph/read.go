@@ -3,10 +3,18 @@ package testgraph
 
 import (
 	"context"
+	"iter"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"iter"
 )
+
+// ResolvedNodeID returns a canonical resolved node ID for semantic test graphs.
+func ResolvedNodeID(kind basetypes.NodeKind, name, filePath, language string) string {
+	return basetypes.ToNode{
+		NodeKind: kind, Name: name, FilePath: filePath, Language: language, IsResolved: true,
+	}.ToNodeID()
+}
 
 func Node(ctx context.Context, store memstore.ContextStore, id string) *basetypes.Node {
 	node, err := store.GetNodeContext(ctx, id)

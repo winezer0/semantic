@@ -1,9 +1,10 @@
 package scipstrategy
 
 import (
+	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/scipclient"
-	"strings"
 )
 
 // GoStrategy is the scip-go indexer-specific strategy.
@@ -40,6 +41,9 @@ func (s *GoStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKind ba
 		return basetypes.EdgeMemberOf
 	}
 	if roles&scipclient.SymbolRole_Reference != 0 {
+		if basetypes.IsValueLikeNodeKind(targetNodeKind) {
+			return basetypes.EdgeReads
+		}
 		return basetypes.EdgeReferences
 	}
 	// scip-go uses () suffix to indicate function calls.

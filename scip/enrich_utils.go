@@ -3,14 +3,15 @@ package scip
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/scipclient"
-	"os"
-	"path/filepath"
-	"strings"
 )
 
 // extractSymbolName extracts a short symbol name from a full SCIP symbol identifier string.
@@ -85,7 +86,12 @@ func inferEdgeKind(from, to *basetypes.Node) basetypes.EdgeKind {
 	case basetypes.KindFunction, basetypes.KindMethod:
 		return basetypes.EdgeCalls
 	case basetypes.KindType, basetypes.KindInterface:
+		// Target kind alone cannot distinguish a declaration binding from a type use;
+		// keep the fallback relation and let the source context refine it.
 		return basetypes.EdgeReferences
+	case basetypes.KindVariable, basetypes.KindField, basetypes.KindConstant,
+		basetypes.KindEnumMember, basetypes.KindParam, basetypes.KindLocal:
+		return basetypes.EdgeReads
 	default:
 		return basetypes.EdgeReferences
 	}
@@ -107,6 +113,7 @@ func inferEdgeKindFromRoles(from, to *basetypes.Node, symbolRoles int32) basetyp
 		}
 	}
 	if symbolRoles&scipclient.SymbolRole_Type != 0 {
+		// SCIP's type role identifies the target category, not whether this is typed_as.
 		return basetypes.EdgeReferences
 	}
 	if symbolRoles&scipclient.SymbolRole_Implementation != 0 {
@@ -119,6 +126,9 @@ func inferEdgeKindFromRoles(from, to *basetypes.Node, symbolRoles int32) basetyp
 		return basetypes.EdgeMemberOf
 	}
 	if symbolRoles&scipclient.SymbolRole_Reference != 0 {
+		if basetypes.IsValueLikeNodeKind(to.Kind) {
+			return basetypes.EdgeReads
+		}
 		return basetypes.EdgeReferences
 	}
 	return inferEdgeKind(from, to)
@@ -166,7 +176,14 @@ func matchNodeByNameAndKinds(ctx context.Context, g memstore.ContextStore, name,
 func claimSCIPEdge(ctx context.Context, g memstore.ContextStore, fromID, toID string, line int, provider string) (*basetypes.Edge, error) {
 	if existing, err := claimSCIPEdgeByKinds(ctx, g, fromID, toID, line, provider, []basetypes.EdgeKind{
 		basetypes.EdgeCalls,
+		basetypes.EdgeInstantiates,
 		basetypes.EdgeReferences,
+		basetypes.EdgeReads,
+		basetypes.EdgeWrites,
+		basetypes.EdgeTypedAs,
+		basetypes.EdgeReturns,
+		basetypes.EdgeComposes,
+		basetypes.EdgeExtends,
 		basetypes.EdgeImplements,
 		basetypes.EdgeParamOf,
 		basetypes.EdgeMemberOf,

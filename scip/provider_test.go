@@ -3,15 +3,16 @@ package scip
 import (
 	"context"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/scipclient"
 	"github.com/winezer0/semantic/testgraph"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func TestSCIPProtobufRoundTrip(t *testing.T) {
@@ -102,16 +103,16 @@ func TestEnrichFromIndex(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, logger)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Foo", Kind: basetypes.KindFunction, Name: "Foo",
+		ID: scipTestNodeID(basetypes.KindFunction, "Foo", "main.go"), Kind: basetypes.KindFunction, Name: "Foo",
 		FilePath: "main.go", StartLine: 10, EndLine: 20, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Bar", Kind: basetypes.KindFunction, Name: "Bar",
+		ID: scipTestNodeID(basetypes.KindFunction, "Bar", "main.go"), Kind: basetypes.KindFunction, Name: "Bar",
 		FilePath: "main.go", StartLine: 22, EndLine: 30, Language: "go",
 	})
 	// Add an INFERRED edge.
 	g.AddEdge(&basetypes.Edge{
-		From: "main.go::Bar", To: "main.go::Foo", Kind: basetypes.EdgeCalls,
+		From: scipTestNodeID(basetypes.KindFunction, "Bar", "main.go"), To: scipTestNodeID(basetypes.KindFunction, "Foo", "main.go"), Kind: basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTInferred,
 	})
 	// Create a SCIP index confirming this call.
@@ -151,10 +152,10 @@ func TestEnrichFromIndex(t *testing.T) {
 	// INFERRED Bar→Foo edge should be confirmed by SCIP (Foo reference is inside Bar's function body).
 	require.Equal(t, 1, result.EdgesConfirmed, "the INFERRED Bar→Foo edge must be confirmed")
 	// Verify the edge has been confirmed.
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::Bar")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindFunction, "Bar", "main.go"))
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
-		if e.To == "main.go::Foo" && e.Kind == basetypes.EdgeCalls {
+		if e.To == scipTestNodeID(basetypes.KindFunction, "Foo", "main.go") && e.Kind == basetypes.EdgeCalls {
 			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin))
 		}
 	}
@@ -168,15 +169,15 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 		WithDefinitionsOnly()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "M.cs::Foo", Kind: basetypes.KindMethod, Name: "Foo",
+		ID: scipTestNodeID(basetypes.KindMethod, "Foo", "M.cs"), Kind: basetypes.KindMethod, Name: "Foo",
 		FilePath: "M.cs", StartLine: 10, EndLine: 20, Language: "csharp",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "M.cs::Bar", Kind: basetypes.KindMethod, Name: "Bar",
+		ID: scipTestNodeID(basetypes.KindMethod, "Bar", "M.cs"), Kind: basetypes.KindMethod, Name: "Bar",
 		FilePath: "M.cs", StartLine: 22, EndLine: 30, Language: "csharp",
 	})
 	g.AddEdge(&basetypes.Edge{
-		From: "M.cs::Bar", To: "M.cs::Foo", Kind: basetypes.EdgeCalls,
+		From: scipTestNodeID(basetypes.KindMethod, "Bar", "M.cs"), To: scipTestNodeID(basetypes.KindMethod, "Foo", "M.cs"), Kind: basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTInferred,
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -192,7 +193,7 @@ func TestEnrichFromIndex_DefinitionsOnly(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered, "definitions must still be mapped")
 	assert.Equal(t, 0, result.EdgesConfirmed, "reference pass must be skipped")
 	assert.Equal(t, 0, result.EdgesAdded, "reference pass must be skipped")
-	edges := testgraph.OutEdges(context.Background(), g, "M.cs::Bar")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindMethod, "Bar", "M.cs"))
 	require.NotEmpty(t, edges)
 	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin, "INFERRED edge must stay unconfirmed")
 }
@@ -203,15 +204,15 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Caller", Kind: basetypes.KindFunction, Name: "Caller",
+		ID: scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"), Kind: basetypes.KindFunction, Name: "Caller",
 		FilePath: "main.go", StartLine: 5, EndLine: 15, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Target", Kind: basetypes.KindFunction, Name: "Target",
+		ID: scipTestNodeID(basetypes.KindFunction, "Target", "main.go"), Kind: basetypes.KindFunction, Name: "Target",
 		FilePath: "main.go", StartLine: 17, EndLine: 25, Language: "go",
 	})
 	g.AddEdge(&basetypes.Edge{
-		From: "main.go::Caller", To: "main.go::Target", Kind: basetypes.EdgeCalls,
+		From: scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"), To: scipTestNodeID(basetypes.KindFunction, "Target", "main.go"), Kind: basetypes.EdgeCalls,
 		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -225,10 +226,10 @@ func TestEnrichFromIndex_CallsEdgeConfirmation(t *testing.T) {
 	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 	require.Equal(t, 2, result.SymbolsCovered, "both function definitions must be covered")
 	require.Equal(t, 1, result.EdgesConfirmed, "the INFERRED calls edge must be confirmed")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"))
 	require.NotEmpty(t, edges)
 	for _, e := range edges {
-		if e.To == "main.go::Target" && e.Kind == basetypes.EdgeCalls {
+		if e.To == scipTestNodeID(basetypes.KindFunction, "Target", "main.go") && e.Kind == basetypes.EdgeCalls {
 			assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin))
 			assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 			assert.Equal(t, "scip-go", e.Meta[basetypes.MetaSemanticSource])
@@ -242,11 +243,11 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::MyInterface", Kind: basetypes.KindInterface, Name: "MyInterface",
+		ID: scipTestNodeID(basetypes.KindInterface, "MyInterface", "main.go"), Kind: basetypes.KindInterface, Name: "MyInterface",
 		FilePath: "main.go", StartLine: 5, EndLine: 10, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::MyStruct", Kind: basetypes.KindType, Name: "MyStruct",
+		ID: scipTestNodeID(basetypes.KindType, "MyStruct", "main.go"), Kind: basetypes.KindType, Name: "MyStruct",
 		FilePath: "main.go", StartLine: 12, EndLine: 20, Language: "go",
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -268,11 +269,11 @@ func TestEnrichFromIndex_ImplementsRelationship(t *testing.T) {
 	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "implements edge must be added")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::MyStruct")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindType, "MyStruct", "main.go"))
 	require.NotEmpty(t, edges)
 	found := false
 	for _, e := range edges {
-		if e.To == "main.go::MyInterface" && e.Kind == basetypes.EdgeImplements {
+		if e.To == scipTestNodeID(basetypes.KindInterface, "MyInterface", "main.go") && e.Kind == basetypes.EdgeImplements {
 			found = true
 			assert.Equal(t, basetypes.OriginScore(basetypes.OriginLSPDispatch), basetypes.OriginScore(e.Origin))
 			assert.Equal(t, basetypes.OriginLSPDispatch, e.Origin)
@@ -287,11 +288,11 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Caller", Kind: basetypes.KindFunction, Name: "Caller",
+		ID: scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"), Kind: basetypes.KindFunction, Name: "Caller",
 		FilePath: "main.go", StartLine: 5, EndLine: 15, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Target", Kind: basetypes.KindFunction, Name: "Target",
+		ID: scipTestNodeID(basetypes.KindFunction, "Target", "main.go"), Kind: basetypes.KindFunction, Name: "Target",
 		FilePath: "main.go", StartLine: 17, EndLine: 25, Language: "go",
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -306,9 +307,9 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 0, result.EdgesConfirmed, "no existing edge to confirm")
 	require.Equal(t, 1, result.EdgesAdded, "new calls edge must be added")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"))
 	require.Len(t, edges, 1)
-	assert.Equal(t, "main.go::Target", edges[0].To)
+	assert.Equal(t, scipTestNodeID(basetypes.KindFunction, "Target", "main.go"), edges[0].To)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)
 	assert.Equal(t, 1.0, basetypes.OriginScore(edges[0].Origin))
 }
@@ -317,14 +318,16 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
+	fromID := scipTestNodeID(basetypes.KindFunction, "Caller", "main.go")
+	toID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Target", Language: "go", IsResolved: false}.ToNodeID()
 	g.AddEdge(&basetypes.Edge{
-		From: "from", To: "to", Kind: basetypes.EdgeCalls,
+		From: fromID, To: toID, Kind: basetypes.EdgeCalls,
 		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
-	result, err := claimSCIPEdge(context.Background(), g, "from", "to", 7, "scip-go")
+	result, err := claimSCIPEdge(context.Background(), g, fromID, toID, 7, "scip-go")
 	require.NoError(t, err)
 	assert.Nil(t, result, "should not claim edge with different line")
-	edges := testgraph.OutEdges(context.Background(), g, "from")
+	edges := testgraph.OutEdges(context.Background(), g, fromID)
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin, "origin should remain unchanged")
 }
@@ -333,18 +336,19 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
+	fromID := scipTestNodeID(basetypes.KindFunction, "Caller", "main.go")
 	g.AddEdge(&basetypes.Edge{
-		From: "from", To: "UNRS::pkg1::Foo", Kind: basetypes.EdgeCalls,
+		From: fromID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "pkg1", Language: "go", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
 	g.AddEdge(&basetypes.Edge{
-		From: "from", To: "UNRS::pkg2::Foo", Kind: basetypes.EdgeCalls,
+		From: fromID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "pkg2", Language: "go", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		Line: 8, Origin: basetypes.OriginASTInferred,
 	})
-	result, err := claimSCIPEdge(context.Background(), g, "from", "ext::go:pkg::Foo", 8, "scip-go")
+	result, err := claimSCIPEdge(context.Background(), g, fromID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "pkg", Language: "go", IsResolved: true}.ToNodeID(), 8, "scip-go")
 	require.NoError(t, err)
 	assert.Nil(t, result, "ambiguous top-score candidates should not be claimed")
-	edges := testgraph.OutEdges(context.Background(), g, "from")
+	edges := testgraph.OutEdges(context.Background(), g, fromID)
 	require.Len(t, edges, 2)
 	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin)
 	assert.Equal(t, basetypes.OriginASTInferred, edges[1].Origin)
@@ -356,11 +360,11 @@ func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Caller", Kind: basetypes.KindFunction, Name: "Caller",
+		ID: scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"), Kind: basetypes.KindFunction, Name: "Caller",
 		FilePath: "main.go", StartLine: 5, EndLine: 15, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Target", Kind: basetypes.KindFunction, Name: "Target",
+		ID: scipTestNodeID(basetypes.KindFunction, "Target", "main.go"), Kind: basetypes.KindFunction, Name: "Target",
 		FilePath: "main.go", StartLine: 17, EndLine: 25, Language: "go",
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -374,7 +378,7 @@ func TestEnrichFromIndex_CallRoleEdge(t *testing.T) {
 	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "calls edge must be added based on SymbolRoles_Call")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::Caller")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindFunction, "Caller", "main.go"))
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind, "edge kind should be calls")
 }
@@ -385,11 +389,11 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Func", Kind: basetypes.KindFunction, Name: "Func",
+		ID: scipTestNodeID(basetypes.KindFunction, "Func", "main.go"), Kind: basetypes.KindFunction, Name: "Func",
 		FilePath: "main.go", StartLine: 5, EndLine: 15, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::MyType", Kind: basetypes.KindType, Name: "MyType",
+		ID: scipTestNodeID(basetypes.KindType, "MyType", "main.go"), Kind: basetypes.KindType, Name: "MyType",
 		FilePath: "main.go", StartLine: 17, EndLine: 25, Language: "go",
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -403,7 +407,7 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "references edge must be added based on SymbolRoles_Type")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::Func")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindFunction, "Func", "main.go"))
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeReferences, edges[0].Kind, "edge kind should be references")
 }
@@ -414,11 +418,11 @@ func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::MyStruct", Kind: basetypes.KindType, Name: "MyStruct",
+		ID: scipTestNodeID(basetypes.KindType, "MyStruct", "main.go"), Kind: basetypes.KindType, Name: "MyStruct",
 		FilePath: "main.go", StartLine: 5, EndLine: 15, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::MyInterface", Kind: basetypes.KindInterface, Name: "MyInterface",
+		ID: scipTestNodeID(basetypes.KindInterface, "MyInterface", "main.go"), Kind: basetypes.KindInterface, Name: "MyInterface",
 		FilePath: "main.go", StartLine: 17, EndLine: 25, Language: "go",
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -431,7 +435,7 @@ func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "implements edge must be added based on SymbolRoles_Implementation")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::MyStruct")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindType, "MyStruct", "main.go"))
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeImplements, edges[0].Kind, "edge kind should be implements")
 }
@@ -442,11 +446,11 @@ func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 	p := NewProvider("scip-go", nil, []string{"go"}, 120, nil)
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::GreetAndPrint", Kind: basetypes.KindFunction, Name: "GreetAndPrint",
+		ID: scipTestNodeID(basetypes.KindFunction, "GreetAndPrint", "main.go"), Kind: basetypes.KindFunction, Name: "GreetAndPrint",
 		FilePath: "main.go", StartLine: 14, EndLine: 17, Language: "go",
 	})
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::Greeter::Greet", Kind: basetypes.KindMethod, Name: "Greet",
+		ID: scipTestNodeID(basetypes.KindMethod, "Greet", "main.go"), Kind: basetypes.KindMethod, Name: "Greet",
 		FilePath: "main.go", StartLine: 5, EndLine: 5, Language: "go",
 	})
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
@@ -460,9 +464,9 @@ func TestEnrichFromIndex_InterfaceMethodDeclarationCall(t *testing.T) {
 	result, _ := p.enrichFromIndex(context.Background(), g, index, "/tmp/repo")
 	require.Equal(t, 2, result.SymbolsCovered)
 	require.Equal(t, 1, result.EdgesAdded, "interface method declaration occurrence should still produce calls edge")
-	edges := testgraph.OutEdges(context.Background(), g, "main.go::GreetAndPrint")
+	edges := testgraph.OutEdges(context.Background(), g, scipTestNodeID(basetypes.KindFunction, "GreetAndPrint", "main.go"))
 	require.Len(t, edges, 1)
-	assert.Equal(t, "main.go::Greeter::Greet", edges[0].To)
+	assert.Equal(t, scipTestNodeID(basetypes.KindMethod, "Greet", "main.go"), edges[0].To)
 	assert.Equal(t, basetypes.EdgeCalls, edges[0].Kind)
 }
 
@@ -481,6 +485,7 @@ func TestInferEdgeKindFromRoles(t *testing.T) {
 		{"Parameter role", 66, basetypes.KindFunction, basetypes.EdgeParamOf},
 		{"Receiver role", 130, basetypes.KindType, basetypes.EdgeMemberOf},
 		{"Reference role", 2, basetypes.KindFunction, basetypes.EdgeReferences},
+		{"Reference value role", 2, basetypes.KindVariable, basetypes.EdgeReads},
 		{"Declaration interface method", 10, basetypes.KindMethod, basetypes.EdgeCalls},
 		{"Fallback to node type", 0, basetypes.KindFunction, basetypes.EdgeCalls},
 		{"Fallback to node type for type", 0, basetypes.KindType, basetypes.EdgeReferences},
@@ -496,4 +501,8 @@ func TestInferEdgeKindFromRoles(t *testing.T) {
 			assert.Equal(t, tc.expected, result)
 		})
 	}
+}
+
+func scipTestNodeID(kind basetypes.NodeKind, name, filePath string) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: filePath, IsResolved: true}.ToNodeID()
 }

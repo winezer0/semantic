@@ -179,7 +179,7 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 	defer cleanup()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.go::F", Kind: basetypes.KindFunction, Name: "F",
+		ID: lspTestNodeID(basetypes.KindFunction, "F", "main.go", "go"), Kind: basetypes.KindFunction, Name: "F",
 		FilePath: "main.go", StartLine: 3, EndLine: 3, Language: "go",
 	})
 	done := make(chan error, 1)
@@ -190,7 +190,7 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-	node := testgraph.Node(context.Background(), g, "main.go::F")
+	node := testgraph.Node(context.Background(), g, lspTestNodeID(basetypes.KindFunction, "F", "main.go", "go"))
 	require.NotNil(t, node.Meta)
 	require.Equal(t, "func F() string", node.Meta[basetypes.MetaSemanticType])
 	require.Equal(t, "lsp-fake-lsp", node.Meta[basetypes.MetaSemanticSource])
@@ -216,7 +216,7 @@ func TestLSPProvider_FiltersByLanguage(t *testing.T) {
 	defer cleanup()
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
-		ID: "main.py::f", Kind: basetypes.KindFunction, Name: "f",
+		ID: lspTestNodeID(basetypes.KindFunction, "f", "main.py", "python"), Kind: basetypes.KindFunction, Name: "f",
 		FilePath: "main.py", StartLine: 1, EndLine: 1, Language: "python",
 	})
 	done := make(chan error, 1)
@@ -264,6 +264,10 @@ func TestLSPProvider_Supports_NilCaps(t *testing.T) {
 	for _, method := range []string{"textDocument/definition", "textDocument/references", "textDocument/hover", "textDocument/implementation", "textDocument/codeAction", "workspace/executeCommand", "callHierarchy", "typeHierarchy"} {
 		require.False(t, p.Supports(method), "nil caps 时 %s 应为 false", method)
 	}
+}
+
+func lspTestNodeID(kind basetypes.NodeKind, name, filePath, language string) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: filePath, Language: language, IsResolved: true}.ToNodeID()
 }
 
 // TestLSPProvider_Supports_IsServerExitError 验证服务端退出错误的识别。
