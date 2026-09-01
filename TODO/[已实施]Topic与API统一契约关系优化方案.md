@@ -347,3 +347,19 @@ Publisher → Topic Contract → Subscriber
 - Topic 匹配支持 transport 别名、简单通配符，并限制 unknown transport 的匹配范围；
 - parser、相关语言 extractor 和 resolver 分析契约版本已提升，旧索引必须重建；
 - parser、semantic、codeindex 全量测试通过；mgsast 直接受影响包通过，全量测试存在与本方案无关的既有测试编译错误：`stageAuditEvidenceToolName` 未定义。
+
+### 后续收口（2026-09-01）
+
+- Python `remove_listener` 不再被识别为订阅事实；NATS `Flush` 不再被识别为发布事实。
+- RabbitMQ `queue_declare`、`exchange_declare` 等拓扑声明不再被识别为消息流事实。
+- `send` 仍作为已知消息库导入条件下的弱识别方法保留，避免误伤现有 Python 消息库用例；后续如引入 receiver/类型信息，再进一步收紧。
+- `RelationFamily` 暂不新增独立 messaging family，继续保持现有查询兼容性；`emits/listens_on` 的事实语义由边类型和 `event_kind=pubsub` 共同解释。
+
+### 关系层维度（2026-09-01）
+
+为避免 `RelationFamily` 同时承担“关系类别”和“事实/契约层次”两个职责，新增查询期 `RelationLayer`：
+
+- `RelationLayerFact`：解析事实边，包括 `emits`、`listens_on`；
+- `RelationLayerContract`：契约绑定边，包括 `provides`、`consumes`、`matches`。
+
+`RelationFamily` 保留原有兼容语义，查询结果中的 `RelationContext` 同时提供 `Family` 和 `Layer`；查询方可通过 `AllowedLayers` 独立筛选事实层或契约层。
