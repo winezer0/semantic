@@ -286,7 +286,7 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 	}
 	edgeClass := classifyNodeID(edge.To, edge.TargetModuleClass)
 	toClass := classifyNodeID(toID, basetypes.ModuleUnknown)
-	if edgeClass != "unknown" && toClass != "unknown" && edgeClass == toClass {
+	if edgeClass != nodeIDCategoryUnknown && toClass != nodeIDCategoryUnknown && edgeClass == toClass {
 		score += 10
 	}
 	edgeOwner := extractOwnerHint(edge.To)
@@ -341,23 +341,33 @@ func isUnresolvedNodeID(nodeID string) bool {
 	return basetypes.IsUnresolvedTarget(nodeID)
 }
 
+type nodeIDCategory uint8
+
+const (
+	nodeIDCategoryUnknown nodeIDCategory = iota
+	nodeIDCategoryParam
+	nodeIDCategoryModule
+	nodeIDCategorySymbol
+	nodeIDCategoryExternal
+)
+
 // classifyNodeID roughly classifies a node category based on the unified-format node ID, used for secondary filtering.
-func classifyNodeID(nodeID string, moduleClass basetypes.ModuleClass) string {
+func classifyNodeID(nodeID string, moduleClass basetypes.ModuleClass) nodeIDCategory {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
 	switch tn.NodeKind {
 	case basetypes.KindParam, basetypes.KindLocal:
-		return "param"
+		return nodeIDCategoryParam
 	case basetypes.KindModule:
-		return "module"
+		return nodeIDCategoryModule
 	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindType,
 		basetypes.KindInterface, basetypes.KindField, basetypes.KindVariable,
 		basetypes.KindConstant, basetypes.KindFile:
-		return "symbol"
+		return nodeIDCategorySymbol
 	}
 	if basetypes.IsExternalModuleClass(moduleClass) {
-		return "external"
+		return nodeIDCategoryExternal
 	}
-	return "unknown"
+	return nodeIDCategoryUnknown
 }
 
 // extractOwnerHint extracts the owning entity name from a unified-format node ID, used for secondary filtering in method/member scenarios.
@@ -378,11 +388,6 @@ func extractModuleHint(nodeID string, moduleClass basetypes.ModuleClass) string 
 		return tn.PkgName
 	}
 	return ""
-}
-
-// confirmSCIPEdge upgrades an existing edge to SCIP-level high-confidence edge.
-func confirmSCIPEdge(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge, provider string) {
-	enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, edge, provider, basetypes.OriginLSPResolved)
 }
 
 // edgeKindAllowed checks whether an edge kind belongs to the candidate set.
@@ -421,10 +426,15 @@ func computeSCIPPathPrefix(repoRoot string) string {
 // hasProjectConfig checks whether the directory contains any known project configuration file.
 func hasProjectConfig(dir string) bool {
 	for _, name := range []string{
-		"go.mod", "Cargo.toml", "package.json",
-		"pyproject.toml", "pom.xml",
-		"build.gradle", "build.gradle.kts",
-		"Gemfile", "mix.exs",
+		"go.mod",
+		"Cargo.toml",
+		"package.json",
+		"pyproject.toml",
+		"pom.xml",
+		"build.gradle",
+		"build.gradle.kts",
+		"Gemfile",
+		"mix.exs",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return true
