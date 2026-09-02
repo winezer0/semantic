@@ -73,6 +73,7 @@ func (s *DefaultStrategy) BuildClaimSpec(ctx ClaimContext) enrich.ClaimSpec {
 	if ctx.ToNode != nil {
 		spec.NewTargetID = ctx.ToNode.ID
 		spec.ExpectedKinds = []basetypes.NodeKind{ctx.ToNode.Kind}
+		spec.TargetModuleClass = ctx.ToNode.ModuleClass
 	}
 	return spec
 }

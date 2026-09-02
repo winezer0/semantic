@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	nodematch "github.com/winezer0/semantic/scip/match"
+	"github.com/winezer0/semantic/pathmatch"
 	"github.com/winezer0/semantic/scipclient"
 )
 
@@ -202,11 +202,6 @@ func claimSCIPEdge(ctx context.Context, g memstore.ContextStore, fromID, toID st
 // 2. Other candidates are scored by line number, target name, edge type, and node category;
 // 3. Only confirms when there is a unique top-score candidate; otherwise returns nil for the caller to add a new edge.
 func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, toID string, line int, provider string, kinds []basetypes.EdgeKind) (*basetypes.Edge, error) {
-	resolvedSymbol := extractNodeIDSymbol(toID)
-	targetKind, err := nodeKindFromID(ctx, g, toID)
-	if err != nil {
-		return nil, err
-	}
 	var best *basetypes.Edge
 	bestScore := 0
 	bestCount := 0
@@ -218,7 +213,7 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 		if len(kinds) > 0 && !edgeKindAllowed(edge.Kind, kinds) {
 			continue
 		}
-		score, err := scoreSCIPEdgeCandidate(ctx, g, edge, toID, line, resolvedSymbol, targetKind)
+		score, err := scoreSCIPEdgeCandidate(ctx, g, edge, toID, line)
 		if err != nil {
 			return nil, err
 		}
@@ -251,39 +246,9 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 
 // scoreSCIPEdgeCandidate scores a claim candidate edge.
 // Higher scores indicate a greater likelihood that this edge corresponds to the parser pre-generated edge for the current SCIP relationship.
-func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge, toID string, line int, resolvedSymbol string, targetKind basetypes.NodeKind) (int, error) {
+func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge, toID string, line int) (int, error) {
 	if edge == nil {
 		return 0, nil
-	}
-	if targetKind == basetypes.KindFunction || targetKind == basetypes.KindMethod {
-		edgeTargetKind, err := nodeKindFromID(ctx, g, edge.To)
-		if err != nil {
-			return 0, err
-		}
-		if !isCallableKind(edgeTargetKind) && !isUnresolvedNodeID(edge.To) {
-			return 0, nil
-		}
-	}
-	score := 0
-	if edge.To == toID {
-		score += 100
-	}
-	if line > 0 && edge.Line > 0 {
-		if edge.Line != line {
-			return 0, nil
-		}
-		score += 50
-	}
-	existingSymbol := extractNodeIDSymbol(edge.To)
-	if existingSymbol == "" || resolvedSymbol == "" {
-		return 0, nil
-	}
-	if !strings.EqualFold(existingSymbol, resolvedSymbol) {
-		return 0, nil
-	}
-	score += 40
-	if isUnresolvedNodeID(edge.To) {
-		score += 15
 	}
 	edgeInfo, err := nodeInfoFromID(ctx, g, edge.To, edge.TargetModuleClass)
 	if err != nil {
@@ -293,54 +258,95 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 	if err != nil {
 		return 0, err
 	}
-	kindMatch := nodematch.CompareKinds(edgeInfo.Kind, toInfo.Kind)
-	if kindMatch == nodematch.MatchConflict {
+	targetKind := toInfo.Kind
+	if targetKind == basetypes.KindFunction || targetKind == basetypes.KindMethod {
+		if !isCallableKind(edgeInfo.Kind) && !isUnresolvedNodeID(edgeInfo.ID) {
+			return 0, nil
+		}
+	}
+	score := 0
+	if edgeInfo.ID == toInfo.ID {
+		score += 100
+	}
+	if line > 0 && edge.Line > 0 {
+		if edge.Line != line {
+			return 0, nil
+		}
+		score += 50
+	}
+	nameScore, nameOK := scoreSCIPEdgeSymbolName(edgeInfo, toInfo)
+	if !nameOK {
 		return 0, nil
 	}
-	if kindMatch == nodematch.MatchExact {
+	score += nameScore
+	if !edgeInfo.Resolved && isUnresolvedNodeID(edgeInfo.ID) {
+		score += 15
+	}
+	kindMatch := pathmatch.CompareKinds(edgeInfo.Kind, toInfo.Kind)
+	if kindMatch == pathmatch.MatchExact {
 		score += 20
-	} else if kindMatch == nodematch.MatchFamily {
+	} else if kindMatch == pathmatch.MatchFamily {
 		score += 10
 	}
-	if nodematch.CompareModuleClasses(edgeInfo.ModuleClass, toInfo.ModuleClass) == nodematch.MatchExact {
+	if pathmatch.CompareModuleClasses(edgeInfo.ModuleClass, toInfo.ModuleClass) == pathmatch.MatchExact {
 		score += 12
 	}
-	edgeOwner := extractOwnerHint(edge.To)
-	toOwner := extractOwnerHint(toID)
-	if edgeOwner != "" && toOwner != "" && edgeOwner == toOwner {
+	if edgeInfo.Owner != "" && toInfo.Owner != "" && edgeInfo.Owner == toInfo.Owner {
 		score += 8
 	}
-	edgeModule := extractModuleHint(edge.To, edge.TargetModuleClass)
-	toModule := extractModuleHint(toID, basetypes.ModuleUnknown)
+	edgeModule := edgeInfo.ModuleHint()
+	toModule := toInfo.ModuleHint()
 	if edgeModule != "" && toModule != "" && edgeModule == toModule {
 		score += 8
 	}
 	return score, nil
 }
 
+// scoreSCIPEdgeSymbolName prefers strict symbol identity and permits a guarded
+// low-confidence fallback for unresolved import stubs. The fallback is kept
+// here because it is specific to SCIP candidate claiming.
+func scoreSCIPEdgeSymbolName(candidate, target pathmatch.NodeInfo) (int, bool) {
+	candidateName := candidate.SymbolName()
+	targetName := target.SymbolName()
+	if candidateName != "" && targetName != "" {
+		if strings.EqualFold(candidateName, targetName) {
+			return 40, true
+		}
+		return 0, false
+	}
+	if !scipImportStubNameAvailable(candidate) && !scipImportStubNameAvailable(target) {
+		return 0, false
+	}
+	if candidate.Module == "" || target.Module == "" {
+		return 0, false
+	}
+	if pathmatch.CompareModules(candidate.Module, target.Module) != pathmatch.MatchExact {
+		return 0, false
+	}
+	if pathmatch.CompareModuleClasses(candidate.ModuleClass, target.ModuleClass) == pathmatch.MatchConflict {
+		return 0, false
+	}
+	if !strings.EqualFold(candidate.TrailingName(), target.TrailingName()) {
+		return 0, false
+	}
+	return 5, true
+}
+
+func scipImportStubNameAvailable(info pathmatch.NodeInfo) bool {
+	return !info.Resolved && info.Name == "" && info.QualifiedName == "" && info.Module != ""
+}
+
 // nodeInfoFromID combines unified ID fields with authoritative graph metadata when available.
-func nodeInfoFromID(ctx context.Context, g memstore.ContextStore, nodeID string, moduleClass basetypes.ModuleClass) (nodematch.NodeInfo, error) {
-	info := nodematch.NodeInfoFromID(nodeID, moduleClass)
+func nodeInfoFromID(ctx context.Context, g memstore.ContextStore, nodeID string, moduleClass basetypes.ModuleClass) (pathmatch.NodeInfo, error) {
+	info := pathmatch.NodeInfoFromID(nodeID, moduleClass)
 	if g != nil {
 		if node, err := g.GetNodeContext(ctx, nodeID); err != nil {
-			return nodematch.NodeInfo{}, err
+			return pathmatch.NodeInfo{}, err
 		} else if node != nil {
-			info.Kind = node.Kind
-			if node.ModuleClass != basetypes.ModuleUnknown {
-				info.ModuleClass = node.ModuleClass
-			}
+			info = pathmatch.MergeNodeInfo(info, pathmatch.NodeInfoFromNode(node))
 		}
 	}
 	return info, nil
-}
-
-// nodeKindFromID reads the node type from the graph by node ID; external and unresolved symbols are extracted via the unified format.
-func nodeKindFromID(ctx context.Context, g memstore.ContextStore, nodeID string) (basetypes.NodeKind, error) {
-	info, err := nodeInfoFromID(ctx, g, nodeID, basetypes.ModuleUnknown)
-	if err != nil {
-		return "", err
-	}
-	return info.Kind, nil
 }
 
 // isCallableKind checks whether the target node is a callable entity.
@@ -348,41 +354,9 @@ func isCallableKind(kind basetypes.NodeKind) bool {
 	return kind == basetypes.KindFunction || kind == basetypes.KindMethod
 }
 
-// extractNodeIDSymbol extracts the symbol name from a node ID.
-// Unified format is parsed via ParseUnifiedNodeID; non-unified format (e.g., main.go::Foo) extracts the last segment after ::.
-func extractNodeIDSymbol(nodeID string) string {
-	if tn := basetypes.ParseUnifiedNodeID(nodeID); tn.Name != "" {
-		return tn.Name
-	}
-	if idx := strings.LastIndex(nodeID, "::"); idx >= 0 {
-		return nodeID[idx+2:]
-	}
-	return nodeID
-}
-
 // isUnresolvedNodeID checks whether the node ID is still in unresolved form.
 func isUnresolvedNodeID(nodeID string) bool {
 	return basetypes.IsUnresolvedTarget(nodeID)
-}
-
-// extractOwnerHint extracts the owning entity name from a unified-format node ID, used for secondary filtering in method/member scenarios.
-func extractOwnerHint(nodeID string) string {
-	return basetypes.ParseUnifiedNodeID(nodeID).TypeName
-}
-
-// extractModuleHint extracts module hint information from a unified-format node ID for external symbols or module nodes.
-func extractModuleHint(nodeID string, moduleClass basetypes.ModuleClass) string {
-	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.PkgName != "" && basetypes.IsExternalModuleClass(moduleClass) {
-		if tn.Name != "" {
-			return tn.PkgName + "::" + tn.Name
-		}
-		return tn.PkgName
-	}
-	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
-		return tn.PkgName
-	}
-	return ""
 }
 
 // edgeKindAllowed checks whether an edge kind belongs to the candidate set.

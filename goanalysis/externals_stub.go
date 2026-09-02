@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/pathmatch"
 )
 
 // claimAndUpgradeStub attempts to claim an existing canonical unresolved edge from callerID.
@@ -76,14 +77,14 @@ func (e *externalsAttribution) claimByLineAndName(callerID, importPath string, o
 		if !isStubTarget(edge) {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
-		if importPath != "" && target.PkgName != "" && target.PkgName != importPath {
+		targetInfo := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+		if importPath != "" && targetInfo.Module != "" && targetInfo.Module != importPath {
 			continue
 		}
-		if importPath != "" && target.PkgName == "" && target.NodeKind != basetypes.KindMethod {
+		if importPath != "" && targetInfo.Module == "" && targetInfo.Kind != basetypes.KindMethod {
 			continue
 		}
-		if target.TypeName != "" && target.TypeName != externalReceiverType(obj) {
+		if targetInfo.Owner != "" && targetInfo.Owner != externalReceiverType(obj) {
 			continue
 		}
 		if receiverType, _ := edge.Meta[basetypes.MetaReceiverType].(string); receiverType != "" && receiverType != externalReceiverType(obj) {
@@ -169,7 +170,7 @@ func isCanonicalUnresolvedTarget(target string) bool {
 	if !basetypes.IsUnresolvedTarget(target) {
 		return false
 	}
-	return basetypes.ParseUnifiedNodeID(target).Name != ""
+	return pathmatch.NodeInfoFromID(target, basetypes.ModuleUnknown).Name != ""
 }
 
 // isStubTarget checks whether an edge targets an unresolved or external symbol.
@@ -180,11 +181,11 @@ func isStubTarget(edge *basetypes.Edge) bool {
 // stubTargetTrailingNameMatches checks if the stub target's trailing name matches the given name.
 // Parses the target ID as a canonical unresolved target for comparison.
 func stubTargetTrailingNameMatches(to, name string) bool {
-	tn := basetypes.ParseUnifiedNodeID(to)
-	if tn.Name == "" {
+	targetInfo := pathmatch.NodeInfoFromID(to, basetypes.ModuleUnknown)
+	if targetInfo.Name == "" {
 		return false
 	}
-	return tn.Name == name
+	return targetInfo.Name == name
 }
 
 // stubEdgeTargets generates the canonical stub target IDs that the resolver would produce.

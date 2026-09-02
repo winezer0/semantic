@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/pathmatch"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -184,10 +185,14 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 		}
 	}
 	for _, node := range candidates {
-		if node == nil || node.Kind != kind || node.Language != basetypes.LanguageGo || node.PkgName != importPath {
+		if node == nil {
 			continue
 		}
-		if wantType != "" && node.TypeName != wantType {
+		nodeInfo := pathmatch.NodeInfoFromNode(node)
+		if pathmatch.CompareKinds(nodeInfo.Kind, kind) != pathmatch.MatchExact || node.Language != basetypes.LanguageGo || pathmatch.CompareModules(nodeInfo.Module, importPath) != pathmatch.MatchExact {
+			continue
+		}
+		if wantType != "" && nodeInfo.Owner != wantType {
 			continue
 		}
 		return node.ID, nil
@@ -216,4 +221,3 @@ func (e *externalsAttribution) ensureModuleEdge(nodeID, importPath string, pkg *
 	e.edgesAdded++
 	return nil
 }
-

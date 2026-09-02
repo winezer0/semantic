@@ -6,17 +6,19 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/pathmatch"
 )
 
 // ClaimSpec describes a reusable stub claim request.
 type ClaimSpec struct {
-	FromID        string
-	Kind          basetypes.EdgeKind
-	NewTargetID   string
-	Line          int
-	ExpectedKinds []basetypes.NodeKind
-	OwnerHints    []string
-	ModuleHints   []string
+	FromID            string
+	Kind              basetypes.EdgeKind
+	NewTargetID       string
+	Line              int
+	ExpectedKinds     []basetypes.NodeKind
+	OwnerHints        []string
+	ModuleHints       []string
+	TargetModuleClass basetypes.ModuleClass
 }
 
 // ClaimBestStubCandidate claims a stub edge with the "unique highest score confirmation" strategy.
@@ -25,7 +27,8 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
 		return nil
 	}
-	wantName := trailingSymbolName(spec.NewTargetID)
+	targetInfo := pathmatch.NodeInfoFromID(spec.NewTargetID, spec.TargetModuleClass)
+	wantName := targetInfo.Name
 	if wantName == "" {
 		return nil
 	}
@@ -40,7 +43,7 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge) {
 			continue
 		}
-		score, ok := scoreClaimCandidate(edge, spec, wantName)
+		score, ok := scoreClaimCandidate(edge, spec, targetInfo)
 		if !ok {
 			continue
 		}
@@ -70,9 +73,9 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 	return best
 }
 
-func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, wantName string) (int, bool) {
-	gotName := trailingSymbolName(edge.To)
-	if gotName == "" || gotName != wantName {
+func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) (int, bool) {
+	candidateInfo := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+	if !pathmatch.SameName(candidateInfo, targetInfo) {
 		return 0, false
 	}
 
@@ -86,28 +89,33 @@ func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, wantName string) 
 			return 0, false
 		}
 	}
-	if matchesAnyHint(edge.To, spec.OwnerHints) {
+	if matchesAnyHint(candidateInfo.Owner, spec.OwnerHints) || matchesAnyHint(candidateInfo.ID, spec.OwnerHints) {
 		score += 4
 	}
-	if matchesAnyHint(edge.To, spec.ModuleHints) {
+	if matchesAnyHint(candidateInfo.Module, spec.ModuleHints) || matchesAnyHint(candidateInfo.ID, spec.ModuleHints) {
 		score += 2
 	}
-	if hasExpectedKindHint(spec.NewTargetID, spec.ExpectedKinds) {
+	kindMatch := pathmatch.CompareKinds(candidateInfo.Kind, targetInfo.Kind)
+	if kindMatch == pathmatch.MatchExact || hasExpectedKindHint(targetInfo.Kind, spec.ExpectedKinds) {
 		score += 3
+	} else if kindMatch == pathmatch.MatchFamily {
+		score++
+	}
+	if pathmatch.CompareModuleClasses(candidateInfo.ModuleClass, targetInfo.ModuleClass) == pathmatch.MatchExact {
+		score += 2
 	}
 	return score, true
 }
 
-func hasExpectedKindHint(targetID string, expectedKinds []basetypes.NodeKind) bool {
+func hasExpectedKindHint(targetKind basetypes.NodeKind, expectedKinds []basetypes.NodeKind) bool {
 	if len(expectedKinds) == 0 {
 		return false
 	}
-	tn := basetypes.ParseUnifiedNodeID(targetID)
-	if tn.NodeKind == "" {
+	if targetKind == "" {
 		return false
 	}
 	for _, k := range expectedKinds {
-		if tn.NodeKind == k {
+		if targetKind == k {
 			return true
 		}
 	}
@@ -139,9 +147,3 @@ func isStubTarget(edge *basetypes.Edge) bool {
 	}
 	return basetypes.IsExternalEdge(edge)
 }
-
-func trailingSymbolName(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
-	return tn.Name
-}
-

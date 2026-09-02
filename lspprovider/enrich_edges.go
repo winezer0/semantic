@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
+	"github.com/winezer0/semantic/pathmatch"
 	"github.com/winezer0/semantic/semtypes"
 )
 
@@ -163,7 +164,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		// 4. Skip duplicate updates when an authoritative LSP edge already exists.
 		// Origin records the resolution source, and UnifiedNodeID encodes the file
 		// path and symbol name used for cross-context symbol matching.
-		targetMeta := basetypes.ParseUnifiedNodeID(target.ID)
+		targetInfo := pathmatch.NodeInfoFromNode(target)
 		edges, err := g.GetOutEdgesContext(ctx, fromNode.ID)
 		if err != nil {
 			return fmt.Errorf("read reference edges: %w", err)
@@ -172,8 +173,8 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
-			eTo := basetypes.ParseUnifiedNodeID(e.To)
-			if eTo.Name == targetMeta.Name && eTo.FilePath == targetMeta.FilePath {
+			eTo := pathmatch.NodeInfoFromID(e.To, e.TargetModuleClass)
+			if pathmatch.SameSymbolLocation(eTo, targetInfo, false) {
 				if basetypes.OriginScore(e.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 					enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
 					result.EdgesConfirmed++
@@ -240,4 +241,3 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 	}
 	return line
 }
-

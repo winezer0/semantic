@@ -6,7 +6,7 @@
 
 ## 目标
 
-在 `semantic/scip/match` 建立独立的、无存储依赖的匹配辅助包，供 `scip` 包提取节点匹配特征并进行候选排序。真实节点类型以 `NodeKind` 为准，模块来源以 `ModuleClass` 为准；粗粒度分类仅作为元数据不完整时的兜底。
+在 `semantic/pathmatch` 建立独立的、无存储依赖的匹配辅助包，供 `scip` 包提取节点匹配特征并进行候选排序。真实节点类型以 `NodeKind` 为准，模块来源以 `ModuleClass` 为准；粗粒度分类仅作为元数据不完整时的兜底。
 
 ## 设计
 
@@ -38,8 +38,8 @@
 
 ## 接入范围
 
-- 新增 `semantic/scip/match` 子包；
-- `semantic/scip` 保留边认领流程，但改用 `match` 提供的节点特征和比较结果；
+- 新增 `semantic/pathmatch` 公共纯匹配包；
+- `semantic/scip` 保留边认领流程，但改用 `pathmatch` 提供的节点特征和比较结果；
 - 不修改 `parser/basetypes`；
 - 不改变节点 ID、边结构或持久化格式。
 
@@ -56,7 +56,7 @@
 
 ## 实施结果
 
-1. 已创建 `semantic/scip/match` 包及纯数据 API；
+1. 已创建 `semantic/pathmatch` 包及纯数据 API；
 2. 已从 `semantic/scip` 提取节点信息并接入候选评分；
 3. 已补充单元测试并修复 worktree 测试映射问题；
 4. 已完成 `go test ./...` 验证。

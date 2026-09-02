@@ -6,6 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	"github.com/winezer0/semantic/pathmatch"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes/langspec"
 	"sort"
@@ -274,8 +275,8 @@ func isUnresolvableStub(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	tn := basetypes.ParseUnifiedNodeID(to)
-	return tn.Name == "" && tn.PkgName == "" && tn.QualName == ""
+	info := pathmatch.NodeInfoFromID(to, basetypes.ModuleUnknown)
+	return info.Name == "" && info.Module == "" && info.QualifiedName == ""
 }
 
 // --- 节点元数据 ----------------------------------------------------------

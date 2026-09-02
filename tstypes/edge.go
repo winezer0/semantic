@@ -2,7 +2,7 @@ package tstypes
 
 import (
 	"github.com/winezer0/parser/basetypes"
-	"strings"
+	"github.com/winezer0/semantic/pathmatch"
 )
 
 // confirmAST 为经过本引擎解析确认的关联边打上 tree-sitter AST 来源标记：
@@ -90,35 +90,6 @@ func trailingNameMatches(to, name string) bool {
 	if name == "" {
 		return false
 	}
-	tn := basetypes.ParseUnifiedNodeID(to)
-	// 统一格式：Name 字段
-	if tn.Name != "" {
-		return tn.Name == name
-	}
-	// import-based stub：Name 为空但 PkgName 携带全限定路径（如 testdata.java.iface.VulnRunner）
-	if tn.PkgName != "" {
-		if idx := strings.LastIndex(tn.PkgName, "."); idx >= 0 {
-			return tn.PkgName[idx+1:] == name
-		}
-		if idx := strings.LastIndex(tn.PkgName, "/"); idx >= 0 {
-			return tn.PkgName[idx+1:] == name
-		}
-		return tn.PkgName == name
-	}
-	// QualName 末段
-	if tn.QualName != "" {
-		if idx := strings.LastIndex(tn.QualName, "."); idx >= 0 {
-			return tn.QualName[idx+1:] == name
-		}
-		return tn.QualName == name
-	}
-	// 旧格式回退
-	s := to
-	if i := strings.LastIndex(s, "::"); i >= 0 {
-		s = s[i+2:]
-	}
-	if i := strings.LastIndex(s, "."); i >= 0 {
-		s = s[i+1:]
-	}
-	return s == name
+	info := pathmatch.NodeInfoFromID(to, basetypes.ModuleUnknown)
+	return info.TrailingName() == name
 }

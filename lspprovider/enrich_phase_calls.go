@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspstrategy"
+	"github.com/winezer0/semantic/pathmatch"
 	"github.com/winezer0/semantic/semtypes"
 	"log/slog"
 )
@@ -149,14 +150,14 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 	// 缺陷修复: 精确 ID 匹配失败后,尝试按 name 语义匹配 UNRS stub
 	// 解决 AST 的 UNRS target ID 与 LSP 的 NODE target ID 格式不一致导致的匹配失败
 	// UNRS stub 的 FilePath 为空,无法通过 file+name 匹配,需要特殊处理
-	toMeta := basetypes.ParseUnifiedNodeID(to.ID)
+	toInfo := pathmatch.NodeInfoFromNode(to)
 	for _, e := range outEdges {
 		if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
 			continue
 		}
-		eTo := basetypes.ParseUnifiedNodeID(e.To)
+		eTo := pathmatch.NodeInfoFromID(e.To, e.TargetModuleClass)
 		// 匹配逻辑: 名称 + (文件匹配 或 UNRS stub 无文件信息)
-		if eTo.Name == toMeta.Name && (eTo.FilePath == toMeta.FilePath || eTo.FilePath == "" || toMeta.FilePath == "") {
+		if pathmatch.SameSymbolLocation(eTo, toInfo, true) {
 			// 找到 UNRS stub → 升级:修改目标为 LSP 解析的精确节点
 			oldKey := basetypes.EdgeKeyOf(e)
 			e.To = to.ID
