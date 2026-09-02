@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/parser/langmeta/decl"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
+	nodematch "github.com/winezer0/semantic/scip/match"
 	"github.com/winezer0/semantic/scipclient"
 )
 
@@ -284,10 +285,25 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 	if isUnresolvedNodeID(edge.To) {
 		score += 15
 	}
-	edgeClass := classifyNodeID(edge.To, edge.TargetModuleClass)
-	toClass := classifyNodeID(toID, basetypes.ModuleUnknown)
-	if edgeClass != nodeIDCategoryUnknown && toClass != nodeIDCategoryUnknown && edgeClass == toClass {
+	edgeInfo, err := nodeInfoFromID(ctx, g, edge.To, edge.TargetModuleClass)
+	if err != nil {
+		return 0, err
+	}
+	toInfo, err := nodeInfoFromID(ctx, g, toID, basetypes.ModuleUnknown)
+	if err != nil {
+		return 0, err
+	}
+	kindMatch := nodematch.CompareKinds(edgeInfo.Kind, toInfo.Kind)
+	if kindMatch == nodematch.MatchConflict {
+		return 0, nil
+	}
+	if kindMatch == nodematch.MatchExact {
+		score += 20
+	} else if kindMatch == nodematch.MatchFamily {
 		score += 10
+	}
+	if nodematch.CompareModuleClasses(edgeInfo.ModuleClass, toInfo.ModuleClass) == nodematch.MatchExact {
+		score += 12
 	}
 	edgeOwner := extractOwnerHint(edge.To)
 	toOwner := extractOwnerHint(toID)
@@ -302,21 +318,29 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 	return score, nil
 }
 
-// nodeKindFromID reads the node type from the graph by node ID; external and unresolved symbols are extracted via the unified format.
-func nodeKindFromID(ctx context.Context, g memstore.ContextStore, nodeID string) (basetypes.NodeKind, error) {
+// nodeInfoFromID combines unified ID fields with authoritative graph metadata when available.
+func nodeInfoFromID(ctx context.Context, g memstore.ContextStore, nodeID string, moduleClass basetypes.ModuleClass) (nodematch.NodeInfo, error) {
+	info := nodematch.NodeInfoFromID(nodeID, moduleClass)
 	if g != nil {
 		if node, err := g.GetNodeContext(ctx, nodeID); err != nil {
-			return "", err
+			return nodematch.NodeInfo{}, err
 		} else if node != nil {
-			return node.Kind, nil
+			info.Kind = node.Kind
+			if node.ModuleClass != basetypes.ModuleUnknown {
+				info.ModuleClass = node.ModuleClass
+			}
 		}
 	}
-	// Unified format: extract directly from the NodeKind field.
-	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.NodeKind != "" {
-		return tn.NodeKind, nil
+	return info, nil
+}
+
+// nodeKindFromID reads the node type from the graph by node ID; external and unresolved symbols are extracted via the unified format.
+func nodeKindFromID(ctx context.Context, g memstore.ContextStore, nodeID string) (basetypes.NodeKind, error) {
+	info, err := nodeInfoFromID(ctx, g, nodeID, basetypes.ModuleUnknown)
+	if err != nil {
+		return "", err
 	}
-	return "", nil
+	return info.Kind, nil
 }
 
 // isCallableKind checks whether the target node is a callable entity.
@@ -339,35 +363,6 @@ func extractNodeIDSymbol(nodeID string) string {
 // isUnresolvedNodeID checks whether the node ID is still in unresolved form.
 func isUnresolvedNodeID(nodeID string) bool {
 	return basetypes.IsUnresolvedTarget(nodeID)
-}
-
-type nodeIDCategory uint8
-
-const (
-	nodeIDCategoryUnknown nodeIDCategory = iota
-	nodeIDCategoryParam
-	nodeIDCategoryModule
-	nodeIDCategorySymbol
-	nodeIDCategoryExternal
-)
-
-// classifyNodeID roughly classifies a node category based on the unified-format node ID, used for secondary filtering.
-func classifyNodeID(nodeID string, moduleClass basetypes.ModuleClass) nodeIDCategory {
-	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	switch tn.NodeKind {
-	case basetypes.KindParam, basetypes.KindLocal:
-		return nodeIDCategoryParam
-	case basetypes.KindModule:
-		return nodeIDCategoryModule
-	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindType,
-		basetypes.KindInterface, basetypes.KindField, basetypes.KindVariable,
-		basetypes.KindConstant, basetypes.KindFile:
-		return nodeIDCategorySymbol
-	}
-	if basetypes.IsExternalModuleClass(moduleClass) {
-		return nodeIDCategoryExternal
-	}
-	return nodeIDCategoryUnknown
 }
 
 // extractOwnerHint extracts the owning entity name from a unified-format node ID, used for secondary filtering in method/member scenarios.
