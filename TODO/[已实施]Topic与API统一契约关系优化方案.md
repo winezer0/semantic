@@ -120,7 +120,7 @@ Consumer Contract Instance ──matches──> Provider Contract Instance
 - `EdgeMatches`：消费者契约实例匹配提供者契约实例；
 - `EdgeEmits`：解析阶段产生事件的事实边；
 - `EdgeListensOn`：解析阶段监听 pub/sub 事件的事实边；
-- `EdgeRouteDispatches`：路由行为或派发投影边。
+- `EdgeRouteToHandler`：路由行为或派发投影边。
 
 ### 已停止生成并移除
 
