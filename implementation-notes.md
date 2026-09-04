@@ -1,5 +1,10 @@
 # Implementation Notes
 
+## 2026-09-05 Edge occurrence compatibility
+
+- Semantic edge mutation continues to copy complete edge values and uses the shared `EdgeKey`, preserving `SourceCol` during replacement and reindexing.
+- Semantic does not produce parser import bindings and adds no compatibility path for removed argument-position or imported-name call metadata.
+
 ## 2026-09-01: references 渐进具体化
 
 - Go 显式变量、常量和命名结构体字段使用 `typed_as`；变量/常量语义增强优先归类为 `reads`，类型 fallback 引用补充 `RefContextType`。
