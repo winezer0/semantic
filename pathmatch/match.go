@@ -102,7 +102,7 @@ func (info NodeInfo) ModuleHint() string {
 
 // NodeInfoFromID extracts matchable identity fields from a unified node ID.
 func NodeInfoFromID(nodeID string, moduleClass basetypes.ModuleClass) NodeInfo {
-	tn := basetypes.ParseUnifiedNodeID(nodeID)
+	tn := basetypes.ToNodeFromID(nodeID)
 	return NodeInfo{
 		ID:            nodeID,
 		Kind:          tn.NodeKind,

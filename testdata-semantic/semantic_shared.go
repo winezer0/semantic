@@ -173,8 +173,8 @@ func findEdge(store memstore.ContextStore, m edgeMatch) (*basetypes.Edge, error)
 		if e == nil || e.Kind != m.Kind {
 			continue
 		}
-		fn := basetypes.ParseUnifiedNodeID(e.From)
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		fn := basetypes.ToNodeFromID(e.From)
+		tn := basetypes.ToNodeFromID(e.To)
 		if fn.Name != m.FromName || fn.FilePath != m.FromFile {
 			continue
 		}
@@ -232,11 +232,11 @@ func assertExternalSymbolEdge(t *testing.T, store memstore.ContextStore,
 		if e == nil || string(e.Kind) != kind {
 			continue
 		}
-		fn := basetypes.ParseUnifiedNodeID(e.From)
+		fn := basetypes.ToNodeFromID(e.From)
 		if fn.Name != fromName || fn.FilePath != fromFile {
 			continue
 		}
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		tn := basetypes.ToNodeFromID(e.To)
 		if tn.PkgName != pkgName {
 			continue
 		}

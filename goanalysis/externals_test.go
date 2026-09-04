@@ -39,7 +39,7 @@ func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string)
 
 // hasExternalPrefix checks if a node ID is an external symbol (uniform format compatible)
 func hasExternalPrefix(id string) bool {
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	return tn.PkgName != "" && tn.FilePath == ""
 }
 
@@ -194,7 +194,7 @@ func Use() *packages.Config {
 
 	var edge *basetypes.Edge
 	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Use", "main.go")) {
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		tn := basetypes.ToNodeFromID(e.To)
 		if tn.PkgName == "golang.org/x/tools/go/packages" {
 			edge = e
 			break

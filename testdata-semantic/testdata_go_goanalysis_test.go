@@ -2,13 +2,13 @@ package testsemmgr
 
 import (
 	"context"
-	"log/slog"
 	"encoding/json"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/goanalysis"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/testgraph"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -130,8 +130,8 @@ func writeArtifactsBaseGoAnalysis(t *testing.T, outDir, base string, before, aft
 	writeJSONLocalAnalysis(t, outDir, base+"-summary.json", summary)
 	var removed []map[string]interface{}
 	for _, e := range diff.Removed {
-		fn := basetypes.ParseUnifiedNodeID(e.From)
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		fn := basetypes.ToNodeFromID(e.From)
+		tn := basetypes.ToNodeFromID(e.To)
 		removed = append(removed, map[string]interface{}{
 			"from":                e.From,
 			"to":                  e.To,

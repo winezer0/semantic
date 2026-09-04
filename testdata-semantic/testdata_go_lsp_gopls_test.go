@@ -2,13 +2,13 @@ package testsemmgr
 
 import (
 	"context"
-	"log/slog"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/testgraph"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,8 +74,8 @@ func writeArtifacts(t *testing.T, outDir string, before, after []*basetypes.Edge
 	// Output removed edges details.
 	var removed []map[string]interface{}
 	for _, e := range diff.Removed {
-		fn := basetypes.ParseUnifiedNodeID(e.From)
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		fn := basetypes.ToNodeFromID(e.From)
+		tn := basetypes.ToNodeFromID(e.To)
 		removed = append(removed, map[string]interface{}{
 			"from":                e.From,
 			"to":                  e.To,
