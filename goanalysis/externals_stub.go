@@ -197,6 +197,9 @@ func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 	if name == "" {
 		return nil
 	}
+	// This intentionally preserves the parser's pre-materialization lookup key.
+	// It is used only to claim and retarget an existing edge; it must never be
+	// persisted as the canonical external node identity.
 	return []string{
 		basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: name, PkgName: importPath, IsResolved: true}.ToNodeID(),
 	}

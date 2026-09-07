@@ -44,3 +44,4 @@
 - Go type analysis and SCIP external symbols/modules normalize package, owner, symbol, and qualified-name fields before encoding IDs.
 - SCIP node records now preserve the same name, package, virtual path, and qualified name encoded in their IDs across supported languages.
 - Explicit semantic identities remain authoritative; derivation uses the shared parser external-target contract.
+- Legacy parser target construction remains only as a non-persisted edge-claim lookup key and is documented at its use site.
