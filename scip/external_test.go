@@ -11,22 +11,24 @@ import (
 )
 
 func wantExternalNodeID(kind basetypes.NodeKind, name, pkgPath, lang string) string {
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   kind,
 		Name:       name,
+		FilePath:   externalFilePath(lang, pkgPath),
 		PkgName:    pkgPath,
 		Language:   lang,
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 func wantModuleNodeID(lang, modulePath string) string {
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName(modulePath),
+		FilePath:   externalFilePath(lang, modulePath),
 		PkgName:    modulePath,
 		Language:   lang,
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 func TestParseSCIPExternalSymbol(t *testing.T) {
 	t.Parallel()
@@ -191,10 +193,10 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	nodeID, _ := ensureExternalNode(context.Background(), g, symbol, "go", "scip-go")
 	// Should return a non-empty node ID (unified ToNode format).
 	require.NotEmpty(t, nodeID, "external node ID must not be empty")
-	expectedID := basetypes.ToNode{
+	expectedID := basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "github.com/foo/bar",
-		Language: "go", IsResolved: true,
-	}.ToNodeID()
+		FilePath: "ext::go::github.com/foo/bar", Language: "go", IsResolved: true,
+	}).ToNodeID()
 	assert.Equal(t, expectedID, nodeID)
 	// Verify the external symbol node.
 	node := testgraph.Node(context.Background(), g, nodeID)
@@ -212,7 +214,8 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	moduleNode := testgraph.Node(context.Background(), g, wantModuleNodeID("go", "github.com/foo/bar"))
 	require.NotNil(t, moduleNode)
 	assert.Equal(t, basetypes.KindModule, moduleNode.Kind)
-	assert.Equal(t, "github.com/foo/bar", moduleNode.Name)
+	assert.Equal(t, "bar", moduleNode.Name)
+	assert.Equal(t, "github.com/foo/bar", moduleNode.QualName)
 	// Verify the EdgeDependsOnModule edge.
 	edges := testgraph.OutEdges(context.Background(), g, nodeID)
 	require.Len(t, edges, 1, "must have exactly one edge: DependsOnModule")
@@ -284,7 +287,8 @@ func TestEnsureModuleNode(t *testing.T) {
 	node := testgraph.Node(context.Background(), g, mid)
 	require.NotNil(t, node)
 	assert.Equal(t, basetypes.KindModule, node.Kind)
-	assert.Equal(t, "github.com/foo/bar", node.Name)
+	assert.Equal(t, "bar", node.Name)
+	assert.Equal(t, "github.com/foo/bar", node.QualName)
 	assert.Equal(t, "go", node.Language)
 	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
@@ -317,7 +321,7 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 	// Verify module node.
 	mod := testgraph.Node(context.Background(), g, wantModuleNodeID("java", "com.google.guava/guava"))
 	require.NotNil(t, mod)
-	assert.Equal(t, "com.google.guava/guava", mod.Name)
+	assert.Equal(t, "guava", mod.Name)
 	// Verify external symbol node.
 	node := testgraph.Node(context.Background(), g, javaID)
 	require.NotNil(t, node)

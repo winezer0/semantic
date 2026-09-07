@@ -28,7 +28,7 @@ func externalNodeID(importPath string, obj types.Object, _ *packages.Package) st
 			tn.TypeName = receiverTypeName(sig.Recv().Type())
 		}
 	}
-	return tn.ToNodeID()
+	return basetypes.CanonicalExternalTarget(tn).ToNodeID()
 }
 
 // externalNodeKind maps a types.Object to a basetypes.NodeKind.
@@ -107,6 +107,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		ID:                nodeID,
 		Kind:              kind,
 		Name:              obj.Name(),
+		QualName:          basetypes.BuildCanonicalQualName(basetypes.LanguageGo, importPath, typeName, obj.Name(), kind),
 		PkgName:           importPath,
 		TypeName:          typeName,
 		Language:          basetypes.LanguageGo,
@@ -178,14 +179,14 @@ func receiverTypeName(typ types.Type) string {
 // goModuleNodeID returns the canonical graph node ID for a KindModule.
 // Delegates to basetypes.MakeEcoModuleNodeID, using ToNode for uniform encoding.
 func goModuleNodeID(path, version string) string {
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName(path),
 		PkgName:    path,
 		Language:   basetypes.LanguageGo,
 		Version:    version,
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 
 // shortModulePath returns the last meaningful segment of the module path.
@@ -225,6 +226,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 					ID:                stdlibModuleID,
 					Kind:              basetypes.KindModule,
 					Name:              basetypes.ModulePathStdlib,
+					QualName:          basetypes.ModulePathStdlib,
 					PkgName:           basetypes.ModulePathStdlib,
 					Language:          basetypes.LanguageGo,
 					ModuleClass:       basetypes.ModuleStandardLibrary,
@@ -285,6 +287,7 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 			ID:                moduleID,
 			Kind:              basetypes.KindModule,
 			Name:              shortModulePath(mod.Path),
+			QualName:          mod.Path,
 			PkgName:           mod.Path,
 			Language:          basetypes.LanguageGo,
 			Version:           mod.Version,
@@ -302,4 +305,3 @@ func (e *externalsAttribution) ensureModuleNode(pkg *packages.Package) (string, 
 	e.moduleByPath[importPath] = moduleID
 	return moduleID, nil
 }
-

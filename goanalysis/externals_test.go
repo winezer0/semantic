@@ -13,28 +13,28 @@ import (
 
 // External symbol ID generator — uses ToNode.EncodeToNode() uniformly, avoiding hardcoded format strings
 var (
-	fmtPrintlnID = basetypes.ToNode{
+	fmtPrintlnID = basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
 		Language: "go", IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 
-	fmtStringerID = basetypes.ToNode{
+	fmtStringerID = basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindInterface, Name: "Stringer", PkgName: "fmt",
 		Language: "go", IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 
-	osFileWriteID = basetypes.ToNode{
+	osFileWriteID = basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Write", TypeName: "File", PkgName: "os",
 		Language: "go", IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 )
 
 // externalNodeIDByToNode generates a uniform external symbol ID from symbol information
 func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string) string {
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: kind, Name: name, PkgName: pkg, TypeName: typeName,
 		Language: "go", IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 
 // hasExternalPrefix checks if a node ID is an external symbol (uniform format compatible)
@@ -170,14 +170,14 @@ func Use() *packages.Config {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	expectedModuleID := basetypes.ToNode{
+	expectedModuleID := basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName("golang.org/x/tools"),
 		PkgName:    "golang.org/x/tools",
 		Language:   "go",
 		Version:    "v0.20.0",
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 	var foundModule *basetypes.Node
 	for _, n := range testgraph.AllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindModule {
@@ -345,10 +345,10 @@ func ReadOne(r io.Reader, buf []byte) {
 	_, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
 
-	expectedID := basetypes.ToNode{
+	expectedID := basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Read", TypeName: "Reader", PkgName: "io",
 		Language: basetypes.LanguageGo, IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 	realNode := testgraph.Node(context.Background(), g, expectedID)
 	require.NotNil(t, realNode, "expected io.Reader.Read external method node")
 

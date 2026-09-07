@@ -68,40 +68,42 @@ func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) stri
 	if pkgPath == "" || symName == "" {
 		return ""
 	}
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   kind,
 		Name:       symName,
-		FilePath:   "",
+		FilePath:   externalFilePath(lang, pkgPath),
 		PkgName:    pkgPath,
 		Language:   lang,
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 
 // moduleNodeID constructs a normalized graph node ID for a module node.
 // Delegates to basetypes.MakeEcoModuleNodeID, using the ToNode unified encoding format.
 func moduleNodeID(lang, modulePath string) string {
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName(modulePath),
+		FilePath:   externalFilePath(lang, modulePath),
 		PkgName:    modulePath,
 		Language:   lang,
 		Version:    "",
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 
 // sharedStdlibModuleID returns the normalized ID for a shared standard library module node.
 // Delegates to basetypes.MakeEcoModuleNodeID, using the ToNode unified encoding format.
 func sharedStdlibModuleID(lang string) string {
-	return basetypes.ToNode{
+	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ModulePathStdlib,
+		FilePath:   externalFilePath(lang, basetypes.ModulePathStdlib),
 		PkgName:    basetypes.ModulePathStdlib,
 		Language:   lang,
 		Version:    "",
 		IsResolved: true,
-	}.ToNodeID()
+	}).ToNodeID()
 }
 
 // kindForExternalSymbol infers the graph node type from the path portion of a SCIP external symbol.
@@ -172,6 +174,8 @@ func ensureExternalNodeWithStats(ctx context.Context, g memstore.ContextStore, s
 		ID:                nodeID,
 		Kind:              kind,
 		Name:              symName,
+		QualName:          basetypes.BuildCanonicalQualName(lang, pkgPath, "", symName, kind),
+		PkgName:           pkgPath,
 		FilePath:          externalFilePath(lang, pkgPath),
 		Language:          lang,
 		ModuleClass:       moduleClass,
@@ -241,13 +245,10 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 		return "", nil
 	}
 	var moduleID string
-	var nodeName string
 	if stdlib.IsStdLib(lang, modulePath) {
 		moduleID = sharedStdlibModuleID(lang)
-		nodeName = modulePath
 	} else {
 		moduleID = moduleNodeID(lang, modulePath)
-		nodeName = modulePath
 	}
 	existing, err := g.GetNodeContext(ctx, moduleID)
 	if err != nil {
@@ -256,12 +257,15 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 	if existing != nil {
 		return moduleID, nil
 	}
+	target := basetypes.ToNodeFromID(moduleID)
 	if err := g.AddNodeContext(ctx, &basetypes.Node{
 		ID:                moduleID,
 		Kind:              basetypes.KindModule,
-		Name:              nodeName,
-		FilePath:          externalFilePath(lang, modulePath),
-		Language:          lang,
+		Name:              target.Name,
+		QualName:          target.QualName,
+		PkgName:           target.PkgName,
+		FilePath:          target.FilePath,
+		Language:          target.Language,
 		ModuleClass:       externalModuleClass(lang, modulePath),
 		ResolutionState:   basetypes.ResolutionExternal,
 		DeclarationOrigin: basetypes.DeclarationSynthetic,

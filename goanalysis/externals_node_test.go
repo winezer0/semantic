@@ -14,9 +14,9 @@ func TestExternals_GoModuleNodeID(t *testing.T) {
 		version string
 		want    string
 	}{
-		{"github.com/foo/bar", "v1.2.3", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Version:v1.2.3]"},
-		{"github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]"},
-		{"stdlib", "", "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]"},
+		{"github.com/foo/bar", "v1.2.3", "NODE::[module]::[bar]::[]::[0]::[0]::[QualName:github.com/foo/bar]::[PkgName:github.com/foo/bar]::[Language:go]::[Version:v1.2.3]"},
+		{"github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[QualName:github.com/foo/bar]::[PkgName:github.com/foo/bar]::[Language:go]"},
+		{"stdlib", "", "NODE::[module]::[stdlib]::[]::[0]::[0]::[QualName:stdlib]::[PkgName:stdlib]::[Language:go]"},
 	}
 	for _, tt := range tests {
 		assert.Equal(t, tt.want, goModuleNodeID(tt.path, tt.version))
@@ -67,4 +67,3 @@ func TestExternals_IsMajorVersion(t *testing.T) {
 		assert.Equal(t, cases[k], isMajorVersion(k), "input=%q", k)
 	}
 }
-

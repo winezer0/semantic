@@ -39,3 +39,8 @@
 - 关系分类的实现归属 parser/basetypes；semantic 不复制 family/layer 映射，仅通过 `EdgeKind` 消费统一关系语义。
 - Topic/API 的契约关系继续使用 `provides/consumes`，发布与监听仅保留 `emits/listens_on` 事实证据。
 - 本次为开发阶段 breaking change，不增加 semantic 侧旧 API 兼容层。
+# 2026-09-07 Canonical external qualified identity
+
+- Go type analysis and SCIP external symbols/modules normalize package, owner, symbol, and qualified-name fields before encoding IDs.
+- SCIP node records now preserve the same name, package, virtual path, and qualified name encoded in their IDs across supported languages.
+- Explicit semantic identities remain authoritative; derivation uses the shared parser external-target contract.
