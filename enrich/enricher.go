@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 var (
@@ -48,15 +49,14 @@ func ConfirmEdgeInStoreWithOrigin(ctx context.Context, g memstore.ContextStore, 
 		applyEdgeConfirmation(e, provider)
 		return nil
 	}
-	replacement := basetypes.CloneEdge(e)
+	replacement := graphcopy.CloneEdge(e)
 	replacement.Origin = origin
 	applyStructuredTargetSource(ctx, g, replacement)
 	applyEdgeConfirmation(replacement, provider)
 	mutation := basetypes.EdgeMutation{
-		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)},
-		UpsertEdges: []*basetypes.Edge{replacement},
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(e), New: replacement}},
 	}
-	if err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
+	if _, err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
 		return fmt.Errorf("persist semantic edge confirmation: %w", err)
 	}
 	*e = *replacement
@@ -71,16 +71,15 @@ func ReplaceAndConfirmEdge(ctx context.Context, g memstore.ContextStore, edge *b
 	if origin == "" {
 		origin = originForSemanticKind(edge.Kind)
 	}
-	replacement := basetypes.CloneEdge(edge)
+	replacement := graphcopy.CloneEdge(edge)
 	replacement.To = target
 	replacement.Origin = origin
 	applyStructuredTargetSource(ctx, g, replacement)
 	applyEdgeConfirmation(replacement, provider)
 	mutation := basetypes.EdgeMutation{
-		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)},
-		UpsertEdges: []*basetypes.Edge{replacement},
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(edge), New: replacement}},
 	}
-	if err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
+	if _, err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
 		return nil, fmt.Errorf("replace and confirm semantic edge: %w", err)
 	}
 	*edge = *replacement
@@ -123,7 +122,7 @@ func AddSemanticEdge(ctx context.Context, g memstore.ContextStore, spec Semantic
 	if err != nil {
 		return nil, err
 	}
-	if err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{UpsertEdges: []*basetypes.Edge{e}}); err != nil {
+	if _, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{UpsertEdges: []*basetypes.Edge{e}}); err != nil {
 		return nil, fmt.Errorf("persist semantic edge: %w", err)
 	}
 	return e, nil
@@ -149,30 +148,15 @@ func ReplaceSemanticEdge(ctx context.Context, g memstore.ContextStore, old *base
 		byKey[key] = len(edges)
 		edges = append(edges, edge)
 	}
-	existing, err := memstore.ReadOutEdgesStrict(ctx, g, old.From)
-	if err != nil {
-		return SemanticReplacementResult{}, fmt.Errorf("read semantic replacement edges: %w", err)
-	}
-	existingKeys := make(map[basetypes.EdgeKey]struct{}, len(existing))
-	for _, edge := range existing {
-		existingKeys[basetypes.EdgeKeyOf(edge)] = struct{}{}
-	}
-	result := SemanticReplacementResult{Edges: edges}
-	for _, edge := range edges {
-		if _, exists := existingKeys[basetypes.EdgeKeyOf(edge)]; exists {
-			result.Updated++
-		} else {
-			result.Added++
-		}
-	}
 	mutation := basetypes.EdgeMutation{
 		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(old)},
 		UpsertEdges: edges,
 	}
-	if err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
+	mutationResult, err := g.ApplyEdgeMutationContext(ctx, mutation)
+	if err != nil {
 		return SemanticReplacementResult{}, fmt.Errorf("replace semantic edge: %w", err)
 	}
-	return result, nil
+	return SemanticReplacementResult{Edges: edges, Added: mutationResult.Added, Updated: mutationResult.Updated}, nil
 }
 
 // newSemanticEdge validates and constructs a semantic edge without persisting it.
@@ -296,8 +280,8 @@ func RemoveEdgeExact(ctx context.Context, g memstore.ContextStore, edge *basetyp
 	if edge == nil {
 		return false, nil
 	}
-	err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)}})
-	return err == nil, err
+	result, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)}})
+	return result.Removed == 1, err
 }
 
 // FindMatchingEdgeByKinds finds an existing edge whose relationship type is one of the supplied kinds.

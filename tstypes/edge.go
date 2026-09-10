@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 	"github.com/winezer0/semantic/pathmatch"
 )
 
@@ -12,7 +13,7 @@ func (a *applier) replaceASTEdge(edge *basetypes.Edge, target string, kind baset
 	if edge == nil || target == "" || kind == "" {
 		return fmt.Errorf("invalid AST edge replacement")
 	}
-	replacement := basetypes.CloneEdge(edge)
+	replacement := graphcopy.CloneEdge(edge)
 	replacement.To = target
 	replacement.Kind = kind
 	replacement.Origin = basetypes.OriginASTResolved
@@ -20,9 +21,10 @@ func (a *applier) replaceASTEdge(edge *basetypes.Edge, target string, kind baset
 		replacement.Meta = make(map[string]any)
 	}
 	replacement.Meta[basetypes.MetaSemanticSource] = a.provider
-	return a.g.ApplyEdgeMutationContext(a.ctx, basetypes.EdgeMutation{
-		RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)}, UpsertEdges: []*basetypes.Edge{replacement},
+	_, err := a.g.ApplyEdgeMutationContext(a.ctx, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(edge), New: replacement}},
 	})
+	return err
 }
 
 // confirmAST 为经过本引擎解析确认的关联边打上 tree-sitter AST 来源标记：
