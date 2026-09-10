@@ -344,61 +344,6 @@ func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPr
 	return false, nil
 }
 
-// enrichNodeMetadata enriches node metadata with type information
-func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, result *semtypes.EnrichResult) error {
-	var stampedNodes []*basetypes.Node
-	for _, pkg := range pkgs {
-		if pkg.TypesInfo == nil {
-			continue
-		}
-		for ident, obj := range pkg.TypesInfo.Defs {
-			if obj == nil {
-				continue
-			}
-			nodeID, ok := objToNode[obj]
-			if !ok {
-				continue
-			}
-			node, err := g.GetNodeContext(ctx, nodeID)
-			if err != nil {
-				return fmt.Errorf("read node %q: %w", nodeID, err)
-			}
-			if node == nil {
-				continue
-			}
-
-			didStamp := false
-			typeStr := types.TypeString(obj.Type(), nil)
-			if typeStr != "" && typeStr != "invalid type" {
-				enrich.EnrichNodeMeta(node, basetypes.MetaSemanticType, typeStr, p.Name())
-				result.NodesEnriched++
-				didStamp = true
-			}
-
-			// Add return type for functions.
-			if fn, ok := obj.(*types.Func); ok {
-				sig, ok := fn.Type().(*types.Signature)
-				if ok && sig.Results().Len() > 0 {
-					retType := types.TypeString(sig.Results(), nil)
-					enrich.EnrichNodeMeta(node, basetypes.MetaReturnType, retType, p.Name())
-					didStamp = true
-				}
-			}
-			if didStamp {
-				stampedNodes = append(stampedNodes, node)
-			}
-
-			_ = ident // used in range
-		}
-	}
-	if len(stampedNodes) > 0 {
-		if err := g.AddBatchContext(ctx, stampedNodes, nil); err != nil {
-			return fmt.Errorf("write stamped node metadata: %w", err)
-		}
-	}
-	return nil
-}
-
 func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	// go/types can load incrementally per package, but for simplicity
 	// we re-enrich the entire graph. The manager's debounce mechanism prevents thrashing.

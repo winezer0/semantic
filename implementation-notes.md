@@ -45,3 +45,21 @@
 - SCIP node records now preserve the same name, package, virtual path, and qualified name encoded in their IDs across supported languages.
 - Explicit semantic identities remain authoritative; derivation uses the shared parser external-target contract.
 - Legacy parser target construction remains only as a non-persisted edge-claim lookup key and is documented at its use site.
+## 2026-09-10 Structured type candidate output
+
+- `enrich.AddTypeCandidate` persists semantic evidence through the parser-owned `basetypes.TypeCandidate` contract and never replaces parser declaration facts.
+- Go compiler analysis emits resolved value candidates and position-aware return candidates from `go/types`; Semantic does not depend on CodeIndex.
+- Return inference uses `type_candidate` with an explicit role and slot, never the declaration-only `returns` relation.
+
+## 2026-09-10 Bounded semantic type candidates
+
+- `enrich.AddTypeCandidates` is the canonical provider batch boundary. It validates, deterministically sorts, deduplicates, and limits each provider/source/role/return-position slot to eight candidates.
+- Multiple semantic providers supporting the same logical type candidate are merged into one edge with a sorted provider evidence set; provider identity still scopes candidate admission limits.
+- Bounded admission orders candidates by canonical evidence priority before stable tie-breaking. Logical duplicates retain their strongest evidence metadata, and rejected candidates are reported through run-level diagnostics.
+- Go compiler candidate extraction lives in `provider_type_candidates.go`; the split keeps the provider orchestration file below the project size limit without introducing a new package boundary.
+- Single and batch candidate writes share incremental admission. A stronger candidate displaces the weakest persisted candidate for that provider and slot; shared logical edges lose only the displaced provider attribution.
+- Duplicate upgrades include structured target classification and accumulated resolution evidence, not only evidence metadata and origin.
+- Occurrence-sensitive semantic enrichment matches calls and references by endpoint, kind, source file, and line. Structural relations such as implements and extends retain relation-level matching.
+- Semantic rewrites remove concrete edges through complete `EdgeKey` identity; the broad endpoint-and-kind deletion API is not used for occurrence upgrades.
+- Go compiler enrichment submits one batch and counts only newly persisted candidate edges, so repeated enrichment is idempotent in metrics and graph size.
+- SCIP type-reference roles and LSP hover text do not prove a value's nominal type. They remain references or display metadata until a Provider exposes a structured type field; no heuristic candidate is generated.

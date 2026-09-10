@@ -157,6 +157,38 @@ func FindMatchingEdge(ctx context.Context, g memstore.ContextStore, from string,
 	return FindMatchingEdgeByKinds(ctx, g, from, to, []basetypes.EdgeKind{kind})
 }
 
+// EdgeLocationMatch identifies one occurrence-sensitive logical edge.
+type EdgeLocationMatch struct {
+	From       string
+	To         string
+	Kind       basetypes.EdgeKind
+	SourceFile string
+	Line       int
+}
+
+// FindMatchingEdgeAt finds an edge at the specified source location.
+func FindMatchingEdgeAt(ctx context.Context, g memstore.ContextStore, match EdgeLocationMatch) (*basetypes.Edge, error) {
+	edges, err := g.GetOutEdgesContext(ctx, match.From)
+	if err != nil {
+		return nil, fmt.Errorf("read outgoing edges for %q: %w", match.From, err)
+	}
+	for _, edge := range edges {
+		if edge.To == match.To && edge.Kind == match.Kind && edge.SourceFile == match.SourceFile && edge.Line == match.Line {
+			return edge, nil
+		}
+	}
+	return nil, nil
+}
+
+// RemoveEdgeExact removes one complete logical edge identity.
+func RemoveEdgeExact(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge) (bool, error) {
+	if edge == nil {
+		return false, nil
+	}
+	removed, err := g.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)})
+	return removed == 1, err
+}
+
 // FindMatchingEdgeByKinds finds an existing edge whose relationship type is one of the supplied kinds.
 func FindMatchingEdgeByKinds(ctx context.Context, g memstore.ContextStore, from, to string, kinds []basetypes.EdgeKind) (*basetypes.Edge, error) {
 	edges, err := g.GetOutEdgesContext(ctx, from)

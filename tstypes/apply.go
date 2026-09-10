@@ -255,8 +255,10 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			res.EdgesConfirmed++
 			return nil
 		}
-		// 边类型自身发生变化（C# base list场景）：删除旧边，新建正确类型的边
-		a.g.RemoveEdgeContext(a.ctx, e.From, e.To, e.Kind)
+		// A C# base-list classification change replaces only the matched occurrence.
+		if _, err := enrich.RemoveEdgeExact(a.ctx, a.g, e); err != nil {
+			return err
+		}
 		a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
 		res.EdgesAdded++
 		return nil

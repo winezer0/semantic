@@ -79,7 +79,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 			if err != nil || len(defs) == 0 {
 				return
 			}
-			// 映射定义位置到图节点（串行化写入）
+			// Map definition locations to graph nodes while serializing writes.
 			mu.Lock()
 			defer mu.Unlock()
 			for _, def := range defs {
@@ -87,11 +87,16 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 				if defNode == nil {
 					continue
 				}
-				// 找到目标节点，升级边
-				// 先删除旧的未决边（仅删除一次）
-				g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
-				// 添加新的精确边
-				existing, err := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
+				// Replace only the unresolved occurrence being upgraded.
+				if _, err := enrich.RemoveEdgeExact(ctx, g, t.edge); err != nil {
+					errCh <- fmt.Errorf("remove fallback definition edge: %w", err)
+					return
+				}
+				// Add or confirm the resolved edge at the same source location.
+				existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+					From: t.edge.From, To: defNode.ID, Kind: t.edge.Kind,
+					SourceFile: t.edge.SourceFile, Line: t.edge.Line,
+				})
 				if err != nil {
 					errCh <- fmt.Errorf("find fallback definition edge: %w", err)
 					return

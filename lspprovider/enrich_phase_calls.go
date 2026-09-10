@@ -129,14 +129,17 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 			slog.Int("fromOutEdges", len(outEdges)),
 		)
 	}
-	// 解析策略层，为认领提供 ExpectedKinds 等 hint
+	// Resolve strategy hints before matching the concrete call occurrence.
 	lang := n.Language
 	if lang == "" && len(p.languages) > 0 {
 		lang = p.languages[0]
 	}
 	st := lspstrategy.Resolve(p.Name(), lang)
 	edgeLine := hierarchyCallLine(callRanges, from.StartLine)
-	existing, err := enrich.FindMatchingEdge(ctx, g, from.ID, to.ID, basetypes.EdgeCalls)
+	existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+		From: from.ID, To: to.ID, Kind: basetypes.EdgeCalls,
+		SourceFile: from.FilePath, Line: edgeLine,
+	})
 	if err != nil {
 		return fmt.Errorf("find call edge: %w", err)
 	}

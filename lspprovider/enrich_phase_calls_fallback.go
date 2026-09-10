@@ -71,7 +71,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		if err != nil || len(defs) == 0 {
 			continue
 		}
-		// 映射定义位置到图节点，升级边
+		// Map definition locations to graph nodes and upgrade the matched occurrence.
 		for _, def := range defs {
 			defNode := loc.matchLocation(absRoot, def)
 			if defNode == nil {
@@ -81,10 +81,15 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			if defNode.Kind == basetypes.KindInterface {
 				continue
 			}
-			// 删除旧的未决边（仅删除一次）
-			g.RemoveEdgeContext(ctx, t.edge.From, t.edge.To, t.edge.Kind)
-			// 添加新的精确边
-			existing, err := enrich.FindMatchingEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind)
+			// Remove only the unresolved occurrence being upgraded.
+			if _, err := enrich.RemoveEdgeExact(ctx, g, t.edge); err != nil {
+				return fmt.Errorf("remove fallback call edge: %w", err)
+			}
+			// Add or confirm the resolved edge at the same source location.
+			existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+				From: t.edge.From, To: defNode.ID, Kind: t.edge.Kind,
+				SourceFile: t.edge.SourceFile, Line: t.edge.Line,
+			})
 			if err != nil {
 				return fmt.Errorf("find fallback call edge: %w", err)
 			}

@@ -135,7 +135,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			}) {
 			refKind = basetypes.EdgeCalls
 		}
-		// 去重：若 (from, to) 已存在 EdgeCalls 边，则跳过 references 边
+		// Suppress a generic reference when the same relation already has a call edge.
 		if refKind == basetypes.EdgeReferences {
 			callsEdge, err := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, basetypes.EdgeCalls)
 			if err != nil {
@@ -145,7 +145,10 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 				continue
 			}
 		}
-		existing, err := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
+		existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+			From: fromNode.ID, To: target.ID, Kind: refKind,
+			SourceFile: refPath, Line: refLine,
+		})
 		if err != nil {
 			return fmt.Errorf("find reference edge: %w", err)
 		}
@@ -182,7 +185,10 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 				}
 			}
 		}
-		existing, err = enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, refKind)
+		existing, err = enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+			From: fromNode.ID, To: target.ID, Kind: refKind,
+			SourceFile: refPath, Line: refLine,
+		})
 		if err != nil {
 			return fmt.Errorf("recheck reference edge: %w", err)
 		}
@@ -197,8 +203,10 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
 				// 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
 				if !basetypes.IsUnresolvedTarget(resolved.ID) {
-					// Remove the original dangling UNRS edge before switching to resolved target
-					g.RemoveEdgeContext(ctx, edge.From, edge.To, edge.Kind)
+					// Remove only the original dangling UNRS occurrence before switching targets.
+					if _, err := enrich.RemoveEdgeExact(ctx, g, edge); err != nil {
+						return fmt.Errorf("remove unresolved reference edge: %w", err)
+					}
 					target = resolved
 				}
 			} else {

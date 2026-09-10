@@ -235,7 +235,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			// Avoid adding duplicate edges of the same type.
-			existing, err := enrich.FindMatchingEdge(ctx, g, refNode.ID, defNodeID, kind)
+			existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+				From: refNode.ID, To: defNodeID, Kind: kind,
+				SourceFile: relPath, Line: refLine,
+			})
 			if err != nil {
 				return nil, fmt.Errorf("find reference edge: %w", err)
 			}
