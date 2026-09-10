@@ -446,12 +446,14 @@ func TestReplaceSemanticEdgeSupportsOneToManyAtomically(t *testing.T) {
 	old := &basetypes.Edge{From: "source", To: "stub", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, SourceCol: 4}
 	require.NoError(t, g.AddEdgeContext(context.Background(), old))
 	column := 4
-	edges, err := ReplaceSemanticEdge(context.Background(), g, old, []SemanticEdgeSpec{
+	replacement, err := ReplaceSemanticEdge(context.Background(), g, old, []SemanticEdgeSpec{
 		{From: "source", To: "target-a", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, SourceCol: &column, Provider: "test", Origin: basetypes.OriginLSPResolved},
 		{From: "source", To: "target-b", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, SourceCol: &column, Provider: "test", Origin: basetypes.OriginLSPResolved},
 	})
 	require.NoError(t, err)
-	require.Len(t, edges, 2)
+	require.Len(t, replacement.Edges, 2)
+	assert.Equal(t, 2, replacement.Added)
+	assert.Zero(t, replacement.Updated)
 	stored, err := g.GetOutEdgesContext(context.Background(), "source")
 	require.NoError(t, err)
 	require.Len(t, stored, 2)

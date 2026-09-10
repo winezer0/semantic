@@ -88,10 +88,12 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			})
 		}
 		if len(replacements) > 0 {
-			if _, err := enrich.ReplaceSemanticEdge(ctx, g, t.edge, replacements); err != nil {
+			replacement, err := enrich.ReplaceSemanticEdge(ctx, g, t.edge, replacements)
+			if err != nil {
 				return fmt.Errorf("replace fallback call edge: %w", err)
 			}
-			result.EdgesAdded += len(replacements)
+			result.EdgesAdded += replacement.Added
+			result.EdgesConfirmed += replacement.Updated
 		}
 	}
 	if p.logger != nil {

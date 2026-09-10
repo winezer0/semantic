@@ -48,19 +48,18 @@ func ConfirmEdgeInStoreWithOrigin(ctx context.Context, g memstore.ContextStore, 
 		applyEdgeConfirmation(e, provider)
 		return nil
 	}
-	replacement := *e
-	replacement.Meta = cloneEdgeMeta(e.Meta)
+	replacement := basetypes.CloneEdge(e)
 	replacement.Origin = origin
-	applyStructuredTargetSource(ctx, g, &replacement)
-	applyEdgeConfirmation(&replacement, provider)
+	applyStructuredTargetSource(ctx, g, replacement)
+	applyEdgeConfirmation(replacement, provider)
 	mutation := basetypes.EdgeMutation{
 		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)},
-		UpsertEdges: []*basetypes.Edge{&replacement},
+		UpsertEdges: []*basetypes.Edge{replacement},
 	}
 	if err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
 		return fmt.Errorf("persist semantic edge confirmation: %w", err)
 	}
-	*e = replacement
+	*e = *replacement
 	return nil
 }
 
@@ -72,30 +71,20 @@ func ReplaceAndConfirmEdge(ctx context.Context, g memstore.ContextStore, edge *b
 	if origin == "" {
 		origin = originForSemanticKind(edge.Kind)
 	}
-	replacement := *edge
-	replacement.Meta = cloneEdgeMeta(edge.Meta)
+	replacement := basetypes.CloneEdge(edge)
 	replacement.To = target
 	replacement.Origin = origin
-	applyStructuredTargetSource(ctx, g, &replacement)
-	applyEdgeConfirmation(&replacement, provider)
+	applyStructuredTargetSource(ctx, g, replacement)
+	applyEdgeConfirmation(replacement, provider)
 	mutation := basetypes.EdgeMutation{
 		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)},
-		UpsertEdges: []*basetypes.Edge{&replacement},
+		UpsertEdges: []*basetypes.Edge{replacement},
 	}
 	if err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
 		return nil, fmt.Errorf("replace and confirm semantic edge: %w", err)
 	}
-	*edge = replacement
+	*edge = *replacement
 	return edge, nil
-}
-
-// cloneEdgeMeta copies mutable edge metadata before transactional updates.
-func cloneEdgeMeta(meta map[string]any) map[string]any {
-	cloned := make(map[string]any, len(meta)+1)
-	for key, value := range meta {
-		cloned[key] = value
-	}
-	return cloned
 }
 
 // applyEdgeConfirmation sets edge confirmation attributes; the caller is responsible for persisting the storage backend as needed.
@@ -121,6 +110,13 @@ type SemanticEdgeSpec struct {
 	Origin     string
 }
 
+// SemanticReplacementResult reports the unique rows created or updated by a replacement.
+type SemanticReplacementResult struct {
+	Edges   []*basetypes.Edge
+	Added   int
+	Updated int
+}
+
 // AddSemanticEdge validates and persists a semantic edge with explicit provenance.
 func AddSemanticEdge(ctx context.Context, g memstore.ContextStore, spec SemanticEdgeSpec) (*basetypes.Edge, error) {
 	e, err := newSemanticEdge(ctx, g, spec)
@@ -134,26 +130,49 @@ func AddSemanticEdge(ctx context.Context, g memstore.ContextStore, spec Semantic
 }
 
 // ReplaceSemanticEdge atomically replaces one edge occurrence with zero or more semantic edges.
-func ReplaceSemanticEdge(ctx context.Context, g memstore.ContextStore, old *basetypes.Edge, specs []SemanticEdgeSpec) ([]*basetypes.Edge, error) {
+func ReplaceSemanticEdge(ctx context.Context, g memstore.ContextStore, old *basetypes.Edge, specs []SemanticEdgeSpec) (SemanticReplacementResult, error) {
 	if g == nil || old == nil {
-		return nil, ErrInvalidSemanticEdge
+		return SemanticReplacementResult{}, ErrInvalidSemanticEdge
 	}
 	edges := make([]*basetypes.Edge, 0, len(specs))
+	byKey := make(map[basetypes.EdgeKey]int, len(specs))
 	for _, spec := range specs {
 		edge, err := newSemanticEdge(ctx, g, spec)
 		if err != nil {
-			return nil, err
+			return SemanticReplacementResult{}, err
 		}
+		key := basetypes.EdgeKeyOf(edge)
+		if index, duplicate := byKey[key]; duplicate {
+			edges[index] = edge
+			continue
+		}
+		byKey[key] = len(edges)
 		edges = append(edges, edge)
+	}
+	existing, err := memstore.ReadOutEdgesStrict(ctx, g, old.From)
+	if err != nil {
+		return SemanticReplacementResult{}, fmt.Errorf("read semantic replacement edges: %w", err)
+	}
+	existingKeys := make(map[basetypes.EdgeKey]struct{}, len(existing))
+	for _, edge := range existing {
+		existingKeys[basetypes.EdgeKeyOf(edge)] = struct{}{}
+	}
+	result := SemanticReplacementResult{Edges: edges}
+	for _, edge := range edges {
+		if _, exists := existingKeys[basetypes.EdgeKeyOf(edge)]; exists {
+			result.Updated++
+		} else {
+			result.Added++
+		}
 	}
 	mutation := basetypes.EdgeMutation{
 		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(old)},
 		UpsertEdges: edges,
 	}
 	if err := g.ApplyEdgeMutationContext(ctx, mutation); err != nil {
-		return nil, fmt.Errorf("replace semantic edge: %w", err)
+		return SemanticReplacementResult{}, fmt.Errorf("replace semantic edge: %w", err)
 	}
-	return edges, nil
+	return result, nil
 }
 
 // newSemanticEdge validates and constructs a semantic edge without persisting it.
