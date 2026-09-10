@@ -21,23 +21,22 @@ type ClaimSpec struct {
 	TargetModuleClass basetypes.ModuleClass
 }
 
-// ClaimBestStubCandidate claims a stub edge with the "unique highest score confirmation" strategy.
-// If a unique highest-score candidate exists, its target is upgraded to a real node and the edge is returned; otherwise nil.
-func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec ClaimSpec) *basetypes.Edge {
+// ClaimBestStubCandidate atomically replaces and confirms the unique highest-scoring stub candidate.
+func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec ClaimSpec, provider, origin string) (*basetypes.Edge, error) {
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
-		return nil
+		return nil, nil
 	}
 	targetInfo := pathmatch.NodeInfoFromID(spec.NewTargetID, spec.TargetModuleClass)
 	wantName := targetInfo.Name
 	if wantName == "" {
-		return nil
+		return nil, nil
 	}
 	var best *basetypes.Edge
 	bestScore := -1
 	ambiguous := false
 	edges, err := memstore.ReadOutEdgesStrict(ctx, g, spec.FromID)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge) {
@@ -58,19 +57,9 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 		}
 	}
 	if best == nil || ambiguous {
-		return nil
+		return nil, nil
 	}
-	// If the best edge already points to the correct target, upgrade confidence instead of skipping
-	if best.To == spec.NewTargetID {
-		best.Origin = basetypes.OriginLSPResolved
-		return best
-	}
-	oldKey := basetypes.EdgeKeyOf(best)
-	best.To = spec.NewTargetID
-	if err := g.ReindexEdgeByKeyContext(ctx, oldKey, best); err != nil {
-		return nil
-	}
-	return best
+	return ReplaceAndConfirmEdge(ctx, g, best, spec.NewTargetID, provider, origin)
 }
 
 func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) (int, bool) {

@@ -96,7 +96,9 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 	}
 	if existing != nil {
 		if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
+			if err := enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved); err != nil {
+				return fmt.Errorf("confirm type relation edge: %w", err)
+			}
 			result.EdgesConfirmed++
 		}
 	} else {
@@ -106,16 +108,27 @@ func (p *Provider) linkTypeHierarchy(ctx context.Context, g memstore.ContextStor
 			ToNode:   to,
 			Kind:     kind,
 		})
-		upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
+		upgraded, err := enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+		if err != nil {
+			return fmt.Errorf("claim type relation candidate: %w", err)
+		}
 		if upgraded == nil {
 			spec.Line = from.StartLine
-			upgraded = enrich.ClaimBestStubCandidate(ctx, g, spec)
+			upgraded, err = enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+			if err != nil {
+				return fmt.Errorf("claim type relation candidate by line: %w", err)
+			}
 		}
 		if upgraded != nil {
-			enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 			result.EdgesConfirmed++
 		} else {
-			enrich.AddSemanticEdge(ctx, g, from.ID, to.ID, kind, from.FilePath, from.StartLine, p.Name(), basetypes.OriginLSPResolved)
+			if _, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+				From: from.ID, To: to.ID, Kind: kind,
+				SourceFile: from.FilePath, Line: from.StartLine,
+				Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+			}); err != nil {
+				return fmt.Errorf("persist type hierarchy edge: %w", err)
+			}
 			result.EdgesAdded++
 		}
 	}

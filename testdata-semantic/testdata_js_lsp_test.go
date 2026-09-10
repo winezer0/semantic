@@ -2,12 +2,12 @@ package testsemmgr
 
 import (
 	"context"
-	"log/slog"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/testgraph"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"

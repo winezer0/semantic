@@ -185,6 +185,11 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			refLine := occ.StartLine()
+			refCol, hasRefCol := occ.StartColumn()
+			var sourceCol *int
+			if hasRefCol {
+				sourceCol = &refCol
+			}
 			refNode, err := findContainingNode(ctx, g, relPath, refLine)
 			if err != nil {
 				return nil, fmt.Errorf("find reference source node: %w", err)
@@ -237,7 +242,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			// Avoid adding duplicate edges of the same type.
 			existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
 				From: refNode.ID, To: defNodeID, Kind: kind,
-				SourceFile: relPath, Line: refLine,
+				SourceFile: relPath, Line: refLine, SourceCol: sourceCol,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("find reference edge: %w", err)
@@ -245,7 +250,13 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if existing != nil {
 				continue
 			}
-			enrich.AddSemanticEdge(ctx, g, refNode.ID, defNodeID, kind, relPath, refLine, p.Name(), basetypes.OriginLSPResolved)
+			if _, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+				From: refNode.ID, To: defNodeID, Kind: kind,
+				SourceFile: relPath, Line: refLine, SourceCol: sourceCol,
+				Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+			}); err != nil {
+				return nil, fmt.Errorf("persist reference edge: %w", err)
+			}
 			result.EdgesAdded++
 		}
 	}
@@ -270,7 +281,9 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			}
 			if existing != nil {
 				if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
+					if err := enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name()); err != nil {
+						return fmt.Errorf("confirm implementation edge: %w", err)
+					}
 					result.EdgesConfirmed++
 				}
 				continue
@@ -282,8 +295,13 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			if implNode == nil {
 				continue
 			}
-			enrich.AddSemanticEdge(ctx, g, implID, ifaceID, basetypes.EdgeImplements,
-				implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
+			if _, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+				From: implID, To: ifaceID, Kind: basetypes.EdgeImplements,
+				SourceFile: implNode.FilePath, Line: implNode.StartLine,
+				Provider: p.Name(), Origin: basetypes.OriginLSPDispatch,
+			}); err != nil {
+				return fmt.Errorf("persist implementation edge: %w", err)
+			}
 			result.EdgesAdded++
 		}
 		return nil
@@ -385,7 +403,13 @@ func (p *Provider) detectImplementsFallback(ctx context.Context, g memstore.Cont
 						return fmt.Errorf("read fallback type node: %w", err)
 					}
 					if node != nil {
-						enrich.AddSemanticEdge(ctx, g, typeID, ifaceID, basetypes.EdgeImplements, node.FilePath, node.StartLine, p.Name(), basetypes.OriginLSPDispatch)
+						if _, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+							From: typeID, To: ifaceID, Kind: basetypes.EdgeImplements,
+							SourceFile: node.FilePath, Line: node.StartLine,
+							Provider: p.Name(), Origin: basetypes.OriginLSPDispatch,
+						}); err != nil {
+							return fmt.Errorf("persist fallback implementation edge: %w", err)
+						}
 						result.EdgesAdded++
 					}
 				}

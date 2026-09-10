@@ -86,4 +86,3 @@ func absolutePath(path string) string {
 	}
 	return abs
 }
-

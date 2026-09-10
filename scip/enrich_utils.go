@@ -233,14 +233,9 @@ func claimSCIPEdgeByKinds(ctx context.Context, g memstore.ContextStore, fromID, 
 	if best == nil || bestScore == 0 || bestCount != 1 {
 		return nil, nil
 	}
-	oldKey := basetypes.EdgeKeyOf(best)
-	best.To = toID
-	if oldKey.To != toID {
-		if err := g.ReindexEdgeByKeyContext(ctx, oldKey, best); err != nil {
-			return nil, err
-		}
+	if _, err := enrich.ReplaceAndConfirmEdge(ctx, g, best, toID, provider, basetypes.OriginLSPResolved); err != nil {
+		return nil, fmt.Errorf("confirm claimed edge: %w", err)
 	}
-	enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, best, provider, basetypes.OriginLSPResolved)
 	return best, nil
 }
 

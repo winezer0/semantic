@@ -79,38 +79,27 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 			if err != nil || len(defs) == 0 {
 				return
 			}
-			// Map definition locations to graph nodes while serializing writes.
+			// Map all definition locations before atomically replacing the unresolved occurrence.
 			mu.Lock()
 			defer mu.Unlock()
+			var replacements []enrich.SemanticEdgeSpec
 			for _, def := range defs {
 				defNode := loc.matchLocation(absRoot, def)
 				if defNode == nil {
 					continue
 				}
-				// Replace only the unresolved occurrence being upgraded.
-				if _, err := enrich.RemoveEdgeExact(ctx, g, t.edge); err != nil {
-					errCh <- fmt.Errorf("remove fallback definition edge: %w", err)
-					return
-				}
-				// Add or confirm the resolved edge at the same source location.
-				existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
+				replacements = append(replacements, enrich.SemanticEdgeSpec{
 					From: t.edge.From, To: defNode.ID, Kind: t.edge.Kind,
-					SourceFile: t.edge.SourceFile, Line: t.edge.Line,
+					SourceFile: t.edge.SourceFile, Line: t.edge.Line, SourceCol: &t.edge.SourceCol,
+					Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
 				})
-				if err != nil {
-					errCh <- fmt.Errorf("find fallback definition edge: %w", err)
+			}
+			if len(replacements) > 0 {
+				if _, err := enrich.ReplaceSemanticEdge(ctx, g, t.edge, replacements); err != nil {
+					errCh <- fmt.Errorf("replace fallback definition edge: %w", err)
 					return
 				}
-				if existing != nil {
-					if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
-						result.EdgesConfirmed++
-					}
-				} else {
-					enrich.AddSemanticEdge(ctx, g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
-					result.EdgesAdded++
-				}
-				// Continue checking remaining definitions instead of breaking on first match
+				result.EdgesAdded += len(replacements)
 			}
 		}(t)
 	}

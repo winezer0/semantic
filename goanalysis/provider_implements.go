@@ -43,7 +43,9 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 		}
 
 		if _, ok := ifaceTypes[e.To]; ok {
-			enrich.ConfirmEdgeInStore(ctx, g, e, p.Name())
+			if err := enrich.ConfirmEdgeInStore(ctx, g, e, p.Name()); err != nil {
+				return confirmed, fmt.Errorf("confirm implementation edge: %w", err)
+			}
 			confirmed++
 		}
 	}
@@ -99,10 +101,15 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 						return 0, fmt.Errorf("read concrete node: %w", err)
 					}
 					if cNode != nil {
-						if edge := enrich.AddSemanticEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements,
-							cNode.FilePath, cNode.StartLine, p.Name(), basetypes.OriginLSPDispatch); edge != nil {
-							added++
+						_, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+							From: c.nodeID, To: i.nodeID, Kind: basetypes.EdgeImplements,
+							SourceFile: cNode.FilePath, Line: cNode.StartLine,
+							Provider: p.Name(), Origin: basetypes.OriginLSPDispatch,
+						})
+						if err != nil {
+							return added, fmt.Errorf("persist implements edge: %w", err)
 						}
+						added++
 					}
 				}
 			}
@@ -111,4 +118,3 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 
 	return added, nil
 }
-

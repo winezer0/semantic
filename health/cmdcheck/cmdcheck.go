@@ -226,4 +226,3 @@ func QuickStart(command string, execTimeout, grace time.Duration) error {
 		return nil
 	}
 }
-

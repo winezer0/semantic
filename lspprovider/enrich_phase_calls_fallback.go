@@ -6,7 +6,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
-	"github.com/winezer0/semantic/lspstrategy"
 	"github.com/winezer0/semantic/semtypes"
 )
 
@@ -71,7 +70,8 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		if err != nil || len(defs) == 0 {
 			continue
 		}
-		// Map definition locations to graph nodes and upgrade the matched occurrence.
+		// Map all valid definition locations before replacing the unresolved occurrence.
+		var replacements []enrich.SemanticEdgeSpec
 		for _, def := range defs {
 			defNode := loc.matchLocation(absRoot, def)
 			if defNode == nil {
@@ -81,50 +81,17 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 			if defNode.Kind == basetypes.KindInterface {
 				continue
 			}
-			// Remove only the unresolved occurrence being upgraded.
-			if _, err := enrich.RemoveEdgeExact(ctx, g, t.edge); err != nil {
-				return fmt.Errorf("remove fallback call edge: %w", err)
-			}
-			// Add or confirm the resolved edge at the same source location.
-			existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
-				From: t.edge.From, To: defNode.ID, Kind: t.edge.Kind,
-				SourceFile: t.edge.SourceFile, Line: t.edge.Line,
+			replacements = append(replacements, enrich.SemanticEdgeSpec{
+				From: t.edge.From, To: defNode.ID, Kind: basetypes.EdgeCalls,
+				SourceFile: t.edge.SourceFile, Line: t.edge.Line, SourceCol: &t.edge.SourceCol,
+				Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
 			})
-			if err != nil {
-				return fmt.Errorf("find fallback call edge: %w", err)
+		}
+		if len(replacements) > 0 {
+			if _, err := enrich.ReplaceSemanticEdge(ctx, g, t.edge, replacements); err != nil {
+				return fmt.Errorf("replace fallback call edge: %w", err)
 			}
-			if existing != nil {
-				if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
-					result.EdgesConfirmed++
-				}
-			} else {
-				// 使用策略层构建带 hint 的认领参数
-				lang := t.node.Language
-				if lang == "" && len(p.languages) > 0 {
-					lang = p.languages[0]
-				}
-				st := lspstrategy.Resolve(p.Name(), lang)
-				spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
-					FromNode: t.node,
-					ToNode:   defNode,
-					Kind:     basetypes.EdgeCalls,
-					Line:     t.edge.Line,
-				})
-				upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
-				if upgraded == nil {
-					spec.Line = 0
-					upgraded = enrich.ClaimBestStubCandidate(ctx, g, spec)
-				}
-				if upgraded != nil {
-					enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
-					result.EdgesConfirmed++
-				} else {
-					enrich.AddSemanticEdge(ctx, g, t.edge.From, defNode.ID, basetypes.EdgeCalls, t.edge.SourceFile, t.edge.Line, p.Name(), basetypes.OriginLSPResolved)
-					result.EdgesAdded++
-				}
-			}
-			// Continue checking remaining definitions instead of breaking on first match
+			result.EdgesAdded += len(replacements)
 		}
 	}
 	if p.logger != nil {

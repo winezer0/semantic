@@ -122,4 +122,3 @@ func TestCheck_CommandStrategyStillWorks(t *testing.T) {
 		t.Fatalf("command strategy health check failed: %v", err)
 	}
 }
-

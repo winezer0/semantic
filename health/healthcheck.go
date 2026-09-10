@@ -117,4 +117,3 @@ func checkFallback(command string, execTimeout, startGrace time.Duration) error 
 	}
 	return cmdcheck.QuickStart(command, execTimeout, startGrace)
 }
-

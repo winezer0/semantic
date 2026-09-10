@@ -44,7 +44,9 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 		}
 		if existing != nil {
 			if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
+				if err := enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name()); err != nil {
+					return fmt.Errorf("confirm implementation edge: %w", err)
+				}
 				result.EdgesConfirmed++
 			}
 			continue
@@ -55,17 +57,28 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 			ToNode:   iface,
 			Kind:     basetypes.EdgeImplements,
 		})
-		upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
+		upgraded, err := enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+		if err != nil {
+			return fmt.Errorf("claim implementation candidate: %w", err)
+		}
 		if upgraded == nil {
 			spec.Line = implNode.StartLine
-			upgraded = enrich.ClaimBestStubCandidate(ctx, g, spec)
+			upgraded, err = enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+			if err != nil {
+				return fmt.Errorf("claim implementation candidate by line: %w", err)
+			}
 		}
 		if upgraded != nil {
-			enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 			result.EdgesConfirmed++
 			continue
 		}
-		enrich.AddSemanticEdge(ctx, g, implNode.ID, iface.ID, basetypes.EdgeImplements, implNode.FilePath, implNode.StartLine, p.Name(), basetypes.OriginLSPDispatch)
+		if _, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+			From: implNode.ID, To: iface.ID, Kind: basetypes.EdgeImplements,
+			SourceFile: implNode.FilePath, Line: implNode.StartLine,
+			Provider: p.Name(), Origin: basetypes.OriginLSPDispatch,
+		}); err != nil {
+			return fmt.Errorf("persist implementation edge: %w", err)
+		}
 		result.EdgesAdded++
 	}
 	return nil
@@ -101,6 +114,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			continue
 		}
 		refLine := ref.Range.Start.Line + 1
+		refCol := ref.Range.Start.Character
 		if refPath == caller.FilePath && refLine >= caller.StartLine && refLine <= effectiveEndLine(caller) {
 			confirmed = true
 		}
@@ -135,9 +149,13 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			}) {
 			refKind = basetypes.EdgeCalls
 		}
-		// Suppress a generic reference when the same relation already has a call edge.
+		location := enrich.EdgeLocationMatch{
+			From: fromNode.ID, To: target.ID, SourceFile: refPath, Line: refLine, SourceCol: &refCol,
+		}
+		// Suppress a generic reference only when the same occurrence already has a call edge.
 		if refKind == basetypes.EdgeReferences {
-			callsEdge, err := enrich.FindMatchingEdge(ctx, g, fromNode.ID, target.ID, basetypes.EdgeCalls)
+			location.Kind = basetypes.EdgeCalls
+			callsEdge, err := enrich.FindMatchingEdgeAt(ctx, g, location)
 			if err != nil {
 				return fmt.Errorf("find calls edge: %w", err)
 			}
@@ -145,16 +163,16 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 				continue
 			}
 		}
-		existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
-			From: fromNode.ID, To: target.ID, Kind: refKind,
-			SourceFile: refPath, Line: refLine,
-		})
+		location.Kind = refKind
+		existing, err := enrich.FindMatchingEdgeAt(ctx, g, location)
 		if err != nil {
 			return fmt.Errorf("find reference edge: %w", err)
 		}
 		if existing != nil {
 			if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-				enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
+				if err := enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name()); err != nil {
+					return fmt.Errorf("confirm reference edge: %w", err)
+				}
 				result.EdgesConfirmed++
 			}
 			continue
@@ -179,16 +197,15 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			eTo := pathmatch.NodeInfoFromID(e.To, e.TargetModuleClass)
 			if pathmatch.SameSymbolLocation(eTo, targetInfo, false) {
 				if basetypes.OriginScore(e.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
+					if err := enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved); err != nil {
+						return fmt.Errorf("confirm matching reference edge: %w", err)
+					}
 					result.EdgesConfirmed++
 					break
 				}
 			}
 		}
-		existing, err = enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
-			From: fromNode.ID, To: target.ID, Kind: refKind,
-			SourceFile: refPath, Line: refLine,
-		})
+		existing, err = enrich.FindMatchingEdgeAt(ctx, g, location)
 		if err != nil {
 			return fmt.Errorf("recheck reference edge: %w", err)
 		}
@@ -198,16 +215,14 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 
 		// 缺陷修复: 当目标为 UNRS 占位符时,不创建新 UNRS 边
 		// 而是尝试解析为已有节点或认领已有 UNRS stub
+		replaceUnresolved := false
 		if !strings.HasPrefix(target.ID, basetypes.ResolvedNodePrefix) {
 			// 目标为 UNRS → 尝试解析为图中已有节点
 			if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
 				// 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）
 				if !basetypes.IsUnresolvedTarget(resolved.ID) {
-					// Remove only the original dangling UNRS occurrence before switching targets.
-					if _, err := enrich.RemoveEdgeExact(ctx, g, edge); err != nil {
-						return fmt.Errorf("remove unresolved reference edge: %w", err)
-					}
 					target = resolved
+					replaceUnresolved = true
 				}
 			} else {
 				// 解析失败 → 尝试 ClaimBest 认领图中已有 UNRS stub
@@ -217,9 +232,11 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 					Kind:     refKind,
 					Line:     refLine,
 				})
-				upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
+				upgraded, err := enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+				if err != nil {
+					return fmt.Errorf("claim reference candidate: %w", err)
+				}
 				if upgraded != nil {
-					enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 					result.EdgesConfirmed++
 					result.SemanticUpgrades++
 				}
@@ -228,24 +245,38 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			}
 		}
 
-		enrich.AddSemanticEdge(ctx, g, fromNode.ID, target.ID, refKind, refPath, refLine, p.Name(), basetypes.OriginLSPResolved)
+		edgeSpec := enrich.SemanticEdgeSpec{
+			From: fromNode.ID, To: target.ID, Kind: refKind,
+			SourceFile: refPath, Line: refLine, SourceCol: &refCol,
+			Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+		}
+		if replaceUnresolved {
+			if _, err := enrich.ReplaceSemanticEdge(ctx, g, edge, []enrich.SemanticEdgeSpec{edgeSpec}); err != nil {
+				return fmt.Errorf("replace unresolved reference edge: %w", err)
+			}
+		} else if _, err := enrich.AddSemanticEdge(ctx, g, edgeSpec); err != nil {
+			return fmt.Errorf("persist reference edge: %w", err)
+		}
 		result.EdgesAdded++
 	}
 	if confirmed {
-		enrich.ConfirmEdgeInStore(ctx, g, edge, p.Name())
+		if err := enrich.ConfirmEdgeInStore(ctx, g, edge, p.Name()); err != nil {
+			return fmt.Errorf("confirm input edge: %w", err)
+		}
 		result.EdgesConfirmed++
 	}
 	return nil
 }
 
-// hierarchyCallLine 根据调用范围确定目标行号。
-func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
+// hierarchyCallLocation returns the first call range or a line-only fallback.
+func hierarchyCallLocation(ranges []lspclient.Range, fallback int) (int, *int) {
 	if len(ranges) == 0 {
-		return fallback
+		return fallback, nil
 	}
 	line := ranges[0].Start.Line + 1
 	if line <= 0 {
-		return fallback
+		return fallback, nil
 	}
-	return line
+	column := ranges[0].Start.Character
+	return line, &column
 }

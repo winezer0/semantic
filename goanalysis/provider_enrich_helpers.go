@@ -12,6 +12,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
+// sourceColumn converts a one-based go/token column into an optional zero-based edge column.
+func sourceColumn(position token.Position) *int {
+	if position.Column <= 0 {
+		return nil
+	}
+	column := position.Column - 1
+	return &column
+}
+
 // findContainingFunc finds the innermost function/method node containing the given position.
 func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position) (*basetypes.Node, error) {
 	relPath := relativePath(pos.Filename, absRoot)

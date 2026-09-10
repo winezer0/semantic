@@ -111,4 +111,3 @@ type ExecuteCommandParams struct {
 	Command   string `json:"command"`
 	Arguments []any  `json:"arguments,omitempty"`
 }
-

@@ -146,4 +146,3 @@ type PublishDiagnosticsParams struct {
 	Version     *int         `json:"version,omitempty"`
 	Diagnostics []Diagnostic `json:"diagnostics"`
 }
-

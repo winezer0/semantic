@@ -236,4 +236,3 @@ type providerRow struct {
 	healthErr string
 	binPath   string
 }
-

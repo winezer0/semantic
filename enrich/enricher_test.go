@@ -36,10 +36,11 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: fooID, Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: barID, Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go"})
 
-	e := AddSemanticEdge(context.Background(),
-		g, fooID, barID, basetypes.EdgeCalls,
-		"a.go", 10, "test", basetypes.OriginLSPResolved,
-	)
+	e, err := AddSemanticEdge(context.Background(), g, SemanticEdgeSpec{
+		From: fooID, To: barID, Kind: basetypes.EdgeCalls,
+		SourceFile: "a.go", Line: 10, Provider: "test", Origin: basetypes.OriginLSPResolved,
+	})
+	require.NoError(t, err)
 
 	assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin))
 	assert.Equal(t, "test", e.Meta[basetypes.MetaSemanticSource])
@@ -321,13 +322,19 @@ func TestAddSemanticReferenceCarriesTypeContext(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: typeID, Kind: basetypes.KindType, Name: "Type", FilePath: "b.go"})
 	g.AddNode(&basetypes.Node{ID: handlerID, Kind: basetypes.KindFunction, Name: "handler", FilePath: "b.go"})
 
-	e := AddSemanticEdge(context.Background(), g, fooID, typeID, basetypes.EdgeReferences,
-		"a.go", 10, "test", basetypes.OriginLSPResolved)
+	e, err := AddSemanticEdge(context.Background(), g, SemanticEdgeSpec{
+		From: fooID, To: typeID, Kind: basetypes.EdgeReferences,
+		SourceFile: "a.go", Line: 10, Provider: "test", Origin: basetypes.OriginLSPResolved,
+	})
 
+	require.NoError(t, err)
 	require.NotNil(t, e)
 	assert.Equal(t, basetypes.RefContextType, e.Meta[basetypes.MetaRefContext])
-	callback := AddSemanticEdge(context.Background(), g, fooID, handlerID, basetypes.EdgeReferences,
-		"a.go", 11, "test", basetypes.OriginLSPResolved)
+	callback, err := AddSemanticEdge(context.Background(), g, SemanticEdgeSpec{
+		From: fooID, To: handlerID, Kind: basetypes.EdgeReferences,
+		SourceFile: "a.go", Line: 11, Provider: "test", Origin: basetypes.OriginLSPResolved,
+	})
+	require.NoError(t, err)
 	require.NotNil(t, callback)
 	assert.Equal(t, basetypes.RefContextCallback, callback.Meta[basetypes.MetaRefContext])
 }
@@ -346,13 +353,34 @@ func TestAddSemanticEdgeWithOriginRejectsInvalidInput(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			edge := AddSemanticEdge(context.Background(),
-				test.graph, "a", "b", basetypes.EdgeCalls,
-				"a.go", 1, "test", test.origin,
-			)
+			edge, err := AddSemanticEdge(context.Background(), test.graph, SemanticEdgeSpec{
+				From: "a", To: "b", Kind: basetypes.EdgeCalls,
+				SourceFile: "a.go", Line: 1, Provider: "test", Origin: test.origin,
+			})
 			assert.Nil(t, edge)
+			assert.Error(t, err)
 		})
 	}
+}
+
+// TestAddSemanticEdgeReportsRejectionAndStorageErrors verifies distinct failure causes.
+func TestAddSemanticEdgeReportsRejectionAndStorageErrors(t *testing.T) {
+	t.Parallel()
+	g := graph_memory.New()
+	spec := SemanticEdgeSpec{
+		From: "a", To: (basetypes.ToNode{Name: "b", NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeCalls,
+		SourceFile: "a.go", Line: 1, Provider: "test", Origin: basetypes.OriginLSPResolved,
+	}
+	edge, err := AddSemanticEdge(context.Background(), g, spec)
+	assert.Nil(t, edge)
+	assert.ErrorIs(t, err, ErrUnresolvedSemanticTarget)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	spec.To = "b"
+	edge, err = AddSemanticEdge(ctx, g, spec)
+	assert.Nil(t, edge)
+	assert.ErrorIs(t, err, context.Canceled)
 }
 
 func TestFindMatchingEdge(t *testing.T) {
@@ -377,17 +405,20 @@ func TestFindMatchingEdgeAtDistinguishesOccurrences(t *testing.T) {
 	g := graph_memory.New()
 	fooID := resolvedTestID(basetypes.KindFunction, "Foo", "a.go")
 	barID := resolvedTestID(basetypes.KindFunction, "Bar", "b.go")
-	for _, line := range []int{10, 20} {
+	for _, location := range []struct{ line, column int }{{10, 0}, {20, 3}, {20, 9}} {
 		require.NoError(t, g.AddEdgeContext(context.Background(), &basetypes.Edge{
-			From: fooID, To: barID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: line,
+			From: fooID, To: barID, Kind: basetypes.EdgeCalls, SourceFile: "a.go",
+			Line: location.line, SourceCol: location.column,
 		}))
 	}
+	column := 9
 	found, err := FindMatchingEdgeAt(context.Background(), g, EdgeLocationMatch{
-		From: fooID, To: barID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 20,
+		From: fooID, To: barID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 20, SourceCol: &column,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, found)
 	assert.Equal(t, 20, found.Line)
+	assert.Equal(t, 9, found.SourceCol)
 }
 
 // TestRemoveEdgeExactPreservesSiblingOccurrence verifies exact deletion keeps another location.
@@ -407,6 +438,39 @@ func TestRemoveEdgeExactPreservesSiblingOccurrence(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	assert.Equal(t, basetypes.EdgeKeyOf(second), basetypes.EdgeKeyOf(edges[0]))
+}
+
+func TestReplaceSemanticEdgeSupportsOneToManyAtomically(t *testing.T) {
+	t.Parallel()
+	g := graph_memory.New()
+	old := &basetypes.Edge{From: "source", To: "stub", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, SourceCol: 4}
+	require.NoError(t, g.AddEdgeContext(context.Background(), old))
+	column := 4
+	edges, err := ReplaceSemanticEdge(context.Background(), g, old, []SemanticEdgeSpec{
+		{From: "source", To: "target-a", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, SourceCol: &column, Provider: "test", Origin: basetypes.OriginLSPResolved},
+		{From: "source", To: "target-b", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, SourceCol: &column, Provider: "test", Origin: basetypes.OriginLSPResolved},
+	})
+	require.NoError(t, err)
+	require.Len(t, edges, 2)
+	stored, err := g.GetOutEdgesContext(context.Background(), "source")
+	require.NoError(t, err)
+	require.Len(t, stored, 2)
+	assert.Equal(t, 4, stored[0].SourceCol)
+}
+
+func TestReplaceSemanticEdgePreservesOldEdgeOnValidationFailure(t *testing.T) {
+	t.Parallel()
+	g := graph_memory.New()
+	old := &basetypes.Edge{From: "source", To: "stub", Kind: basetypes.EdgeCalls}
+	require.NoError(t, g.AddEdgeContext(context.Background(), old))
+	_, err := ReplaceSemanticEdge(context.Background(), g, old, []SemanticEdgeSpec{{
+		From: "source", To: "", Kind: basetypes.EdgeCalls, Provider: "test", Origin: basetypes.OriginLSPResolved,
+	}})
+	require.ErrorIs(t, err, ErrInvalidSemanticEdge)
+	stored, readErr := g.GetOutEdgesContext(context.Background(), "source")
+	require.NoError(t, readErr)
+	require.Len(t, stored, 1)
+	assert.Equal(t, "stub", stored[0].To)
 }
 
 func TestFindMatchingEdgeByKinds(t *testing.T) {

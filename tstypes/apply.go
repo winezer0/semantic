@@ -188,12 +188,9 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 			// 同时继续往下走到 addASTEdge 追加第二条边，使两种可能性共存。
 			break
 		}
-		oldKey := basetypes.EdgeKeyOf(e)
-		e.To = target.ID
-		if err := a.g.ReindexEdgeByKeyContext(a.ctx, oldKey, e); err != nil {
-			return fmt.Errorf("reindex call edge: %w", err)
+		if err := a.replaceASTEdge(e, target.ID, e.Kind); err != nil {
+			return fmt.Errorf("replace call edge: %w", err)
 		}
-		a.confirmAST(e)
 		res.EdgesConfirmed++
 		return nil
 	}
@@ -246,20 +243,16 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 			continue
 		}
 		if e.Kind == kind {
-			oldKey := basetypes.EdgeKeyOf(e)
-			e.To = superNode.ID
-			if err := a.g.ReindexEdgeByKeyContext(a.ctx, oldKey, e); err != nil {
+			if err := a.replaceASTEdge(e, superNode.ID, kind); err != nil {
 				return err
 			}
-			a.confirmAST(e)
 			res.EdgesConfirmed++
 			return nil
 		}
 		// A C# base-list classification change replaces only the matched occurrence.
-		if _, err := enrich.RemoveEdgeExact(a.ctx, a.g, e); err != nil {
+		if err := a.replaceASTEdge(e, superNode.ID, kind); err != nil {
 			return err
 		}
-		a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
 		res.EdgesAdded++
 		return nil
 	}

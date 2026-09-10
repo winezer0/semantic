@@ -249,17 +249,24 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 				}
 				if existing != nil {
 					if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-						enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
+						if err := enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name()); err != nil {
+							return fmt.Errorf("confirm external edge: %w", err)
+						}
 						result.EdgesConfirmed++
 					}
 					continue
 				}
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
-					if edge := enrich.AddSemanticEdge(ctx, g, callerNode.ID, targetNodeID, kind,
-						relPath, pos.Line, p.Name(), basetypes.OriginLSPResolved); edge != nil {
-						result.EdgesAdded++
+					_, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+						From: callerNode.ID, To: targetNodeID, Kind: kind,
+						SourceFile: relPath, Line: pos.Line, SourceCol: sourceColumn(pos),
+						Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+					})
+					if err != nil {
+						return fmt.Errorf("persist external reference edge: %w", err)
 					}
+					result.EdgesAdded++
 				}
 				continue
 			}
@@ -271,17 +278,24 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 			if existing != nil {
 				if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-					enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name())
+					if err := enrich.ConfirmEdgeInStore(ctx, g, existing, p.Name()); err != nil {
+						return fmt.Errorf("confirm reference edge: %w", err)
+					}
 					result.EdgesConfirmed++
 				}
 			} else {
 				// Determine edge kind.
 				kind := inferEdgeKindFromObj(obj)
 				if kind != "" {
-					if edge := enrich.AddSemanticEdge(ctx, g, callerNode.ID, targetNodeID, kind,
-						relPath, pos.Line, p.Name(), basetypes.OriginLSPResolved); edge != nil {
-						result.EdgesAdded++
+					_, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+						From: callerNode.ID, To: targetNodeID, Kind: kind,
+						SourceFile: relPath, Line: pos.Line, SourceCol: sourceColumn(pos),
+						Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+					})
+					if err != nil {
+						return fmt.Errorf("persist reference edge: %w", err)
 					}
+					result.EdgesAdded++
 				}
 			}
 		}

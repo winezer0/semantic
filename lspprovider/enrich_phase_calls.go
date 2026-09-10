@@ -135,17 +135,19 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		lang = p.languages[0]
 	}
 	st := lspstrategy.Resolve(p.Name(), lang)
-	edgeLine := hierarchyCallLine(callRanges, from.StartLine)
+	edgeLine, edgeCol := hierarchyCallLocation(callRanges, from.StartLine)
 	existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
 		From: from.ID, To: to.ID, Kind: basetypes.EdgeCalls,
-		SourceFile: from.FilePath, Line: edgeLine,
+		SourceFile: from.FilePath, Line: edgeLine, SourceCol: edgeCol,
 	})
 	if err != nil {
 		return fmt.Errorf("find call edge: %w", err)
 	}
 	if existing != nil {
 		if basetypes.OriginScore(existing.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
-			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved)
+			if err := enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, existing, p.Name(), basetypes.OriginLSPResolved); err != nil {
+				return fmt.Errorf("confirm call edge: %w", err)
+			}
 			result.EdgesConfirmed++
 		}
 		return nil
@@ -162,12 +164,9 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		// 匹配逻辑: 名称 + (文件匹配 或 UNRS stub 无文件信息)
 		if pathmatch.SameSymbolLocation(eTo, toInfo, true) {
 			// 找到 UNRS stub → 升级:修改目标为 LSP 解析的精确节点
-			oldKey := basetypes.EdgeKeyOf(e)
-			e.To = to.ID
-			if err := g.ReindexEdgeByKeyContext(ctx, oldKey, e); err != nil {
-				return fmt.Errorf("reindex call edge: %w", err)
+			if _, err := enrich.ReplaceAndConfirmEdge(ctx, g, e, to.ID, p.Name(), basetypes.OriginLSPResolved); err != nil {
+				return fmt.Errorf("replace call edge: %w", err)
 			}
-			enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved)
 			result.EdgesConfirmed++
 			result.SemanticUpgrades++
 			return nil
@@ -180,17 +179,28 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		Kind:     basetypes.EdgeCalls,
 		Line:     edgeLine,
 	})
-	upgraded := enrich.ClaimBestStubCandidate(ctx, g, spec)
+	upgraded, err := enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+	if err != nil {
+		return fmt.Errorf("claim call candidate: %w", err)
+	}
 	if upgraded == nil {
 		spec.Line = 0
-		upgraded = enrich.ClaimBestStubCandidate(ctx, g, spec)
+		upgraded, err = enrich.ClaimBestStubCandidate(ctx, g, spec, p.Name(), "")
+		if err != nil {
+			return fmt.Errorf("claim call candidate without line: %w", err)
+		}
 	}
 	if upgraded != nil {
-		enrich.ConfirmEdgeInStore(ctx, g, upgraded, p.Name())
 		result.EdgesConfirmed++
 		return nil
 	}
-	enrich.AddSemanticEdge(ctx, g, from.ID, to.ID, basetypes.EdgeCalls, from.FilePath, edgeLine, p.Name(), basetypes.OriginLSPResolved)
+	if _, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
+		From: from.ID, To: to.ID, Kind: basetypes.EdgeCalls,
+		SourceFile: from.FilePath, Line: edgeLine, SourceCol: edgeCol,
+		Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+	}); err != nil {
+		return fmt.Errorf("persist call edge: %w", err)
+	}
 	result.EdgesAdded++
 	return nil
 }

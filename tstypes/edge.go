@@ -1,9 +1,29 @@
 package tstypes
 
 import (
+	"fmt"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/pathmatch"
 )
+
+// replaceASTEdge atomically changes an edge identity and records AST provenance.
+func (a *applier) replaceASTEdge(edge *basetypes.Edge, target string, kind basetypes.EdgeKind) error {
+	if edge == nil || target == "" || kind == "" {
+		return fmt.Errorf("invalid AST edge replacement")
+	}
+	replacement := basetypes.CloneEdge(edge)
+	replacement.To = target
+	replacement.Kind = kind
+	replacement.Origin = basetypes.OriginASTResolved
+	if replacement.Meta == nil {
+		replacement.Meta = make(map[string]any)
+	}
+	replacement.Meta[basetypes.MetaSemanticSource] = a.provider
+	return a.g.ApplyEdgeMutationContext(a.ctx, basetypes.EdgeMutation{
+		RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)}, UpsertEdges: []*basetypes.Edge{replacement},
+	})
+}
 
 // confirmAST 为经过本引擎解析确认的关联边打上 tree-sitter AST 来源标记：
 // 来源类型设为 OriginASTResolved（区别于编译器级别的 lsp_* 来源，仅基于作用域推导、未经过类型校验），
