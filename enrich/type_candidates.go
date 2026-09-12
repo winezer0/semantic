@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/parser/modelutils/edgevalidation"
 )
 
 // ErrTypeCandidateLimit reports that one provider slot reached its persisted candidate bound.
@@ -99,7 +100,7 @@ func persistTypeCandidate(ctx context.Context, g memstore.ContextStore, candidat
 		return nil, false, fmt.Errorf("type candidate requires provider and origin")
 	}
 	edge := typeCandidateEdge(candidate, provider, origin)
-	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+	if err := edgevalidation.Validate(edge); err != nil {
 		return nil, false, err
 	}
 	state, err := inspectProviderSlot(ctx, g, edge, provider)
