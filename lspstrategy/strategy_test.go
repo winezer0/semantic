@@ -61,14 +61,6 @@ func TestDefaultStrategy_Match(t *testing.T) {
 	assert.False(t, s.Match("", "go"))
 	assert.False(t, s.Match("gopls", "go"))
 }
-func TestDefaultStrategy_ClassifyReference_Import(t *testing.T) {
-	t.Parallel()
-	s := &DefaultStrategy{}
-	kind := s.ClassifyReference(ReferenceContext{
-		TargetNode: &basetypes.Node{Kind: basetypes.KindImport},
-	})
-	assert.Equal(t, basetypes.EdgeKind(""), kind, "import should be skipped")
-}
 func TestDefaultStrategy_ClassifyReference_Local(t *testing.T) {
 	t.Parallel()
 	s := &DefaultStrategy{}

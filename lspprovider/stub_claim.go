@@ -10,7 +10,7 @@ func isEnrichableNode(n *basetypes.Node) bool {
 	if n == nil {
 		return false
 	}
-	return n.Kind != basetypes.KindFile && n.Kind != basetypes.KindImport
+	return n.Kind != basetypes.KindFile
 }
 
 // collectFileTargets 按文件聚合可增强节点，供 hover 阶段按文件生命周期并发处理。

@@ -25,10 +25,6 @@ func (s *DefaultStrategy) ClassifyReference(ctx ReferenceContext) basetypes.Edge
 	if ctx.TargetNode == nil {
 		return ""
 	}
-	// Import nodes: skip, no reference edge generated.
-	if ctx.TargetNode.Kind == basetypes.KindImport {
-		return ""
-	}
 	// Value-like symbols are read when LSP does not provide write-site information.
 	if basetypes.IsValueLikeNodeKind(ctx.TargetNode.Kind) {
 		return basetypes.EdgeReads

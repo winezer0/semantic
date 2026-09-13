@@ -86,7 +86,7 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 		return nil, fmt.Errorf("read repository Go nodes: %w", err)
 	}
 	for _, n := range repoNodes {
-		if n.Kind != basetypes.KindFile && n.Kind != basetypes.KindImport {
+		if n.Kind != basetypes.KindFile {
 			result.SymbolsTotal++
 		}
 	}

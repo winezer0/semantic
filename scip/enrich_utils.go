@@ -64,7 +64,7 @@ func findContainingNode(ctx context.Context, g memstore.ContextStore, filePath s
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
-		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+		if n.Kind == basetypes.KindFile {
 			continue
 		}
 		if n.StartLine <= line && line <= n.EndLine {

@@ -22,7 +22,7 @@ TSTypes 的 `applySuper` 函数负责将 supertype 信息写入代码图。它�
 
 Java 的 `emitJavaImplementsEdge` 创建 implements 边时，对于 imported 类型使用：
 ```go
-ToNode{NodeKind: KindImport, PkgName: "testdata.java.iface.VulnRunner", Name: "", ...}
+ImportBindingFact{ImportPath: "testdata.java.iface.VulnRunner", ...}
 ```
 编码后目标 ID 中 Name 字段为空，但 PkgName 包含完整路径。`trailingNameMatches` 只检查 Name 字段，无法匹配 Name 为空但 PkgName 有值的情况。
 

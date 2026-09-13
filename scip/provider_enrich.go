@@ -149,7 +149,7 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		return nil, fmt.Errorf("read graph nodes: %w", err)
 	}
 	for _, n := range nodes {
-		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+		if n.Kind == basetypes.KindFile {
 			continue
 		}
 		for _, lang := range p.languages {

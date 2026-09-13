@@ -168,7 +168,7 @@ func (p *Provider) countCoverage(ctx context.Context, g memstore.ContextStore, a
 	}
 	nodes, _ := g.AllNodesContext(ctx)
 	for _, n := range nodes {
-		if !langs[n.Language] || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+		if !langs[n.Language] || n.Kind == basetypes.KindFile {
 			continue
 		}
 		res.SymbolsTotal++

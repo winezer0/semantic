@@ -25,7 +25,7 @@ func newNodeLocator(ctx context.Context, g memstore.ContextStore, languages []st
 		return nil, fmt.Errorf("read graph nodes: %w", err)
 	}
 	for _, n := range nodes {
-		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+		if n == nil || n.Kind == basetypes.KindFile {
 			continue
 		}
 		// 过滤 UNRS 占位符节点：定位器只索引已解析的真实节点，

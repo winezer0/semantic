@@ -27,7 +27,7 @@ func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, f
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
-		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+		if n.Kind == basetypes.KindFile {
 			continue
 		}
 		if !IsExpectedKind(n.Kind, expectedKinds) {
@@ -48,7 +48,7 @@ func MatchNodeByFileLineAndKinds(ctx context.Context, g memstore.ContextStore, f
 	bestDist := int(^uint(0) >> 1)
 	bestFallbackSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
-		if n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {
+		if n.Kind == basetypes.KindFile {
 			continue
 		}
 		if !IsExpectedKind(n.Kind, expectedKinds) {
