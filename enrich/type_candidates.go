@@ -160,7 +160,7 @@ func typeCandidateEdge(candidate basetypes.TypeCandidate, provider, origin strin
 	return &basetypes.Edge{
 		From: candidate.SourceID, To: candidate.Target.ToNodeID(), Kind: basetypes.EdgeTypeCandidate, Origin: origin, Meta: meta,
 		TargetModuleClass: candidate.Classification.ModuleClass, ResolutionState: candidate.Classification.State,
-		TargetRelation: candidate.Classification.Relation, ResolutionEvidence: candidate.Classification.Evidence, BoundaryKind: candidate.Classification.Boundary,
+		TargetRelation: candidate.Classification.Relation, ResolutionEvidence: candidate.Classification.Evidence, CallBoundaryKind: candidate.Classification.Boundary,
 	}
 }
 

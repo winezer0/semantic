@@ -112,11 +112,11 @@ func mergeTypeCandidateClassification(existing, incoming *basetypes.Edge, replac
 	changed := false
 	if replace {
 		changed = existing.TargetModuleClass != incoming.TargetModuleClass || existing.ResolutionState != incoming.ResolutionState ||
-			existing.TargetRelation != incoming.TargetRelation || existing.BoundaryKind != incoming.BoundaryKind
+			existing.TargetRelation != incoming.TargetRelation || existing.CallBoundaryKind != incoming.CallBoundaryKind
 		existing.TargetModuleClass = incoming.TargetModuleClass
 		existing.ResolutionState = incoming.ResolutionState
 		existing.TargetRelation = incoming.TargetRelation
-		existing.BoundaryKind = incoming.BoundaryKind
+		existing.CallBoundaryKind = incoming.CallBoundaryKind
 	} else {
 		if existing.TargetModuleClass == basetypes.ModuleUnknown && incoming.TargetModuleClass != basetypes.ModuleUnknown {
 			existing.TargetModuleClass = incoming.TargetModuleClass

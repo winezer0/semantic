@@ -214,7 +214,7 @@ func TestAddTypeCandidatesUpgradesDuplicateEvidence(t *testing.T) {
 	strong.Evidence = basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: "ast_annotation"}
 	strong.Classification = basetypes.TargetClassification{
 		ModuleClass: basetypes.ModuleLocalProject, State: basetypes.ResolutionResolved,
-		Relation: basetypes.RelationSameProject, Evidence: basetypes.EvidenceLexicalScope, Boundary: basetypes.BoundaryHTTP,
+		Relation: basetypes.RelationSameProject, Evidence: basetypes.EvidenceLexicalScope, Boundary: basetypes.CallBoundaryHTTP,
 	}
 
 	_, err := AddTypeCandidates(context.Background(), g, []basetypes.TypeCandidate{weak}, "provider", basetypes.OriginTextMatched)
@@ -233,7 +233,7 @@ func TestAddTypeCandidatesUpgradesDuplicateEvidence(t *testing.T) {
 	assert.Equal(t, basetypes.ResolutionResolved, edges[0].ResolutionState)
 	assert.Equal(t, basetypes.RelationSameProject, edges[0].TargetRelation)
 	assert.Equal(t, basetypes.EvidenceLexicalScope, edges[0].ResolutionEvidence)
-	assert.Equal(t, basetypes.BoundaryHTTP, edges[0].BoundaryKind)
+	assert.Equal(t, basetypes.CallBoundaryHTTP, edges[0].CallBoundaryKind)
 }
 
 // TestAddTypeCandidateEvictsWeakPersistedEvidence verifies incremental writes preserve the strongest bounded set.

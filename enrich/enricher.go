@@ -221,7 +221,7 @@ func applyStructuredTargetSource(ctx context.Context, g memstore.ContextStore, e
 	if target != nil {
 		edge.TargetModuleClass = target.ModuleClass
 		edge.ResolutionState = target.ResolutionState
-		edge.BoundaryKind = target.BoundaryKind
+		edge.CallBoundaryKind = target.CallBoundaryKind
 	}
 }
 
