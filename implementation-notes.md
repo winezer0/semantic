@@ -69,3 +69,10 @@
 - Semantic rewrites remove concrete edges through complete `EdgeKey` identity; the broad endpoint-and-kind deletion API is not used for occurrence upgrades.
 - Go compiler enrichment submits one batch and counts only newly persisted candidate edges, so repeated enrichment is idempotent in metrics and graph size.
 - SCIP type-reference roles and LSP hover text do not prove a value's nominal type. They remain references or display metadata until a Provider exposes a structured type field; no heuristic candidate is generated.
+
+## 2026-09-15 Go Analysis stub convergence
+
+- Go Analysis selects the innermost function, method, or closure as the reference owner. Compiler objects claim a unique parser stub at the same source site before adding a new edge, preventing resolved/UNRS duplicates for package variables and external fields.
+- Supported universe methods such as `error.Error` are materialized under the virtual Go `builtin` package; ordinary builtins such as `len` remain unmaterialized.
+- Go Analysis test loading follows the indexer's include-tests policy. Synthetic test-package imports without repository file paths are excluded from persisted import bindings.
+- Semantic confirmation clears provisional candidate collections while retaining semantic source and confirmed-target evidence.

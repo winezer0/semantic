@@ -31,6 +31,8 @@ type TSTypesProviderConfig struct {
 type GoAnalysisProviderConfig struct {
 	ProviderConfigEntry `mapstructure:",squash" yaml:",inline"`
 	Languages           []string `mapstructure:"languages" yaml:"languages"`
+	// IncludeTests keeps semantic package loading aligned with the parser's file policy.
+	IncludeTests bool `mapstructure:"include_tests" yaml:"include_tests,omitempty"`
 	// HealthCheck health check detection items list. Empty uses default three-level cascade probe (--version → version → short-lived startup).
 	// Example: []{Args: "version", ExpectOutput: "go"} means executing `go version` and checking output contains "go".
 	HealthCheck []HealthCheckSpec `mapstructure:"health_check" yaml:"health_check,omitempty"`

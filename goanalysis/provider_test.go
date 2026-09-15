@@ -90,11 +90,12 @@ func TestNewProviderFromConfig_Enabled(t *testing.T) {
 	t.Parallel()
 	base := semtypes.ProviderConfigEntry{Name: "go-typecheck", Enabled: true}
 	tests := []struct {
-		name    string
-		enabled bool
-		want    bool
+		name         string
+		enabled      bool
+		includeTests bool
+		want         bool
 	}{
-		{name: "enabled", enabled: true, want: true},
+		{name: "enabled", enabled: true, includeTests: true, want: true},
 		{name: "disabled", enabled: false, want: false},
 	}
 	for _, tt := range tests {
@@ -104,10 +105,12 @@ func TestNewProviderFromConfig_Enabled(t *testing.T) {
 			cfg := &semtypes.GoAnalysisProviderConfig{
 				ProviderConfigEntry: entry,
 				Languages:           []string{"go"},
+				IncludeTests:        tt.includeTests,
 			}
 			got := NewProviderFromConfig(cfg, nil)
 			if tt.want {
 				require.NotNil(t, got)
+				assert.Equal(t, tt.includeTests, got.includeTest)
 				return
 			}
 			require.Nil(t, got)
@@ -147,8 +150,24 @@ func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
 		ID: goTestNodeID(basetypes.KindMethod, "Inner", "main.go"), Kind: basetypes.KindMethod, Name: "Inner",
 		FilePath: "main.go", StartLine: 15, EndLine: 20, Language: "go",
 	})
+	// Closure is the innermost callable and must own references in its body.
+	closureID := goTestNodeID(basetypes.KindClosure, "Closure", "main.go")
+	g.AddNode(&basetypes.Node{
+		ID: closureID, Kind: basetypes.KindClosure, Name: "Closure",
+		FilePath: "main.go", StartLine: 16, EndLine: 18, Language: "go",
+	})
+	paramID := goTestNodeID(basetypes.KindParam, "callback", "main.go")
+	g.AddNode(&basetypes.Node{
+		ID: paramID, Kind: basetypes.KindParam, Name: "callback",
+		FilePath: "main.go", StartLine: 17, StartCol: 8, EndLine: 17, Language: "go",
+	})
 	pos := token.Position{Filename: "/repo/main.go", Line: 17}
 	got, _ := findContainingFunc(context.Background(), g, "/repo", pos)
+	require.NotNil(t, got)
+	assert.Equal(t, closureID, got.ID)
+	// Line 19 is outside the closure but inside Inner.
+	pos.Line = 19
+	got, _ = findContainingFunc(context.Background(), g, "/repo", pos)
 	require.NotNil(t, got)
 	assert.Equal(t, goTestNodeID(basetypes.KindMethod, "Inner", "main.go"), got.ID)
 	// Line 25 is inside Outer only.
@@ -160,6 +179,12 @@ func TestGoAnalysis_FindContainingFunc_PicksSmallest(t *testing.T) {
 	pos.Line = 5
 	got, _ = findContainingFunc(context.Background(), g, "/repo", pos)
 	assert.Nil(t, got)
+	pos.Line = 17
+	pos.Column = 20
+	owner, err := findDeclarationOwnerAtPosition(context.Background(), g, "/repo", pos)
+	require.NoError(t, err)
+	require.NotNil(t, owner)
+	assert.Equal(t, paramID, owner.ID)
 }
 func TestGoAnalysis_InferEdgeKindFromObj(t *testing.T) {
 	t.Parallel()

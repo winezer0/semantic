@@ -27,7 +27,7 @@ func NewProviderFromConfig(cfg *semtypes.GoAnalysisProviderConfig, logger *slog.
 	if logger == nil {
 		logger = logging.Nop()
 	}
-	p := NewProvider(false, logger)
+	p := NewProvider(cfg.IncludeTests, logger)
 	if len(cfg.HealthCheck) > 0 {
 		p.healthCheck = make([]semtypes.HealthCheckSpec, len(cfg.HealthCheck))
 		copy(p.healthCheck, cfg.HealthCheck)

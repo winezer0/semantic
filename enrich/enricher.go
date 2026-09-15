@@ -95,6 +95,7 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 		e.Meta = make(map[string]any)
 	}
 	e.Meta[basetypes.MetaSemanticSource] = provider
+	basetypes.ClearCandidateEvidence(e)
 }
 
 // SemanticEdgeSpec describes one semantic edge write without positional ambiguity.

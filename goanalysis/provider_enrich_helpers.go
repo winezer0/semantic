@@ -10,6 +10,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/enrich"
 )
 
 // sourceColumn converts a one-based go/token column into an optional zero-based edge column.
@@ -21,7 +22,7 @@ func sourceColumn(position token.Position) *int {
 	return &column
 }
 
-// findContainingFunc finds the innermost function/method node containing the given position.
+// findContainingFunc finds the innermost callable node containing the given position.
 func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position) (*basetypes.Node, error) {
 	relPath := relativePath(pos.Filename, absRoot)
 	if relPath == "" {
@@ -35,7 +36,7 @@ func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot st
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
 	for _, n := range nodes {
-		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
+		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindClosure {
 			continue
 		}
 		if n.StartLine <= pos.Line && pos.Line <= n.EndLine {
@@ -76,6 +77,90 @@ func inferExpectedKindsFromObj(obj types.Object) []basetypes.NodeKind {
 		return []basetypes.NodeKind{basetypes.KindVariable}
 	default:
 		return nil
+	}
+}
+
+type objectClaimRequest struct {
+	callerID   string
+	object     types.Object
+	targetID   string
+	sourceFile string
+	line       int
+	provider   string
+}
+
+// claimResolvedObjectStub replaces a unique parser stub at the same use site.
+func claimResolvedObjectStub(ctx context.Context, g memstore.ContextStore, req objectClaimRequest) (*basetypes.Edge, error) {
+	if req.object == nil || req.callerID == "" || req.targetID == "" {
+		return nil, nil
+	}
+	moduleHints := []string{}
+	if req.object.Pkg() != nil {
+		moduleHints = append(moduleHints, req.object.Pkg().Path())
+	}
+	ownerHints := []string{}
+	if owner := externalReceiverType(req.object); owner != "" {
+		ownerHints = append(ownerHints, owner)
+	}
+	for _, kind := range edgeKindsForObject(req.object) {
+		claimed, err := enrich.ClaimBestStubCandidate(ctx, g, enrich.ClaimSpec{
+			FromID: req.callerID, Kind: kind, NewTargetID: req.targetID, Line: req.line,
+			ExpectedKinds: inferExpectedKindsFromObj(req.object), OwnerHints: ownerHints,
+			ModuleHints: moduleHints,
+		}, req.provider, basetypes.OriginLSPResolved)
+		if err != nil {
+			return nil, fmt.Errorf("claim %s stub in %s: %w", kind, req.sourceFile, err)
+		}
+		if claimed != nil {
+			return claimed, nil
+		}
+	}
+	return nil, nil
+}
+
+// findDeclarationOwnerAtPosition finds the closest declaration node preceding a type use.
+func findDeclarationOwnerAtPosition(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position) (*basetypes.Node, error) {
+	relPath := relativePath(pos.Filename, absRoot)
+	if relPath == "" {
+		return nil, nil
+	}
+	nodes, err := g.GetFileNodesContext(ctx, filepath.ToSlash(filepath.Clean(relPath)))
+	if err != nil {
+		return nil, fmt.Errorf("read declaration file nodes: %w", err)
+	}
+	wantCol := pos.Column - 1
+	var best *basetypes.Node
+	for _, node := range nodes {
+		if node == nil || node.StartLine != pos.Line || node.StartCol > wantCol || !isTypeDeclarationOwner(node.Kind) {
+			continue
+		}
+		if best == nil || node.StartCol > best.StartCol {
+			best = node
+		}
+	}
+	return best, nil
+}
+
+// claimDeclarationTypeStub claims a type reference emitted from its declaration node.
+func claimDeclarationTypeStub(ctx context.Context, g memstore.ContextStore, absRoot string, pos token.Position, req objectClaimRequest) (*basetypes.Edge, error) {
+	if _, ok := req.object.(*types.TypeName); !ok {
+		return nil, nil
+	}
+	owner, err := findDeclarationOwnerAtPosition(ctx, g, absRoot, pos)
+	if err != nil || owner == nil || owner.ID == req.callerID {
+		return nil, err
+	}
+	req.callerID = owner.ID
+	return claimResolvedObjectStub(ctx, g, req)
+}
+
+// isTypeDeclarationOwner reports nodes that may own parser type-reference edges.
+func isTypeDeclarationOwner(kind basetypes.NodeKind) bool {
+	switch kind {
+	case basetypes.KindParam, basetypes.KindField, basetypes.KindLocal, basetypes.KindVariable, basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure:
+		return true
+	default:
+		return false
 	}
 }
 

@@ -2,6 +2,7 @@ package goanalysis
 
 import (
 	"context"
+	"go/types"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -10,6 +11,29 @@ import (
 	graph_memory "github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/testgraph"
 )
+
+// TestObjectImportPath verifies package and supported universe-object attribution.
+func TestObjectImportPath(t *testing.T) {
+	t.Parallel()
+	pkg := types.NewPackage("example.com/p", "p")
+	errorType := types.Universe.Lookup("error").Type()
+	errorMethod := types.NewMethodSet(errorType).At(0).Obj()
+	cases := []struct {
+		name string
+		obj  types.Object
+		want string
+	}{
+		{name: "nil", want: ""},
+		{name: "package object", obj: types.NewVar(0, pkg, "Value", types.Typ[types.Int]), want: "example.com/p"},
+		{name: "plain builtin", obj: types.Universe.Lookup("len"), want: ""},
+		{name: "builtin interface method", obj: errorMethod, want: "builtin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, objectImportPath(tc.obj))
+		})
+	}
+}
 
 // External symbol ID generator — uses ToNode.EncodeToNode() uniformly, avoiding hardcoded format strings
 var (

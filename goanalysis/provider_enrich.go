@@ -236,10 +236,10 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			// External symbol: if present, claim the parser's stub edge, otherwise
 			// add a new edge. Internal symbol: confirm or add as before.
 			if external {
-				importPath := obj.Pkg().Path()
-				if upgraded, err := externals.claimAndUpgradeStub(callerNode.ID, importPath, obj, targetNodeID, relPath, pos.Line); err != nil {
-					return fmt.Errorf("claim external stub: %w", err)
-				} else if upgraded != nil {
+				claim := referenceStubClaim{callerID: callerNode.ID, object: obj, targetID: targetNodeID, sourceFile: relPath, line: pos.Line, provider: p.Name(), absRoot: absRoot, position: pos, external: true}
+				if upgraded, err := claimReferenceStub(ctx, g, externals, claim); err != nil {
+					return fmt.Errorf("claim external object stub: %w", err)
+				} else if upgraded {
 					result.EdgesConfirmed++
 					continue
 				}
@@ -268,6 +268,14 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					}
 					result.EdgesAdded++
 				}
+				continue
+			}
+
+			claim := referenceStubClaim{callerID: callerNode.ID, object: obj, targetID: targetNodeID, sourceFile: relPath, line: pos.Line, provider: p.Name(), absRoot: absRoot, position: pos}
+			if upgraded, err := claimReferenceStub(ctx, g, externals, claim); err != nil {
+				return fmt.Errorf("claim internal object stub: %w", err)
+			} else if upgraded {
+				result.EdgesConfirmed++
 				continue
 			}
 
@@ -301,61 +309,6 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 		}
 	}
 	return nil
-}
-
-// redundantInterfaceDispatch identifies a concrete method edge emitted by
-// go/types when the parser already recorded the interface dispatch at the same
-// call site. Keeping both edges makes the concrete implementation look like a
-// direct call and causes shortest-path queries to bypass the interface.
-func redundantInterfaceDispatch(ctx context.Context, g memstore.ContextStore, callerID, targetID string, line int) (bool, error) {
-	target, err := g.GetNodeContext(ctx, targetID)
-	if err != nil {
-		return false, fmt.Errorf("read target node %q: %w", targetID, err)
-	}
-	if target == nil || target.Kind != basetypes.KindMethod || target.Name == "" {
-		return false, nil
-	}
-	edges, err := g.GetOutEdgesContext(ctx, callerID)
-	if err != nil {
-		return false, fmt.Errorf("read caller edges %q: %w", callerID, err)
-	}
-	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == targetID || edge.Line != line {
-			continue
-		}
-		candidate, err := g.GetNodeContext(ctx, edge.To)
-		if err != nil {
-			return false, fmt.Errorf("read candidate node %q: %w", edge.To, err)
-		}
-		if candidate == nil || candidate.Kind != basetypes.KindMethod || candidate.Name != target.Name {
-			continue
-		}
-		if candidate.TypeName != "" {
-			isInterface, err := hasInterfaceType(ctx, g, candidate.TypeName, candidate.RepoPrefix)
-			if err != nil {
-				return false, err
-			}
-			if isInterface {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
-}
-
-// hasInterfaceType reports whether a repository contains an interface with a
-// matching short name.
-func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPrefix string) (bool, error) {
-	nodes, err := findNodesByNameInRepo(ctx, g, name, repoPrefix)
-	if err != nil {
-		return false, fmt.Errorf("find interface candidates %q: %w", name, err)
-	}
-	for _, node := range nodes {
-		if node != nil && node.Kind == basetypes.KindInterface {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repoRoot, filePath string) (*semtypes.EnrichResult, error) {

@@ -74,22 +74,27 @@ func newExternalsAttribution(ctx context.Context, g memstore.ContextStore, roots
 }
 
 // resolveSymbol returns the graph node ID for an external symbol, creating the node and its owning module node on first encounter.
-// Returns empty string for built-in types/universe-scope objects (no Pkg) or unsupported obj types.
+// Returns empty string for unsupported universe-scope objects. Methods declared
+// on a predeclared named interface are materialized under the virtual builtin package.
 //
 // Each external symbol gets an EdgeDependsOnModule edge pointing to its owning module node after creation.
 func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
-	if obj == nil || obj.Pkg() == nil {
+	if obj == nil {
 		return "", nil
 	}
 	if id, ok := e.extByObj[obj]; ok {
 		return id, nil
 	}
 
-	importPath := obj.Pkg().Path()
+	importPath := objectImportPath(obj)
 	if importPath == "" {
 		return "", nil
 	}
 	pkg, ok := e.pkgByPath[importPath]
+	if !ok && importPath == "builtin" {
+		pkg = &packages.Package{PkgPath: importPath, Name: importPath}
+		ok = true
+	}
 	if !ok {
 		e.missingPkgInfo++
 		return "", nil
@@ -154,6 +159,21 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 	}
 	e.extByObj[obj] = nodeID
 	return nodeID, nil
+}
+
+// objectImportPath returns the declaring package, including supported universe methods.
+func objectImportPath(obj types.Object) string {
+	if obj == nil {
+		return ""
+	}
+	if obj.Pkg() != nil {
+		return obj.Pkg().Path()
+	}
+	fn, ok := obj.(*types.Func)
+	if !ok || fn.Signature() == nil || fn.Signature().Recv() == nil || receiverTypeName(fn.Signature().Recv().Type()) == "" {
+		return ""
+	}
+	return "builtin"
 }
 
 // findExistingExternalNode reuses a parser/resolver-created external node in the
