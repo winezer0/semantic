@@ -116,6 +116,10 @@ func TestAddTypeCandidatesIsBoundedDeterministicAndIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, basetypes.MaxTypeCandidatesPerProviderSlot, first.Added)
 	assert.Equal(t, 2, first.Rejected)
+	require.Len(t, first.Capacity, 1)
+	assert.Equal(t, 10, first.Capacity[0].OriginalCount)
+	assert.Equal(t, basetypes.MaxTypeCandidatesPerProviderSlot, first.Capacity[0].RetainedCount)
+	assert.True(t, first.Capacity[0].Overflowed)
 	edges := testgraph.OutEdges(context.Background(), g, sourceID)
 	require.Len(t, edges, basetypes.MaxTypeCandidatesPerProviderSlot)
 	targets := ""
@@ -130,6 +134,8 @@ func TestAddTypeCandidatesIsBoundedDeterministicAndIdempotent(t *testing.T) {
 	assert.Zero(t, second.Added)
 	assert.Equal(t, basetypes.MaxTypeCandidatesPerProviderSlot, second.Existing)
 	assert.Equal(t, 2, second.Rejected)
+	require.Len(t, second.Capacity, 1)
+	assert.Equal(t, first.Capacity[0], second.Capacity[0])
 }
 
 // TestAddTypeCandidatesMergesProviderEvidence verifies providers share one logical edge.
@@ -253,7 +259,7 @@ func TestAddTypeCandidateEvictsWeakPersistedEvidence(t *testing.T) {
 	edges := testgraph.OutEdges(context.Background(), g, sourceID)
 	require.Len(t, edges, basetypes.MaxTypeCandidatesPerProviderSlot)
 	assert.True(t, edgeHasSemanticProvider(edge, "provider"))
-	rejected := makeTypeCandidates(g, typeCandidateFixture{sourceID: sourceID, prefix: "Rejected", count: 1, level: basetypes.TypeEvidenceUnavailable, evidenceSource: "fallback"})[0]
+	rejected := makeTypeCandidates(g, typeCandidateFixture{sourceID: sourceID, prefix: "ZZRejected", count: 1, level: basetypes.TypeEvidenceTextual, evidenceSource: basetypes.TypeEvidenceSourceTextual})[0]
 	_, err = AddTypeCandidate(context.Background(), g, rejected, "provider", basetypes.OriginTextMatched)
 	assert.True(t, errors.Is(err, ErrTypeCandidateLimit))
 	assert.Len(t, testgraph.OutEdges(context.Background(), g, sourceID), basetypes.MaxTypeCandidatesPerProviderSlot)

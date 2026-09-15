@@ -129,7 +129,7 @@ func goSemanticTypeCandidate(sourceID, targetID string, role basetypes.TypeCandi
 	return basetypes.TypeCandidate{
 		SourceID: sourceID, Target: target,
 		Role: role, ReturnPosition: position, Raw: raw,
-		Evidence:       basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: "go_types", Language: basetypes.LanguageGo},
+		Evidence:       basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: basetypes.TypeEvidenceSourceGoTypes, Language: basetypes.LanguageGo},
 		Classification: basetypes.TargetClassification{State: basetypes.ResolutionResolved},
 	}
 }

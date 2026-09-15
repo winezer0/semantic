@@ -1,5 +1,11 @@
 # Implementation Notes
 
+## 2026-09-15 Type candidate capacity diagnostics
+
+- Candidate admission persists one shared capacity fact per provider, role, and return slot after deterministic bounded admission.
+- Diagnostics report the complete input count, retained count, and overflow state without presenting the retained eight candidates as a complete set.
+- Go compiler candidates use the shared `go_types` evidence source constant.
+
 ## 2026-09-05 Edge occurrence compatibility
 
 - Semantic edge mutation continues to copy complete edge values and uses the shared `EdgeKey`, preserving `SourceCol` during replacement and reindexing.

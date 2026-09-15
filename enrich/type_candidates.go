@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -9,6 +10,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/modelutils/edgevalidation"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 // ErrTypeCandidateLimit reports that one provider slot reached its persisted candidate bound.
@@ -20,6 +22,7 @@ type TypeCandidateBatchResult struct {
 	Added    int
 	Existing int
 	Rejected int
+	Capacity []basetypes.TypeCandidateCapacityFact
 }
 
 type providerSlotState struct {
@@ -30,7 +33,18 @@ type providerSlotState struct {
 
 // AddTypeCandidates validates, sorts, deduplicates, and persists one provider candidate batch.
 func AddTypeCandidates(ctx context.Context, g memstore.ContextStore, candidates []basetypes.TypeCandidate, provider, origin string) (TypeCandidateBatchResult, error) {
+	if g == nil {
+		return TypeCandidateBatchResult{}, fmt.Errorf("type candidate store is nil")
+	}
+	if provider == "" || origin == "" {
+		return TypeCandidateBatchResult{}, fmt.Errorf("type candidate requires provider and origin")
+	}
 	ordered := append([]basetypes.TypeCandidate(nil), candidates...)
+	for _, candidate := range ordered {
+		if err := basetypes.ValidateTypeCandidate(candidate); err != nil {
+			return TypeCandidateBatchResult{}, err
+		}
+	}
 	sort.SliceStable(ordered, func(i, j int) bool {
 		leftSlot, rightSlot := candidateSlotKey(ordered[i]), candidateSlotKey(ordered[j])
 		if leftSlot != rightSlot {
@@ -42,6 +56,10 @@ func AddTypeCandidates(ctx context.Context, g memstore.ContextStore, candidates 
 		}
 		return candidateStableKey(ordered[i]) < candidateStableKey(ordered[j])
 	})
+	capacityInputs, err := collectCapacityInputs(ctx, g, ordered, provider)
+	if err != nil {
+		return TypeCandidateBatchResult{}, err
+	}
 	result := TypeCandidateBatchResult{Edges: make([]*basetypes.Edge, 0, len(ordered))}
 	seen := make(map[string]struct{}, len(ordered))
 	perSlot := make(map[string]int)
@@ -73,7 +91,130 @@ func AddTypeCandidates(ctx context.Context, g memstore.ContextStore, candidates 
 			result.Existing++
 		}
 	}
+	for _, input := range capacityInputs {
+		fact, err := persistTypeCandidateCapacity(ctx, g, input.candidate, provider, input.originalCount)
+		if err != nil {
+			return TypeCandidateBatchResult{}, err
+		}
+		result.Capacity = append(result.Capacity, fact)
+	}
 	return result, nil
+}
+
+type capacityInput struct {
+	candidate     basetypes.TypeCandidate
+	originalCount int
+}
+
+func collectCapacityInputs(ctx context.Context, g memstore.ContextStore, candidates []basetypes.TypeCandidate, provider string) ([]capacityInput, error) {
+	grouped := make(map[string][]basetypes.TypeCandidate)
+	for _, candidate := range candidates {
+		grouped[candidateSlotKey(candidate)] = append(grouped[candidateSlotKey(candidate)], candidate)
+	}
+	keys := make([]string, 0, len(grouped))
+	for key := range grouped {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	result := make([]capacityInput, 0, len(keys))
+	for _, key := range keys {
+		items := grouped[key]
+		if len(items) == 0 {
+			continue
+		}
+		existing, err := providerSlotIdentities(ctx, g, items[0], provider)
+		if err != nil {
+			return nil, err
+		}
+		proposed := make(map[string]struct{})
+		for _, candidate := range items {
+			proposed[candidateLogicalKey(candidate)] = struct{}{}
+		}
+		original := len(existing)
+		for identity := range proposed {
+			if _, ok := existing[identity]; !ok {
+				original++
+			}
+		}
+		result = append(result, capacityInput{candidate: items[0], originalCount: original})
+	}
+	return result, nil
+}
+
+func providerSlotIdentities(ctx context.Context, g memstore.ContextStore, candidate basetypes.TypeCandidate, provider string) (map[string]struct{}, error) {
+	edges, err := g.GetOutEdgesContext(ctx, candidate.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	want := basetypes.EdgeRelationIdentity(typeCandidateEdge(candidate, provider, "capacity"))
+	result := make(map[string]struct{})
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeTypeCandidate || basetypes.EdgeRelationIdentity(edge) != want || !edgeHasSemanticProvider(edge, provider) {
+			continue
+		}
+		result[fmt.Sprintf("%s\x00%s\x00%s\x00%d", edge.From, edge.To, candidate.Role, candidate.ReturnPosition)] = struct{}{}
+	}
+	return result, nil
+}
+
+func persistTypeCandidateCapacity(ctx context.Context, g memstore.ContextStore, candidate basetypes.TypeCandidate, provider string, originalCount int) (basetypes.TypeCandidateCapacityFact, error) {
+	state, err := inspectProviderSlot(ctx, g, typeCandidateEdge(candidate, provider, "capacity"), provider)
+	if err != nil {
+		return basetypes.TypeCandidateCapacityFact{}, err
+	}
+	fact := basetypes.TypeCandidateCapacityFact{Provider: provider, Role: candidate.Role, ReturnPosition: candidate.ReturnPosition, OriginalCount: originalCount, RetainedCount: state.count, Overflowed: originalCount > state.count}
+	if err := basetypes.ValidateTypeCandidateCapacityFact(fact); err != nil {
+		return basetypes.TypeCandidateCapacityFact{}, err
+	}
+	node, err := g.GetNodeContext(ctx, candidate.SourceID)
+	if err != nil || node == nil {
+		return basetypes.TypeCandidateCapacityFact{}, err
+	}
+	cloned := *node
+	cloned.Meta = graphcopy.CloneMeta(node.Meta)
+	if cloned.Meta == nil {
+		cloned.Meta = make(map[string]any)
+	}
+	facts, err := decodeCapacityFacts(cloned.Meta[basetypes.MetaTypeCandidateCapacity])
+	if err != nil {
+		return basetypes.TypeCandidateCapacityFact{}, err
+	}
+	replaced := false
+	for index := range facts {
+		if facts[index].Provider == provider && facts[index].Role == candidate.Role && facts[index].ReturnPosition == candidate.ReturnPosition {
+			facts[index] = fact
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		facts = append(facts, fact)
+	}
+	cloned.Meta[basetypes.MetaTypeCandidateCapacity] = facts
+	if err := g.AddNodeContext(ctx, &cloned); err != nil {
+		return basetypes.TypeCandidateCapacityFact{}, err
+	}
+	return fact, nil
+}
+
+func decodeCapacityFacts(raw any) ([]basetypes.TypeCandidateCapacityFact, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	data, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var facts []basetypes.TypeCandidateCapacityFact
+	if err := json.Unmarshal(data, &facts); err != nil {
+		return nil, err
+	}
+	for _, fact := range facts {
+		if err := basetypes.ValidateTypeCandidateCapacityFact(fact); err != nil {
+			return nil, err
+		}
+	}
+	return facts, nil
 }
 
 // AddTypeCandidate persists one structured semantic type candidate idempotently.
