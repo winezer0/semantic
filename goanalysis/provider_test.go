@@ -234,10 +234,10 @@ func Make() *Widget {
 	require.NotNil(t, counter)
 	require.NotNil(t, widget)
 	require.NotNil(t, make_)
-	assert.Equal(t, basetypes.EdgeCalls, inferEdgeKindFromObj(make_))
-	assert.Equal(t, basetypes.EdgeReferences, inferEdgeKindFromObj(widget))
-	assert.Equal(t, basetypes.EdgeReads, inferEdgeKindFromObj(counter))
-	assert.Equal(t, basetypes.EdgeReads, inferEdgeKindFromObj(pi))
+	assert.Equal(t, basetypes.EdgeCalls, primaryEdgeKindForObject(make_))
+	assert.Equal(t, basetypes.EdgeReferences, primaryEdgeKindForObject(widget))
+	assert.Equal(t, basetypes.EdgeReads, primaryEdgeKindForObject(counter))
+	assert.Equal(t, basetypes.EdgeReads, primaryEdgeKindForObject(pi))
 }
 func TestGoAnalysis_LoadPackages_Smoke(t *testing.T) {
 	t.Parallel()

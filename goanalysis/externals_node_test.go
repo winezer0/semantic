@@ -1,10 +1,16 @@
 package goanalysis
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestExternals_GoModuleNodeID(t *testing.T) {
@@ -66,4 +72,35 @@ func TestExternals_IsMajorVersion(t *testing.T) {
 	for _, k := range keys {
 		assert.Equal(t, cases[k], isMajorVersion(k), "input=%q", k)
 	}
+}
+
+func TestExternalSymbolForSelectedFieldPreservesReceiver(t *testing.T) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "field.go", `package sample
+type Payload struct { Body string }
+type Request struct { Payload }
+func read(request *Request) string { return request.Body }
+`, 0)
+	require.NoError(t, err)
+	info := &types.Info{
+		Uses:       make(map[*ast.Ident]types.Object),
+		Selections: make(map[*ast.SelectorExpr]*types.Selection),
+	}
+	_, err = (&types.Config{}).Check("example.com/sample", fset, []*ast.File{file}, info)
+	require.NoError(t, err)
+	cache := make(map[*types.Package]map[types.Object]fieldOwner)
+
+	for ident, object := range info.Uses {
+		if ident.Name != "Body" {
+			continue
+		}
+		symbol := externalSymbolForUse(object, selectedUses(info)[ident], cache)
+		require.Equal(t, basetypes.KindField, symbol.kind)
+		require.Equal(t, "example.com/sample", symbol.importPath)
+		require.Equal(t, "Payload", symbol.receiverType)
+		require.Equal(t, "Request", symbol.callReceiverType)
+		require.Len(t, cache, 1)
+		return
+	}
+	t.Fatal("selected field use was not type checked")
 }

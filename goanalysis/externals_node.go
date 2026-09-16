@@ -2,29 +2,91 @@ package goanalysis
 
 import (
 	"fmt"
+	"go/ast"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
 )
 
+type externalSymbol struct {
+	object           types.Object
+	kind             basetypes.NodeKind
+	importPath       string
+	receiverType     string
+	callReceiverType string
+}
+
+// externalSymbolForUse preserves receiver identity for selected external fields.
+func externalSymbolForUse(object types.Object, selection *types.Selection, cache map[*types.Package]map[types.Object]fieldOwner) externalSymbol {
+	symbol := externalSymbol{object: object, kind: externalNodeKind(object), importPath: objectImportPath(object)}
+	if selection == nil {
+		return symbol
+	}
+	callImportPath, callReceiverType := selectedReceiverIdentity(selection.Recv())
+	symbol.callReceiverType = callReceiverType
+	if _, field := object.(*types.Var); field {
+		symbol.kind = basetypes.KindField
+		owner := declaringFieldReceiver(object, cache)
+		symbol.importPath, symbol.receiverType = owner.importPath, owner.receiverType
+		if symbol.receiverType == "" {
+			symbol.importPath = callImportPath
+			symbol.receiverType = callReceiverType
+		}
+	}
+	return symbol
+}
+
+// selectedUses indexes type-checker selections by the selected identifier.
+func selectedUses(info *types.Info) map[*ast.Ident]*types.Selection {
+	if info == nil || len(info.Selections) == 0 {
+		return nil
+	}
+	result := make(map[*ast.Ident]*types.Selection, len(info.Selections))
+	for expression, selection := range info.Selections {
+		if expression != nil && expression.Sel != nil && selection != nil {
+			result[expression.Sel] = selection
+		}
+	}
+	return result
+}
+
+// selectedReceiverIdentity returns the declaring package and selected receiver name.
+func selectedReceiverIdentity(value types.Type) (string, string) {
+	for {
+		pointer, ok := value.(*types.Pointer)
+		if !ok {
+			break
+		}
+		value = pointer.Elem()
+	}
+	named, ok := value.(*types.Named)
+	if !ok || named.Obj() == nil {
+		return "", ""
+	}
+	packagePath := ""
+	if named.Obj().Pkg() != nil {
+		packagePath = named.Obj().Pkg().Path()
+	}
+	return packagePath, named.Obj().Name()
+}
+
 // externalNodeID generates a canonical graph node ID via ToNode for an external symbol.
-// pkg is accepted for future use; the ID is derived solely from the object's properties.
-func externalNodeID(importPath string, obj types.Object, _ *packages.Package) string {
-	if obj == nil || importPath == "" {
+func externalNodeID(symbol externalSymbol, _ *packages.Package) string {
+	if symbol.object == nil || symbol.importPath == "" {
 		return ""
 	}
-	kind := externalNodeKind(obj)
 
 	tn := basetypes.ToNode{
-		NodeKind:   kind,
-		Name:       obj.Name(),
-		PkgName:    importPath,
+		NodeKind:   symbol.kind,
+		Name:       symbol.object.Name(),
+		PkgName:    symbol.importPath,
+		TypeName:   symbol.receiverType,
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
 	}
-	if kind == basetypes.KindMethod {
-		if sig, ok := obj.Type().(*types.Signature); ok && sig.Recv() != nil {
+	if symbol.kind == basetypes.KindMethod && tn.TypeName == "" {
+		if sig, ok := symbol.object.Type().(*types.Signature); ok && sig.Recv() != nil {
 			tn.TypeName = receiverTypeName(sig.Recv().Type())
 		}
 	}
@@ -32,14 +94,8 @@ func externalNodeID(importPath string, obj types.Object, _ *packages.Package) st
 }
 
 // externalNodeKind maps a types.Object to a basetypes.NodeKind.
-// Distinction rules:
-//   - TypeName pointing to types.Interface → KindInterface
-//   - TypeName pointing to other types → KindType
-//   - Func with receiver → KindMethod
-//   - Func without receiver → KindFunction
-//   - Var → KindVariable
-//   - Const → KindConstant
-//   - Others (including local/universe scope) → empty string
+// It distinguishes interfaces, types, methods, functions, variables, and constants;
+// unsupported objects, including local or universe-scope objects, return an empty kind.
 func externalNodeKind(obj types.Object) basetypes.NodeKind {
 	if obj == nil {
 		return ""
@@ -81,7 +137,8 @@ func externalFilePath(importPath string) string {
 // buildExternalNode creates an external symbol node populated with types.Object metadata.
 // The node Meta contains full external symbol traceability info: source, package path, module kind, signature, etc.
 // These Meta fields are relied upon by the enrich pipeline and test assertions and must not be removed arbitrarily.
-func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, moduleID string, pkg *packages.Package, obj types.Object, provider string) *basetypes.Node {
+func buildExternalNode(nodeID, moduleID string, pkg *packages.Package, symbol externalSymbol, provider string) *basetypes.Node {
+	obj, kind, importPath := symbol.object, symbol.kind, symbol.importPath
 	meta := map[string]any{
 		"module_kind":                classifyPackage(pkg),
 		"import_path":                importPath,
@@ -93,9 +150,9 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 	}
 
 	// Receiver type information for method bindings
-	typeName := ""
+	typeName := symbol.receiverType
 	sig, isFunc := obj.Type().(*types.Signature)
-	if isFunc && sig.Recv() != nil {
+	if typeName == "" && isFunc && sig.Recv() != nil {
 		recvName := receiverTypeName(sig.Recv().Type())
 		if recvName != "" {
 			typeName = recvName
@@ -103,7 +160,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		}
 	}
 
-	return &basetypes.Node{
+	node := &basetypes.Node{
 		ID:                nodeID,
 		Kind:              kind,
 		Name:              obj.Name(),
@@ -116,6 +173,13 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		DeclarationOrigin: basetypes.DeclarationSynthetic,
 		Meta:              meta,
 	}
+	if packageModuleClass(pkg) == basetypes.ModuleStandardLibrary {
+		node.SystemLayer = basetypes.SystemLayerStdlib
+	}
+	if importPath == "builtin" {
+		node.SystemLayer = basetypes.SystemLayerBuiltin
+	}
+	return node
 }
 
 // packageModuleClass returns the structured module class of a Go package.

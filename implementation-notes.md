@@ -76,3 +76,18 @@
 - Supported universe methods such as `error.Error` are materialized under the virtual Go `builtin` package; ordinary builtins such as `len` remain unmaterialized.
 - Go Analysis test loading follows the indexer's include-tests policy. Synthetic test-package imports without repository file paths are excluded from persisted import bindings.
 - Semantic confirmation clears provisional candidate collections while retaining semantic source and confirmed-target evidence.
+
+## 2026-09-16 External selection identity
+
+- Go Analysis indexes selector expressions once per package and preserves the selected receiver identity for external fields, avoiding package-level field nodes and quadratic selection scans.
+- External symbol reuse remains structural: package, kind, receiver, and symbol must match. Compiler-confirmed promoted methods may refine a Fast Resolver receiver to the declaring interface.
+- Parser-stub attribution uses source column, then source line, as bounded fallback tiers. Every tier must identify exactly one edge; ambiguous call sites remain untouched.
+- Field declaration ownership is indexed once per `types.Package` for each enrichment run. Missing external package metadata is reported through the existing enrichment diagnostics.
+- Strict call-site matching is implemented by the shared `enrich.ClaimBestStubCandidate` boundary. Its default scored behavior remains unchanged for LSP/SCIP; Go Analysis opts into exact-site and canonical-named-stub constraints.
+- Compiler-proven interface method declarations bypass concrete-dispatch suppression, allowing embedded-interface calls such as `io.ReadCloser.Close` to refine to the actual `io.Closer.Close` declaration.
+
+## 2026-09-16 Semantic claim diagnostics
+
+- Exact-site claims expose stable failure codes without changing the existing resolution state or Origin model. Codes cover missing positions, ambiguous sites, receiver/owner/module conflicts, and symbol mismatches.
+- Go Analysis publishes structured diagnostic counts for claim failures, missing source columns, and unavailable package metadata while retaining existing human-readable diagnostics.
+- Provider duration remains the wall-clock performance contract through `EnrichResult.DurationMs`; no per-edge timer or persistent work queue was introduced.

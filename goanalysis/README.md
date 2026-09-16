@@ -110,9 +110,9 @@ types.Object (外部符号)
     │     ├─ 标准库 → ext::go:stdlib::<name> + EdgeDependsOnModule → stdlib 模块节点
     │     └─ 第三方 → ext::go:<importPath>::<name> + EdgeDependsOnModule → 第三方模块节点
     │
-    ├─ claimAndUpgradeStub() → 认领并升级旧 Stub 占位边
-    │     ├─ 精确匹配：std::fmt::Println → ext::go:fmt::Println
-    │     └─ 模糊匹配：行号 + 名称匹配（UNRS::*.Write → ext::go:os::File.Write）
+    ├─ claimAndUpgradeStub() → 通过公共 ClaimBestStubCandidate 认领并升级旧 Stub 占位边
+    │     ├─ 优先匹配精确文件、行号和列号
+    │     └─ 缺少列号时仅在同一行唯一时认领
     │
     └─ 新增/确认边写入图存储
 ```
@@ -126,11 +126,11 @@ types.Object (外部符号)
 | `provider.go` | Provider 定义、工厂方法、`LookupTypeAtLine` AST 类型推导 |
 | `provider_default.go` | 默认配置 + `NewProviderFromConfig` 工厂 |
 | `provider_enrich.go` | Enrich 主流水线编排（4 Phase）、`loadPackages`、元数据增强 |
-| `provider_enrich_helpers.go` | 辅助工具：`findContainingFunc`、`inferEdgeKindFromObj` 边类型推断 |
+| `provider_enrich_helpers.go` | 辅助工具：`findContainingFunc`、`primaryEdgeKindForObject` 边类型推断 |
 | `provider_implements.go` | `enrichImplements` + `addMissingImplements` 接口实现检测 |
 | `externals.go` | `externalsAttribution` 外部符号管理（创建/缓存/统计） |
 | `externals_node.go` | 外部符号节点 ID 生成、节点类型推断、虚拟文件路径 |
-| `externals_stub.go` | 旧 Stub 占位边认领与升级（精确/模糊两轮匹配） |
+| `externals_stub.go` | 将 Go 对象、import 和 receiver 事实映射为公共 Stub 认领请求 |
 
 ---
 

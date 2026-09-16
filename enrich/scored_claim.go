@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -11,35 +12,130 @@ import (
 
 // ClaimSpec describes a reusable stub claim request.
 type ClaimSpec struct {
-	FromID            string
-	Kind              basetypes.EdgeKind
-	NewTargetID       string
-	Line              int
-	ExpectedKinds     []basetypes.NodeKind
-	OwnerHints        []string
-	ModuleHints       []string
-	TargetModuleClass basetypes.ModuleClass
+	FromID             string
+	Kind               basetypes.EdgeKind
+	NewTargetID        string
+	SourceFile         string
+	Line               int
+	Column             *int
+	ExactSite          bool
+	CanonicalNamedStub bool
+	ExpectedKinds      []basetypes.NodeKind
+	OwnerHints         []string
+	ReceiverType       string
+	ModuleHints        []string
+	TargetModuleClass  basetypes.ModuleClass
+}
+
+// ClaimFailure identifies why a semantic claim did not replace a stub.
+type ClaimFailure string
+
+const (
+	ClaimFailureNone             ClaimFailure = ""
+	ClaimFailureInvalidRequest   ClaimFailure = "invalid_request"
+	ClaimFailureMissingLine      ClaimFailure = "missing_line"
+	ClaimFailureNoSiteCandidate  ClaimFailure = "no_site_candidate"
+	ClaimFailureAmbiguousSite    ClaimFailure = "ambiguous_site"
+	ClaimFailureReceiverConflict ClaimFailure = "receiver_conflict"
+	ClaimFailureOwnerConflict    ClaimFailure = "owner_conflict"
+	ClaimFailureModuleConflict   ClaimFailure = "module_conflict"
+	ClaimFailureSymbolConflict   ClaimFailure = "symbol_conflict"
+)
+
+// ClaimOutcome reports a claimed edge or the stable reason it was retained.
+type ClaimOutcome struct {
+	Edge    *basetypes.Edge
+	Failure ClaimFailure
 }
 
 // ClaimBestStubCandidate atomically replaces and confirms the unique highest-scoring stub candidate.
 func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec ClaimSpec, provider, origin string) (*basetypes.Edge, error) {
+	outcome, err := ClaimBestStubCandidateDetailed(ctx, g, spec, provider, origin)
+	return outcome.Edge, err
+}
+
+// ClaimBestStubCandidateDetailed claims a stub and reports a stable rejection reason.
+func ClaimBestStubCandidateDetailed(ctx context.Context, g memstore.ContextStore, spec ClaimSpec, provider, origin string) (ClaimOutcome, error) {
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
-		return nil, nil
+		return ClaimOutcome{Failure: ClaimFailureInvalidRequest}, nil
 	}
 	targetInfo := pathmatch.NodeInfoFromID(spec.NewTargetID, spec.TargetModuleClass)
 	wantName := targetInfo.Name
 	if wantName == "" {
-		return nil, nil
+		return ClaimOutcome{Failure: ClaimFailureInvalidRequest}, nil
 	}
+	edges, err := memstore.ReadOutEdgesStrict(ctx, g, spec.FromID)
+	if err != nil {
+		return ClaimOutcome{}, err
+	}
+	if spec.ExactSite {
+		return claimExactSiteCandidateDetailed(ctx, g, edges, spec, provider, origin, targetInfo)
+	}
+	edge, err := claimScoredCandidate(ctx, g, edges, spec, provider, origin, targetInfo)
+	if err != nil || edge != nil {
+		return ClaimOutcome{Edge: edge}, err
+	}
+	return ClaimOutcome{Failure: ClaimFailureSymbolConflict}, nil
+}
+
+func claimExactSiteCandidateDetailed(ctx context.Context, g memstore.ContextStore, edges []*basetypes.Edge, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (ClaimOutcome, error) {
+	if spec.Line <= 0 {
+		return ClaimOutcome{Failure: ClaimFailureMissingLine}, nil
+	}
+	if spec.Column != nil {
+		best, matched, ambiguous := bestExactSiteCandidate(edges, spec, targetInfo, true)
+		if matched && ambiguous {
+			return ClaimOutcome{Failure: ClaimFailureAmbiguousSite}, nil
+		}
+		if matched {
+			edge, err := ReplaceAndConfirmEdge(ctx, g, best, spec.NewTargetID, provider, origin)
+			return ClaimOutcome{Edge: edge}, err
+		}
+	}
+	best, matched, ambiguous := bestExactSiteCandidate(edges, spec, targetInfo, false)
+	if matched && ambiguous {
+		return ClaimOutcome{Failure: ClaimFailureAmbiguousSite}, nil
+	}
+	if matched {
+		edge, err := ReplaceAndConfirmEdge(ctx, g, best, spec.NewTargetID, provider, origin)
+		return ClaimOutcome{Edge: edge}, err
+	}
+	return ClaimOutcome{Failure: exactClaimFailure(edges, spec, targetInfo)}, nil
+}
+
+func exactClaimFailure(edges []*basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) ClaimFailure {
+	failure := ClaimFailureNoSiteCandidate
+	for _, edge := range edges {
+		if !exactSiteCompatible(edge, spec, false) || edge.Kind != spec.Kind || !claimStubTarget(edge, spec) {
+			continue
+		}
+		failure = ClaimFailureSymbolConflict
+		info := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+		if info.Owner != "" && len(spec.OwnerHints) > 0 && !matchesAnyHint(info.Owner, spec.OwnerHints) {
+			failure = ClaimFailureOwnerConflict
+			continue
+		}
+		if info.Module != "" && len(spec.ModuleHints) > 0 && !matchesAnyHint(info.Module, spec.ModuleHints) {
+			failure = ClaimFailureModuleConflict
+			continue
+		}
+		receiver, _ := edge.Meta[basetypes.MetaReceiverType].(string)
+		if receiver != "" && spec.ReceiverType != "" && receiver != spec.ReceiverType {
+			return ClaimFailureReceiverConflict
+		}
+		if _, ok := scoreClaimCandidate(edge, spec, targetInfo); ok {
+			return ClaimFailureNone
+		}
+	}
+	return failure
+}
+
+func claimScoredCandidate(ctx context.Context, g memstore.ContextStore, edges []*basetypes.Edge, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (*basetypes.Edge, error) {
 	var best *basetypes.Edge
 	bestScore := -1
 	ambiguous := false
-	edges, err := memstore.ReadOutEdgesStrict(ctx, g, spec.FromID)
-	if err != nil {
-		return nil, err
-	}
 	for _, edge := range edges {
-		if edge == nil || edge.Kind != spec.Kind || !isStubTarget(edge) {
+		if edge == nil || edge.Kind != spec.Kind || !claimStubTarget(edge, spec) {
 			continue
 		}
 		score, ok := scoreClaimCandidate(edge, spec, targetInfo)
@@ -60,6 +156,60 @@ func ClaimBestStubCandidate(ctx context.Context, g memstore.ContextStore, spec C
 		return nil, nil
 	}
 	return ReplaceAndConfirmEdge(ctx, g, best, spec.NewTargetID, provider, origin)
+}
+
+func bestExactSiteCandidate(edges []*basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo, requireColumn bool) (*basetypes.Edge, bool, bool) {
+	var best *basetypes.Edge
+	bestScore := -1
+	ambiguous := false
+	matched := false
+	for _, edge := range edges {
+		if !exactSiteCompatible(edge, spec, requireColumn) || edge.Kind != spec.Kind || !claimStubTarget(edge, spec) {
+			continue
+		}
+		if !exactClaimHintsCompatible(edge, spec) {
+			continue
+		}
+		score, ok := scoreClaimCandidate(edge, spec, targetInfo)
+		if !ok {
+			continue
+		}
+		matched = true
+		if score > bestScore {
+			best, bestScore, ambiguous = edge, score, false
+		} else if score == bestScore {
+			ambiguous = true
+		}
+	}
+	return best, matched, ambiguous
+}
+
+func exactClaimHintsCompatible(edge *basetypes.Edge, spec ClaimSpec) bool {
+	info := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+	if info.Owner != "" && len(spec.OwnerHints) > 0 && !matchesAnyHint(info.Owner, spec.OwnerHints) {
+		return false
+	}
+	if info.Module != "" && len(spec.ModuleHints) > 0 && !matchesAnyHint(info.Module, spec.ModuleHints) {
+		return false
+	}
+	receiver, _ := edge.Meta[basetypes.MetaReceiverType].(string)
+	return receiver == "" || spec.ReceiverType == "" || receiver == spec.ReceiverType
+}
+
+func exactSiteCompatible(edge *basetypes.Edge, spec ClaimSpec, requireColumn bool) bool {
+	if edge == nil || edge.Line != spec.Line {
+		return false
+	}
+	if spec.SourceFile != "" && edge.SourceFile != "" && !sameClaimFile(spec.SourceFile, edge.SourceFile) {
+		return false
+	}
+	return !requireColumn || spec.Column != nil && edge.SourceCol == *spec.Column
+}
+
+func sameClaimFile(left, right string) bool {
+	left = filepath.ToSlash(filepath.Clean(left))
+	right = filepath.ToSlash(filepath.Clean(right))
+	return left == right || strings.TrimPrefix(left, "./") == strings.TrimPrefix(right, "./")
 }
 
 func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) (int, bool) {
@@ -135,4 +285,11 @@ func isStubTarget(edge *basetypes.Edge) bool {
 		return true
 	}
 	return basetypes.IsExternalEdge(edge)
+}
+
+func claimStubTarget(edge *basetypes.Edge, spec ClaimSpec) bool {
+	if !isStubTarget(edge) || !spec.CanonicalNamedStub || basetypes.IsExternalEdge(edge) {
+		return isStubTarget(edge)
+	}
+	return pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass).Name != ""
 }

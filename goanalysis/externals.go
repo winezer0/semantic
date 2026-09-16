@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/pathmatch"
 	"golang.org/x/tools/go/packages"
 )
@@ -29,7 +30,8 @@ type externalsAttribution struct {
 	g            memstore.ContextStore
 	pkgByPath    map[string]*packages.Package
 	moduleByPath map[string]string
-	extByObj     map[types.Object]string
+	extByObj     map[externalSymbolKey]string
+	fieldOwners  map[*types.Package]map[types.Object]fieldOwner
 	provider     string
 
 	repoPrefix     string
@@ -40,6 +42,8 @@ type externalsAttribution struct {
 	stdlibCreated  bool
 	stdlibNodeID   string
 	missingPkgInfo int
+	missingColumns int
+	claimFailures  map[enrich.ClaimFailure]int
 }
 
 // newExternalsAttribution builds an external symbol management object from loaded root packages.
@@ -63,14 +67,21 @@ func newExternalsAttribution(ctx context.Context, g memstore.ContextStore, roots
 		visit(r)
 	}
 	return &externalsAttribution{
-		ctx:          ctx,
-		g:            g,
-		pkgByPath:    pkgByPath,
-		moduleByPath: make(map[string]string),
-		extByObj:     make(map[types.Object]string),
-		provider:     provider,
-		repoPrefix:   repoPrefix,
+		ctx:           ctx,
+		g:             g,
+		pkgByPath:     pkgByPath,
+		moduleByPath:  make(map[string]string),
+		extByObj:      make(map[externalSymbolKey]string),
+		fieldOwners:   make(map[*types.Package]map[types.Object]fieldOwner),
+		provider:      provider,
+		repoPrefix:    repoPrefix,
+		claimFailures: make(map[enrich.ClaimFailure]int),
 	}
+}
+
+// symbolForUse builds external symbol identity using cached field ownership.
+func (e *externalsAttribution) symbolForUse(object types.Object, selection *types.Selection) externalSymbol {
+	return externalSymbolForUse(object, selection, e.fieldOwners)
 }
 
 // resolveSymbol returns the graph node ID for an external symbol, creating the node and its owning module node on first encounter.
@@ -78,15 +89,24 @@ func newExternalsAttribution(ctx context.Context, g memstore.ContextStore, roots
 // on a predeclared named interface are materialized under the virtual builtin package.
 //
 // Each external symbol gets an EdgeDependsOnModule edge pointing to its owning module node after creation.
-func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
+type externalSymbolKey struct {
+	object       types.Object
+	kind         basetypes.NodeKind
+	importPath   string
+	receiverType string
+}
+
+func (e *externalsAttribution) resolveSymbol(symbol externalSymbol) (string, error) {
+	obj := symbol.object
 	if obj == nil {
 		return "", nil
 	}
-	if id, ok := e.extByObj[obj]; ok {
+	key := externalSymbolKey{object: obj, kind: symbol.kind, importPath: symbol.importPath, receiverType: symbol.receiverType}
+	if id, ok := e.extByObj[key]; ok {
 		return id, nil
 	}
 
-	importPath := objectImportPath(obj)
+	importPath := symbol.importPath
 	if importPath == "" {
 		return "", nil
 	}
@@ -107,19 +127,19 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 		return "", nil
 	}
 
-	kind := externalNodeKind(obj)
+	kind := symbol.kind
 	if kind == "" {
 		return "", nil
 	}
 
-	nodeID := externalNodeID(importPath, obj, pkg)
+	nodeID := externalNodeID(symbol, pkg)
 	if nodeID == "" {
 		return "", nil
 	}
-	if existing, err := e.findExistingExternalNode(importPath, obj); err != nil {
+	if existing, err := e.findExistingExternalNode(symbol); err != nil {
 		return "", fmt.Errorf("find existing external node: %w", err)
 	} else if existing != "" {
-		e.extByObj[obj] = existing
+		e.extByObj[key] = existing
 		if err := e.ensureModuleEdge(existing, importPath, pkg, moduleID); err != nil {
 			return "", fmt.Errorf("ensure module edge: %w", err)
 		}
@@ -131,7 +151,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 		return "", fmt.Errorf("read external node %q: %w", nodeID, err)
 	}
 	if existing == nil {
-		externalNode := buildExternalNode(nodeID, kind, importPath, moduleID, pkg, obj, e.provider)
+		externalNode := buildExternalNode(nodeID, moduleID, pkg, symbol, e.provider)
 		if err := e.g.AddNodeContext(e.ctx, externalNode); err != nil {
 			return "", fmt.Errorf("add external node: %w", err)
 		}
@@ -157,7 +177,7 @@ func (e *externalsAttribution) resolveSymbol(obj types.Object) (string, error) {
 		e.edgesAdded++
 		e.modulesLinked++
 	}
-	e.extByObj[obj] = nodeID
+	e.extByObj[key] = nodeID
 	return nodeID, nil
 }
 
@@ -179,8 +199,8 @@ func objectImportPath(obj types.Object) string {
 // findExistingExternalNode reuses a parser/resolver-created external node in the
 // active repository scope. Without this lookup, semantic enrichment creates an
 // unscoped duplicate and rewrites edges away from the node used by the indexer.
-func (e *externalsAttribution) findExistingExternalNode(importPath string, obj types.Object) (string, error) {
-	kind := externalNodeKind(obj)
+func (e *externalsAttribution) findExistingExternalNode(symbol externalSymbol) (string, error) {
+	obj, kind, importPath := symbol.object, symbol.kind, symbol.importPath
 	if kind == "" || obj == nil {
 		return "", nil
 	}
@@ -198,7 +218,7 @@ func (e *externalsAttribution) findExistingExternalNode(importPath string, obj t
 			return "", fmt.Errorf("find external nodes: %w", err)
 		}
 	}
-	wantType := ""
+	wantType := symbol.receiverType
 	if kind == basetypes.KindMethod {
 		if sig, ok := obj.Type().(*types.Signature); ok && sig.Recv() != nil {
 			wantType = receiverTypeName(sig.Recv().Type())

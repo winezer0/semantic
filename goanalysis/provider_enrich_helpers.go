@@ -50,8 +50,8 @@ func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot st
 	return best, nil
 }
 
-// inferEdgeKindFromObj infers the edge kind from a go/types object type.
-func inferEdgeKindFromObj(obj types.Object) basetypes.EdgeKind {
+// primaryEdgeKindForObject returns the relation used when adding a semantic edge.
+func primaryEdgeKindForObject(obj types.Object) basetypes.EdgeKind {
 	switch obj.(type) {
 	case *types.Func:
 		return basetypes.EdgeCalls
@@ -102,7 +102,7 @@ func claimResolvedObjectStub(ctx context.Context, g memstore.ContextStore, req o
 	if owner := externalReceiverType(req.object); owner != "" {
 		ownerHints = append(ownerHints, owner)
 	}
-	for _, kind := range edgeKindsForObject(req.object) {
+	for _, kind := range claimableEdgeKindsForObject(req.object) {
 		claimed, err := enrich.ClaimBestStubCandidate(ctx, g, enrich.ClaimSpec{
 			FromID: req.callerID, Kind: kind, NewTargetID: req.targetID, Line: req.line,
 			ExpectedKinds: inferExpectedKindsFromObj(req.object), OwnerHints: ownerHints,

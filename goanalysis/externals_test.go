@@ -510,7 +510,9 @@ func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, isStubTarget(&basetypes.Edge{To: tt.target, TargetModuleClass: tt.moduleClass}))
+			edge := &basetypes.Edge{To: tt.target, TargetModuleClass: tt.moduleClass}
+			got := basetypes.IsExternalEdge(edge) || isCanonicalUnresolvedTarget(edge.To)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

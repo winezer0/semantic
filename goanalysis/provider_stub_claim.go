@@ -11,15 +11,16 @@ import (
 )
 
 type referenceStubClaim struct {
-	callerID   string
-	object     types.Object
-	targetID   string
-	sourceFile string
-	line       int
-	provider   string
-	absRoot    string
-	position   token.Position
-	external   bool
+	callerID     string
+	object       types.Object
+	targetID     string
+	receiverType string
+	sourceFile   string
+	line         int
+	provider     string
+	absRoot      string
+	position     token.Position
+	external     bool
 }
 
 // redundantInterfaceDispatch suppresses a concrete call when an interface call owns the site.
@@ -57,6 +58,19 @@ func redundantInterfaceDispatch(ctx context.Context, g memstore.ContextStore, ca
 	return false, nil
 }
 
+// methodReceiverIsInterface reports compiler-proven interface method declarations.
+func methodReceiverIsInterface(object types.Object) bool {
+	function, ok := object.(*types.Func)
+	if !ok || function.Signature() == nil || function.Signature().Recv() == nil {
+		return false
+	}
+	receiver := function.Signature().Recv().Type()
+	if pointer, ok := receiver.(*types.Pointer); ok {
+		receiver = pointer.Elem()
+	}
+	return types.IsInterface(receiver)
+}
+
 // hasInterfaceType reports whether a repository contains a matching interface.
 func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPrefix string) (bool, error) {
 	nodes, err := findNodesByNameInRepo(ctx, g, name, repoPrefix)
@@ -74,7 +88,11 @@ func hasInterfaceType(ctx context.Context, g memstore.ContextStore, name, repoPr
 // claimReferenceStub claims one parser edge using compiler object identity.
 func claimReferenceStub(ctx context.Context, g memstore.ContextStore, externals *externalsAttribution, req referenceStubClaim) (bool, error) {
 	if req.external {
-		upgraded, err := externals.claimAndUpgradeStub(req.callerID, objectImportPath(req.object), req.object, req.targetID, req.sourceFile, req.line)
+		upgraded, err := externals.claimAndUpgradeStub(externalStubClaim{
+			callerID: req.callerID, importPath: objectImportPath(req.object), object: req.object,
+			newTarget: req.targetID, receiverType: req.receiverType, sourceFile: req.sourceFile,
+			line: req.line, column: sourceColumn(req.position),
+		})
 		if err != nil || upgraded != nil {
 			return upgraded != nil, err
 		}

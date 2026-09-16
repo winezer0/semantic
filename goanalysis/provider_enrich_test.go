@@ -33,3 +33,17 @@ func TestAppendTypeCandidateDiagnostics(t *testing.T) {
 		})
 	}
 }
+
+func TestAppendExternalDiagnosticsReportsMissingPackageMetadata(t *testing.T) {
+	result := &semtypes.EnrichResult{}
+	appendExternalDiagnostics(result, &externalsAttribution{missingPkgInfo: 2, missingColumns: 1, claimFailures: map[enrich.ClaimFailure]int{enrich.ClaimFailureAmbiguousSite: 3}})
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0] != "go analysis skipped 2 external symbols because package metadata was unavailable" {
+		t.Fatalf("diagnostics = %#v", result.Diagnostics)
+	}
+	if result.DiagnosticCounts[diagnosticMissingPackageInfo] != 2 {
+		t.Fatalf("diagnostic counts = %#v", result.DiagnosticCounts)
+	}
+	if result.DiagnosticCounts[diagnosticMissingSourceColumn] != 1 || result.DiagnosticCounts[diagnosticClaimFailurePrefix+string(enrich.ClaimFailureAmbiguousSite)] != 3 {
+		t.Fatalf("claim diagnostic counts = %#v", result.DiagnosticCounts)
+	}
+}

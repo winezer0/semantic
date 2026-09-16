@@ -100,14 +100,15 @@ func applyEdgeConfirmation(e *basetypes.Edge, provider string) {
 
 // SemanticEdgeSpec describes one semantic edge write without positional ambiguity.
 type SemanticEdgeSpec struct {
-	From       string
-	To         string
-	Kind       basetypes.EdgeKind
-	SourceFile string
-	Line       int
-	SourceCol  *int
-	Provider   string
-	Origin     string
+	From         string
+	To           string
+	Kind         basetypes.EdgeKind
+	SourceFile   string
+	Line         int
+	SourceCol    *int
+	Provider     string
+	Origin       string
+	ReceiverType string
 }
 
 // SemanticReplacementResult reports the unique rows created or updated by a replacement.
@@ -170,6 +171,9 @@ func newSemanticEdge(ctx context.Context, g memstore.ContextStore, spec Semantic
 	}
 	meta := map[string]any{
 		basetypes.MetaSemanticSource: spec.Provider,
+	}
+	if spec.ReceiverType != "" {
+		meta[basetypes.MetaReceiverType] = spec.ReceiverType
 	}
 	if spec.Kind == basetypes.EdgeReferences {
 		if context := semanticReferenceContext(ctx, g, spec.To); context != "" {

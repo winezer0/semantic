@@ -39,11 +39,13 @@ func TestAddSemanticEdgeWithOrigin(t *testing.T) {
 	e, err := AddSemanticEdge(context.Background(), g, SemanticEdgeSpec{
 		From: fooID, To: barID, Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 10, Provider: "test", Origin: basetypes.OriginLSPResolved,
+		ReceiverType: "Client",
 	})
 	require.NoError(t, err)
 
 	assert.Equal(t, 1.0, basetypes.OriginScore(e.Origin))
 	assert.Equal(t, "test", e.Meta[basetypes.MetaSemanticSource])
+	assert.Equal(t, "Client", e.Meta[basetypes.MetaReceiverType])
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 
 	// Verify it's in the graph.

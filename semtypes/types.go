@@ -12,16 +12,17 @@ type ProviderStatus struct {
 
 // EnrichResult is the statistics result structure for a single semantic enrichment execution, serializable to JSON.
 type EnrichResult struct {
-	Provider         string   `json:"provider"`              // Name of the service performing this enrichment.
-	Language         string   `json:"language"`              // Target language being processed.
-	EdgesConfirmed   int      `json:"edges_confirmed"`       // High-confidence edges confirmed (marked EXTRACTED).
-	EdgesRefuted     int      `json:"edges_refuted"`         // False-positive edges identified and deleted.
-	EdgesAdded       int      `json:"edges_added"`           // New code reference edges added in this scan.
-	NodesEnriched    int      `json:"nodes_enriched"`        // Total nodes enriched with semantic metadata.
-	SymbolsCovered   int      `json:"symbols_covered"`       // Number of symbols successfully resolved.
-	SymbolsTotal     int      `json:"symbols_total"`         // Total symbols awaiting resolution in the file.
-	CoveragePercent  float64  `json:"coverage_percent"`      // Symbol semantic coverage percentage.
-	DurationMs       int64    `json:"duration_ms"`           // Duration of this enrichment execution in milliseconds.
-	SemanticUpgrades int      `json:"semantic_upgrades"`     // Semantic match upgrades (upgrades UNRS stub by name+file, not exact ID match).
-	Diagnostics      []string `json:"diagnostics,omitempty"` // Non-fatal diagnostics reported by the semantic provider.
+	Provider         string         `json:"provider"`                    // Name of the service performing this enrichment.
+	Language         string         `json:"language"`                    // Target language being processed.
+	EdgesConfirmed   int            `json:"edges_confirmed"`             // High-confidence edges confirmed (marked EXTRACTED).
+	EdgesRefuted     int            `json:"edges_refuted"`               // False-positive edges identified and deleted.
+	EdgesAdded       int            `json:"edges_added"`                 // New code reference edges added in this scan.
+	NodesEnriched    int            `json:"nodes_enriched"`              // Total nodes enriched with semantic metadata.
+	SymbolsCovered   int            `json:"symbols_covered"`             // Number of symbols successfully resolved.
+	SymbolsTotal     int            `json:"symbols_total"`               // Total symbols awaiting resolution in the file.
+	CoveragePercent  float64        `json:"coverage_percent"`            // Symbol semantic coverage percentage.
+	DurationMs       int64          `json:"duration_ms"`                 // Duration of this enrichment execution in milliseconds.
+	SemanticUpgrades int            `json:"semantic_upgrades"`           // Semantic match upgrades (upgrades UNRS stub by name+file, not exact ID match).
+	Diagnostics      []string       `json:"diagnostics,omitempty"`       // Non-fatal diagnostics reported by the semantic provider.
+	DiagnosticCounts map[string]int `json:"diagnostic_counts,omitempty"` // Stable diagnostic codes and occurrence counts.
 }

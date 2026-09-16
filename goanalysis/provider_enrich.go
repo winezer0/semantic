@@ -16,6 +16,13 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+const (
+	missingPackageInfoDiagnostic  = "go analysis skipped %d external symbols because package metadata was unavailable"
+	diagnosticMissingPackageInfo  = "missing_package_info"
+	diagnosticMissingSourceColumn = "missing_source_column"
+	diagnosticClaimFailurePrefix  = "stub_claim_"
+)
+
 func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	return p.EnrichRepo(ctx, g, "", repoRoot)
 }
@@ -117,6 +124,7 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	// by the external symbol process, so callers see the full graph delta in one figure.
 	result.EdgesAdded += externals.edgesAdded + externals.edgesUpgraded
 	result.NodesEnriched += externals.nodesAdded
+	appendExternalDiagnostics(result, externals)
 
 	// Phase 3: interface implementation via go/types
 	confirmed, err := p.enrichImplements(ctx, g, pkgs, objToNode)
@@ -139,13 +147,34 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	return result, nil
 }
 
+// appendExternalDiagnostics exposes non-fatal external attribution gaps.
+func appendExternalDiagnostics(result *semtypes.EnrichResult, externals *externalsAttribution) {
+	if result == nil || externals == nil {
+		return
+	}
+	if result.DiagnosticCounts == nil {
+		result.DiagnosticCounts = make(map[string]int)
+	}
+	if externals.missingPkgInfo > 0 {
+		result.Diagnostics = append(result.Diagnostics, fmt.Sprintf(missingPackageInfoDiagnostic, externals.missingPkgInfo))
+		result.DiagnosticCounts[diagnosticMissingPackageInfo] += externals.missingPkgInfo
+	}
+	if externals.missingColumns > 0 {
+		result.DiagnosticCounts[diagnosticMissingSourceColumn] += externals.missingColumns
+	}
+	for reason, count := range externals.claimFailures {
+		if reason != enrich.ClaimFailureNone && count > 0 {
+			result.DiagnosticCounts[diagnosticClaimFailurePrefix+string(reason)] += count
+		}
+	}
+}
+
 // mapDefinitions maps go/types definitions to Gortex nodes
 func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, symMap *symbolmap.SymbolMap, objToNode map[types.Object]string, result *semtypes.EnrichResult) error {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
 		}
-
 		for ident, obj := range pkg.TypesInfo.Defs {
 			if obj == nil || ident.Pos() == token.NoPos {
 				continue
@@ -186,6 +215,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 		if pkg.TypesInfo == nil {
 			continue
 		}
+		selections := selectedUses(pkg.TypesInfo)
 
 		for ident, obj := range pkg.TypesInfo.Uses {
 			if obj == nil || ident.Pos() == token.NoPos {
@@ -210,9 +240,11 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			// Find the target Gortex node (the identifier being used).
 			targetNodeID, ok := objToNode[obj]
 			external := false
+			symbol := externalSymbol{}
 			// If objToNode returns an UNRS ID, treat as unresolved and try external symbol resolution
 			if !ok || isCanonicalUnresolvedTarget(targetNodeID) {
-				targetNodeID, err = externals.resolveSymbol(obj)
+				symbol = externals.symbolForUse(obj, selections[ident])
+				targetNodeID, err = externals.resolveSymbol(symbol)
 				if err != nil {
 					return fmt.Errorf("resolve external symbol: %w", err)
 				}
@@ -225,25 +257,27 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			if callerNode.ID == targetNodeID {
 				continue
 			}
-			redundant, err := redundantInterfaceDispatch(ctx, g, callerNode.ID, targetNodeID, pos.Line)
-			if err != nil {
-				return fmt.Errorf("check redundant interface dispatch: %w", err)
-			}
-			if redundant {
-				continue
+			if !methodReceiverIsInterface(obj) {
+				redundant, err := redundantInterfaceDispatch(ctx, g, callerNode.ID, targetNodeID, pos.Line)
+				if err != nil {
+					return fmt.Errorf("check redundant interface dispatch: %w", err)
+				}
+				if redundant {
+					continue
+				}
 			}
 
 			// External symbol: if present, claim the parser's stub edge, otherwise
 			// add a new edge. Internal symbol: confirm or add as before.
 			if external {
-				claim := referenceStubClaim{callerID: callerNode.ID, object: obj, targetID: targetNodeID, sourceFile: relPath, line: pos.Line, provider: p.Name(), absRoot: absRoot, position: pos, external: true}
+				claim := referenceStubClaim{callerID: callerNode.ID, object: obj, targetID: targetNodeID, receiverType: symbol.callReceiverType, sourceFile: relPath, line: pos.Line, provider: p.Name(), absRoot: absRoot, position: pos, external: true}
 				if upgraded, err := claimReferenceStub(ctx, g, externals, claim); err != nil {
 					return fmt.Errorf("claim external object stub: %w", err)
 				} else if upgraded {
 					result.EdgesConfirmed++
 					continue
 				}
-				existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, edgeKindsForObject(obj))
+				existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, claimableEdgeKindsForObject(obj))
 				if err != nil {
 					return fmt.Errorf("find external edge: %w", err)
 				}
@@ -256,12 +290,13 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					}
 					continue
 				}
-				kind := inferEdgeKindFromObj(obj)
+				kind := primaryEdgeKindForObject(obj)
 				if kind != "" {
 					_, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
 						From: callerNode.ID, To: targetNodeID, Kind: kind,
 						SourceFile: relPath, Line: pos.Line, SourceCol: sourceColumn(pos),
 						Provider: p.Name(), Origin: basetypes.OriginLSPResolved,
+						ReceiverType: symbol.callReceiverType,
 					})
 					if err != nil {
 						return fmt.Errorf("persist external reference edge: %w", err)
@@ -280,7 +315,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 
 			// Check if the edge already exists.
-			existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, edgeKindsForObject(obj))
+			existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, claimableEdgeKindsForObject(obj))
 			if err != nil {
 				return fmt.Errorf("find reference edge: %w", err)
 			}
@@ -293,7 +328,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 				}
 			} else {
 				// Determine edge kind.
-				kind := inferEdgeKindFromObj(obj)
+				kind := primaryEdgeKindForObject(obj)
 				if kind != "" {
 					_, err := enrich.AddSemanticEdge(ctx, g, enrich.SemanticEdgeSpec{
 						From: callerNode.ID, To: targetNodeID, Kind: kind,
