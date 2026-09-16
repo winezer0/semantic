@@ -1,7 +1,7 @@
 # LSP 扩展策略设计 — 待完善项
 
 > 状态：框架已搭建，Provider 特化策略待实现  
-> 日期：2026-07-13
+> 核对日期：2026-09-16
 
 ---
 
@@ -34,7 +34,9 @@
 
 ### 2.1 LSP Provider 策略
 
-所有 Provider 当前走 `DefaultStrategy`，意味着 clangd、typescript-language-server、pyright 等的 LSP 结果被同一种保守规则解释——这恰恰是旧方案要解决的问题。
+当前未注册专用 LSP 策略的 Provider 走 `DefaultStrategy`；SCIP 已有通用策略和
+`scip-go` 专用策略。clangd、typescript-language-server、pyright 等仍需按实际
+Provider 输出补充专用解释规则。
 
 | 优先级 | 策略 | 目录建议 | 核心能力 |
 |---|---|---|---|
