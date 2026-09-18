@@ -3,6 +3,7 @@ package goanalysis
 import (
 	"context"
 	"fmt"
+	"go/ast"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -12,6 +13,52 @@ import (
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 )
+
+// isFunctionCalleeUse reports whether ident is the callee position of a call.
+// Function-valued references such as route registration callbacks are not call
+// edges; the parser records those references separately for data-flow analysis.
+// Keeping this check at the language provider boundary prevents a resolver
+// upgrade from changing a reference into an execution edge.
+func isFunctionCalleeUse(files []*ast.File, ident *ast.Ident) bool {
+	if ident == nil {
+		return false
+	}
+	for _, file := range files {
+		found := false
+		ast.Inspect(file, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if calleeContainsIdent(call.Fun, ident) {
+				found = true
+				return false
+			}
+			return true
+		})
+		if found {
+			return true
+		}
+	}
+	return false
+}
+
+func calleeContainsIdent(expr ast.Expr, ident *ast.Ident) bool {
+	switch node := expr.(type) {
+	case *ast.Ident:
+		return node == ident
+	case *ast.SelectorExpr:
+		return node.Sel == ident
+	case *ast.IndexExpr:
+		return calleeContainsIdent(node.X, ident)
+	case *ast.IndexListExpr:
+		return calleeContainsIdent(node.X, ident)
+	case *ast.ParenExpr:
+		return calleeContainsIdent(node.X, ident)
+	default:
+		return false
+	}
+}
 
 // sourceColumn converts a one-based go/token column into an optional zero-based edge column.
 func sourceColumn(position token.Position) *int {

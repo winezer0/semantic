@@ -221,6 +221,9 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			if obj == nil || ident.Pos() == token.NoPos {
 				continue
 			}
+			if _, ok := obj.(*types.Func); ok && !isFunctionCalleeUse(pkg.Syntax, ident) {
+				continue
+			}
 
 			pos := fset.Position(ident.Pos())
 			relPath := relativePath(pos.Filename, absRoot)
