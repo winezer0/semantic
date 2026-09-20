@@ -60,12 +60,12 @@ func calleeContainsIdent(expr ast.Expr, ident *ast.Ident) bool {
 	}
 }
 
-// sourceColumn converts a one-based go/token column into an optional zero-based edge column.
+// sourceColumn converts a one-based go/token column into an optional one-based project column.
 func sourceColumn(position token.Position) *int {
 	if position.Column <= 0 {
 		return nil
 	}
-	column := position.Column - 1
+	column := position.Column
 	return &column
 }
 
@@ -175,7 +175,7 @@ func findDeclarationOwnerAtPosition(ctx context.Context, g memstore.ContextStore
 	if err != nil {
 		return nil, fmt.Errorf("read declaration file nodes: %w", err)
 	}
-	wantCol := pos.Column - 1
+	wantCol := pos.Column
 	var best *basetypes.Node
 	for _, node := range nodes {
 		if node == nil || node.StartLine != pos.Line || node.StartCol > wantCol || !isTypeDeclarationOwner(node.Kind) {

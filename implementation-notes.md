@@ -86,6 +86,12 @@
 - Strict call-site matching is implemented by the shared `enrich.ClaimBestStubCandidate` boundary. Its default scored behavior remains unchanged for LSP/SCIP; Go Analysis opts into exact-site and canonical-named-stub constraints.
 - Compiler-proven interface method declarations bypass concrete-dispatch suppression, allowing embedded-interface calls such as `io.ReadCloser.Close` to refine to the actual `io.Closer.Close` declaration.
 
+## 2026-09-20 1-based graph position boundary
+
+- Go Analysis and import-binding facts preserve Go token columns as project 1-based columns.
+- LSP request positions convert project columns back to protocol 0-based characters; LSP response/reference columns are converted into project columns before graph enrichment.
+- SCIP range columns remain protocol 0-based internally and are converted to project 1-based columns at the graph edge boundary.
+
 ## 2026-09-16 Semantic claim diagnostics
 
 - Exact-site claims expose stable failure codes without changing the existing resolution state or Origin model. Codes cover missing positions, ambiguous sites, receiver/owner/module conflicts, and symbol mismatches.

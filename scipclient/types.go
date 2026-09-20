@@ -92,10 +92,10 @@ func (o *SCIPOccurrence) StartLine() int {
 	return 0
 }
 
-// StartColumn returns the zero-based source column when SCIP supplied it.
+// StartColumn returns the one-based project source column when SCIP supplied it.
 func (o *SCIPOccurrence) StartColumn() (int, bool) {
 	if len(o.Range) >= 2 {
-		return int(o.Range[1]), true
+		return int(o.Range[1]) + 1, true
 	}
 	return 0, false
 }

@@ -11,7 +11,7 @@ func TestSCIPOccurrenceStartPosition(t *testing.T) {
 		column     int
 		hasColumn  bool
 	}{
-		{name: "complete", rangeValue: []int32{4, 7, 4, 10}, line: 5, column: 7, hasColumn: true},
+		{name: "complete", rangeValue: []int32{4, 7, 4, 10}, line: 5, column: 8, hasColumn: true},
 		{name: "line only", rangeValue: []int32{4}, line: 5},
 		{name: "missing", line: 0},
 	}

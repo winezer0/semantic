@@ -1,6 +1,7 @@
 package lspprovider
 
 import (
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspuri"
 	"github.com/winezer0/semantic/semtypes"
@@ -70,7 +71,7 @@ func buildWorkspaceFolders(primary string, additional []string) []lspclient.Work
 func identifierColumn(src []byte, oneBasedLine int, name string, startCol int) int {
 	// 优先使用 AST 精确列号（parser 在 Node.StartCol 中记录）
 	if startCol > 0 {
-		return startCol - 1 // 转为 0-based 列号
+		return startCol
 	}
 	if name == "" || oneBasedLine <= 0 || len(src) == 0 {
 		return 0
@@ -94,7 +95,16 @@ func identifierColumn(src []byte, oneBasedLine int, name string, startCol int) i
 	if column < 0 {
 		return 0
 	}
-	return column
+	return column + 1
+}
+
+// lspCharacterFromSourceColumn converts a one-based project column to the zero-based LSP character.
+func lspCharacterFromSourceColumn(column int) int {
+	converted := basetypes.TreeSitterColumnFromSourceColumn(column)
+	if converted < 0 {
+		return 0
+	}
+	return converted
 }
 
 // IdentifierColumn 对外暴露列号计算逻辑。

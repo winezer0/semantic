@@ -12,10 +12,10 @@ import (
 	"sync"
 )
 
-// enrichPhaseHover 执行悬停阶段：为 enrichable 节点补充 semantic_type 元数据。
-// 按文件分组并发处理，每个文件通过 AcquireDoc/ReleaseDoc 管理文档生命周期，文件内符号共享悬停并发池。
+// enrichPhaseHover enriches eligible nodes with semantic_type metadata through LSP hover requests.
+// Requests are grouped by file and share the document lifecycle and concurrency pool.
 func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore, absRoot string, metrics *enrichMetrics) error {
-	// 筛选可增强且语言匹配的节点
+	// Select nodes that are enrichable and supported by this provider.
 	var nodes []*basetypes.Node
 	nodesAll, err := g.AllNodesContext(ctx)
 	if err != nil {
@@ -57,7 +57,7 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 					params := lspclient.HoverParams{
 						TextDocumentPositionParams: lspclient.TextDocumentPositionParams{
 							TextDocument: lspclient.TextDocumentIdentifier{URI: handle.URI},
-							Position:     lspclient.Position{Line: n.StartLine - 1, Character: col},
+							Position:     lspclient.Position{Line: n.StartLine - 1, Character: lspCharacterFromSourceColumn(col)},
 						},
 					}
 					var hoverResult lspclient.HoverResult
@@ -120,11 +120,11 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 	return nil
 }
 
-// extractTypeFromHover 从 LSP 悬停返回的 markdown 文本中提取纯净类型签名。
-// 支持所有语言的 markdown 围栏格式（```go、```cpp、```typescript、```rust 等）以及纯文本格式。
+// extractTypeFromHover extracts a clean type signature from LSP hover markdown or plain text.
+// It accepts fenced blocks for any language and unwrapped single-line text.
 func extractTypeFromHover(hover string) string {
 	hover = strings.TrimSpace(hover)
-	// 通用围栏剥离：匹配任意语言标签（```go、```cpp、```typescript、```rust 等）或无标签裸围栏
+	// Strip generic markdown fences with or without a language label.
 	if strings.HasPrefix(hover, "```") {
 		if idx := strings.IndexByte(hover, '\n'); idx >= 0 {
 			hover = hover[idx+1:]
@@ -135,7 +135,7 @@ func extractTypeFromHover(hover string) string {
 	lines := strings.SplitN(hover, "\n", 2)
 	if len(lines) > 0 {
 		line := strings.TrimSpace(lines[0])
-		// Go 风格关键字
+		// Go-style keywords.
 		if strings.HasPrefix(line, "func ") ||
 			strings.HasPrefix(line, "type ") ||
 			strings.HasPrefix(line, "var ") ||
@@ -144,7 +144,7 @@ func extractTypeFromHover(hover string) string {
 			strings.HasPrefix(line, "package ") {
 			return line
 		}
-		// Java / Kotlin / C# / PHP 风格关键字
+		// Java-, Kotlin-, C#-, and PHP-style keywords.
 		if strings.HasPrefix(line, "public ") ||
 			strings.HasPrefix(line, "private ") ||
 			strings.HasPrefix(line, "protected ") ||
@@ -158,8 +158,8 @@ func extractTypeFromHover(hover string) string {
 			strings.HasPrefix(line, "@") {
 			return line
 		}
-		// C / C++ / Rust / Python / TypeScript 等：无显式访问修饰符的函数签名
-		// 直接返回非空单行内容（如 `std::string run(...)` 或 `(cmd: str) -> str`）
+		// C-, C++-, Rust-, Python-, and TypeScript-style signatures without
+		// explicit access modifiers return the non-empty single-line text.
 		if len(line) > 0 && len(line) < 200 {
 			return line
 		}
@@ -167,7 +167,7 @@ func extractTypeFromHover(hover string) string {
 	return ""
 }
 
-// languageMatches 判断目标语言是否属于当前 Provider 支持的语言列表。
+// languageMatches reports whether the target language is supported by this provider.
 func (p *Provider) languageMatches(lang string) bool {
 	if lang == "" {
 		return true

@@ -77,7 +77,7 @@ func importBindingFromSpec(spec *ast.ImportSpec, info *types.Info, stash *goStas
 		return ImportBinding{}, false
 	}
 	local := pkgName.Name()
-	return ImportBinding{FilePath: filePath, ImportPath: pkgName.Imported().Path(), LocalName: local, DeclaredPackageName: pkgName.Imported().Name(), StartLine: pos.Line, StartCol: pos.Column - 1}, true
+	return ImportBinding{FilePath: filePath, ImportPath: pkgName.Imported().Path(), LocalName: local, DeclaredPackageName: pkgName.Imported().Name(), StartLine: pos.Line, StartCol: pos.Column}, true
 }
 
 func absolutePath(path string) string {
