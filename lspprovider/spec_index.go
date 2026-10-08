@@ -1,31 +1,41 @@
 package lspprovider
 
 import (
-	"github.com/winezer0/semantic/semtypes"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
+
+	"github.com/winezer0/semantic/semtypes"
 )
 
-var extToSpec map[string]*semtypes.LSPProviderConfig
-var nameToSpec map[string]*semtypes.LSPProviderConfig
+type specIndexes struct {
+	byExtension map[string]*semtypes.LSPProviderConfig
+	byName      map[string]*semtypes.LSPProviderConfig
+}
 
-// RefreshSpecIndexes 根据配置重建扩展名与名称索引。
+var currentSpecIndexes atomic.Pointer[specIndexes]
+
+// RefreshSpecIndexes publishes a complete immutable extension and name index.
 func RefreshSpecIndexes(specs []semtypes.LSPProviderConfig) {
-	extToSpec = make(map[string]*semtypes.LSPProviderConfig, 64)
-	nameToSpec = make(map[string]*semtypes.LSPProviderConfig, len(specs))
+	next := &specIndexes{
+		byExtension: make(map[string]*semtypes.LSPProviderConfig, 64),
+		byName:      make(map[string]*semtypes.LSPProviderConfig, len(specs)),
+	}
 	for i := range specs {
-		spec := &specs[i]
-		nameToSpec[spec.Name] = spec
+		copy := specs[i]
+		spec := &copy
+		next.byName[spec.Name] = spec
 		for _, ext := range spec.Extensions {
 			lower := strings.ToLower(ext)
-			if current, ok := extToSpec[lower]; !ok || spec.Priority < current.Priority {
-				extToSpec[lower] = spec
+			if current, ok := next.byExtension[lower]; !ok || spec.Priority < current.Priority {
+				next.byExtension[lower] = spec
 			}
 		}
 	}
+	currentSpecIndexes.Store(next)
 }
 
-// SpecForExtension 返回扩展名对应的优先服务配置。
+// SpecForExtension returns the preferred server configuration for an extension.
 func SpecForExtension(ext string) *semtypes.LSPProviderConfig {
 	if ext == "" {
 		return nil
@@ -33,20 +43,28 @@ func SpecForExtension(ext string) *semtypes.LSPProviderConfig {
 	if !strings.HasPrefix(ext, ".") {
 		ext = "." + ext
 	}
-	return extToSpec[strings.ToLower(ext)]
+	current := currentSpecIndexes.Load()
+	if current == nil {
+		return nil
+	}
+	return current.byExtension[strings.ToLower(ext)]
 }
 
-// SpecForPath 返回文件路径对应的服务配置。
+// SpecForPath returns the server configuration for a file path.
 func SpecForPath(path string) *semtypes.LSPProviderConfig {
 	return SpecForExtension(filepath.Ext(path))
 }
 
-// SpecByName 返回指定名称的服务配置。
+// SpecByName returns the server configuration with the given name.
 func SpecByName(name string) *semtypes.LSPProviderConfig {
-	return nameToSpec[name]
+	current := currentSpecIndexes.Load()
+	if current == nil {
+		return nil
+	}
+	return current.byName[name]
 }
 
-// LanguageIDForPath 返回路径对应的 LSP languageId。
+// LanguageIDForPath returns the configured language ID for a file path.
 func LanguageIDForPath(path string) string {
 	spec := SpecForPath(path)
 	if spec == nil {
