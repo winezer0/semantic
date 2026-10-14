@@ -10,13 +10,17 @@ import (
 	"github.com/winezer0/semantic/semmgr"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
 )
 
 // ===================== Paths =====================
-const vulnDemoRoot = `C:\ISEC\Deving\mgcodesec\vulndemo`
+var vulnDemoRoot = func() string {
+	_, currentFile, _, _ := runtime.Caller(0)
+	return filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", "..", "vulndemo"))
+}()
 
 func easyFixtureRoot(lang string) string {
 	return filepath.Join(vulnDemoRoot, "easy", lang)
@@ -50,6 +54,9 @@ func parseDir(t *testing.T, root, langDir string) ([]*basetypes.Node, []*basetyp
 		if semanticRoot, rootErr := filepath.Abs(repoRootDir(t)); rootErr == nil && absoluteRoot == semanticRoot {
 			langRoot = easyFixtureRoot(langDir)
 		}
+	}
+	if _, err := os.Stat(langRoot); err != nil {
+		t.Fatalf("fixture root %s: %v", langRoot, err)
 	}
 	var relPaths []string
 	filepath.Walk(langRoot, func(path string, info os.FileInfo, err error) error {

@@ -97,3 +97,13 @@
 - Exact-site claims expose stable failure codes without changing the existing resolution state or Origin model. Codes cover missing positions, ambiguous sites, receiver/owner/module conflicts, and symbol mismatches.
 - Go Analysis publishes structured diagnostic counts for claim failures, missing source columns, and unavailable package metadata while retaining existing human-readable diagnostics.
 - Provider duration remains the wall-clock performance contract through `EnrichResult.DurationMs`; no per-edge timer or persistent work queue was introduced.
+
+## 2026-09-24 Portable semantic fixture root
+
+- The `testdata-semantic` fixture root now derives from its source location rather than a machine-specific absolute path. Missing fixture roots fail explicitly instead of silently producing empty parser graphs and misleading provider failures. Complete semantic module tests pass with the shared `vulndemo/easy` samples.
+
+## 2026-10-13 workspace 生命周期回归门禁
+
+完整非 short 测试复现 LSP 文档生命周期用例的异步观测竞争：Enrich 返回和 Notify 写完不代表模拟服务端已记录最后一条 didClose，导致 opens=4/closes=3。测试增加同一有序传输上的请求响应屏障，再对完整通知日志做原有配对断言，不修改生产生命周期逻辑、不增加 sleep 或放宽断言。失败 hover 与正常多文件生命周期两用例连续 20 次通过；semantic 全模块正在重跑。
+
+2026-10-13 最终状态：通知屏障修复后，semantic 完整非 short 测试及相关 vet 通过；全工作区四模块最终测试均通过。

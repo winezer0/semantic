@@ -165,9 +165,8 @@ func TestLSPProvider_EnrichConcurrencyBounded(t *testing.T) {
 // =========================================================================
 // 文档生命周期测试
 // =========================================================================
-// TestLSPProvider_DocClosedEvenOnHoverError 验证 hover 失败时 didOpen/didClose 仍配对。
-// 注意：Enrich 包含多个阶段（hover、call hierarchy 等），每个阶段独立管理文档生命周期，
-// 因此同一文件会在多个阶段中被分别打开/关闭。
+// TestLSPProvider_DocClosedEvenOnHoverError verifies paired notifications after failed hover requests.
+// Enrichment phases independently open and close each document.
 func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 	t.Parallel()
 	repoRoot := t.TempDir()
@@ -199,7 +198,8 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
-	// 验证 didOpen 和 didClose 配对
+	// The ordered request is acknowledged only after preceding notifications have been recorded.
+	require.NoError(t, p.client.Call("test/notificationsDrained", nil, nil))
 	notifs := server.notifications()
 	openCount, closeCount := 0, 0
 	for _, n := range notifs {
@@ -211,13 +211,12 @@ func TestLSPProvider_DocClosedEvenOnHoverError(t *testing.T) {
 		}
 	}
 	require.Equal(t, openCount, closeCount,
-		"每个 didOpen 必须配对一个 didClose (opens=%d closes=%d)", openCount, closeCount)
-	require.Equal(t, openCount, closeCount, "opens 和 closes 必须相等")
+		"each didOpen must have a didClose (opens=%d closes=%d)", openCount, closeCount)
 	require.GreaterOrEqual(t, openCount, nFiles,
-		"至少每个文件应有一次 didOpen (实际 opens=%d, files=%d)", openCount, nFiles)
+		"each file must be opened at least once (opens=%d files=%d)", openCount, nFiles)
 }
 
-// TestLSPProvider_EnrichDocLifecyclePaired 验证多文件场景下 didOpen/didClose 始终配对。
+// TestLSPProvider_EnrichDocLifecyclePaired verifies paired document notifications across files.
 func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
 	t.Parallel()
 	repoRoot := t.TempDir()
@@ -251,6 +250,8 @@ func TestLSPProvider_EnrichDocLifecyclePaired(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("Enrich timed out")
 	}
+	// Drain the ordered transport before asserting the server-side notification log.
+	require.NoError(t, p.client.Call("test/notificationsDrained", nil, nil))
 	notifs := server.notifications()
 	openCount, closeCount := 0, 0
 	for _, n := range notifs {
