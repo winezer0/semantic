@@ -329,6 +329,9 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					}
 					result.EdgesConfirmed++
 				}
+				if err := normalizeLocalReference(ctx, g, existing, obj); err != nil {
+					return err
+				}
 			} else {
 				// Determine edge kind.
 				kind := primaryEdgeKindForObject(obj)

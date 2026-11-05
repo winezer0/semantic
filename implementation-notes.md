@@ -107,3 +107,13 @@
 完整非 short 测试复现 LSP 文档生命周期用例的异步观测竞争：Enrich 返回和 Notify 写完不代表模拟服务端已记录最后一条 didClose，导致 opens=4/closes=3。测试增加同一有序传输上的请求响应屏障，再对完整通知日志做原有配对断言，不修改生产生命周期逻辑、不增加 sleep 或放宽断言。失败 hover 与正常多文件生命周期两用例连续 20 次通过；semantic 全模块正在重跑。
 
 2026-10-13 最终状态：通知屏障修复后，semantic 完整非 short 测试及相关 vet 通过；全工作区四模块最终测试均通过。
+
+## 2026-11-02 Go lexical reference classification
+
+Compiler-proven local variables, parameters and local constants are lexical references. Fields and package-level storage remain reads. Confirmed parser read stubs are atomically reclassified with the existing exact edge mutation contract, preserving occurrence and semantic evidence; fresh semantic edges use the same object classification. This corrects false access gaps at production without suppressing query evidence. Resolver contract 79 invalidates previous semantic decisions.
+
+## 2026-11-02 Provider coverage closure
+
+Final W16 acceptance passed: complete semantic tests (25 tested packages), vet and whole-goanalysis race. Coverage is 835/1035 statements (80.7%) with the original denominator; the raw coverage profile is retained in W16-definition-attribution.
+
+Compiler AST/type unit regressions now exercise cached type lookup, declaration forms and fallback type evidence, repository/path boundaries, default/renamed/dot/blank import identities, duplicate package loads, missing import evidence and toolchain health failure. No production behavior or coverage denominator was removed. Complete goanalysis tests passed v123 at 80.7% package statement coverage; final module and race checks are recorded separately.

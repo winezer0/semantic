@@ -14,6 +14,8 @@ import (
 	"github.com/winezer0/semantic/enrich"
 )
 
+const persistLexicalReferenceErrorFormat = "persist lexical reference classification: %w"
+
 // isFunctionCalleeUse reports whether ident is the callee position of a call.
 // Function-valued references such as route registration callbacks are not call
 // edges; the parser records those references separately for data-flow analysis.
@@ -99,16 +101,46 @@ func findContainingFunc(ctx context.Context, g memstore.ContextStore, absRoot st
 
 // primaryEdgeKindForObject returns the relation used when adding a semantic edge.
 func primaryEdgeKindForObject(obj types.Object) basetypes.EdgeKind {
-	switch obj.(type) {
+	switch object := obj.(type) {
 	case *types.Func:
 		return basetypes.EdgeCalls
 	case *types.TypeName:
 		return basetypes.EdgeReferences
-	case *types.Var, *types.Const:
+	case *types.Var:
+		if !object.IsField() && isLocalObject(object) {
+			return basetypes.EdgeReferences
+		}
+		return basetypes.EdgeReads
+	case *types.Const:
+		if isLocalObject(object) {
+			return basetypes.EdgeReferences
+		}
 		return basetypes.EdgeReads
 	default:
 		return ""
 	}
+}
+
+// isLocalObject identifies lexical bindings without treating fields as local storage.
+func isLocalObject(object types.Object) bool {
+	return object.Pkg() != nil && object.Parent() != nil && object.Parent() != object.Pkg().Scope()
+}
+
+// normalizeLocalReference preserves a compiler-proven lexical use without a memory-flow claim.
+func normalizeLocalReference(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge, object types.Object) error {
+	if edge == nil || edge.Kind != basetypes.EdgeReads || !isLocalObject(object) || primaryEdgeKindForObject(object) != basetypes.EdgeReferences {
+		return nil
+	}
+	replacement := *edge
+	replacement.Kind = basetypes.EdgeReferences
+	_, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(edge), New: &replacement}},
+	})
+	if err != nil {
+		return fmt.Errorf(persistLexicalReferenceErrorFormat, err)
+	}
+	*edge = replacement
+	return nil
 }
 
 // inferExpectedKindsFromObj infers the expected Gortex node kinds from a go/types object type.

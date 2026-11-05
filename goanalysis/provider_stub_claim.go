@@ -106,5 +106,8 @@ func claimReferenceStub(ctx context.Context, g memstore.ContextStore, externals 
 		return upgraded != nil, err
 	}
 	upgraded, err = claimResolvedObjectStub(ctx, g, claimReq)
+	if err == nil && upgraded != nil {
+		err = normalizeLocalReference(ctx, g, upgraded, req.object)
+	}
 	return upgraded != nil, err
 }
