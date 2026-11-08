@@ -3,17 +3,21 @@ package goanalysis
 import (
 	"fmt"
 	"go/token"
-	"golang.org/x/tools/go/packages"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"golang.org/x/tools/go/packages"
 )
 
 const (
-	moduleLoadStrategy = "module"
-	gopathLoadStrategy = "gopath"
+	moduleLoadStrategy         = "module"
+	gopathLoadStrategy         = "gopath"
+	go111ModuleEnvironment     = "GO111MODULE"
+	goWorkEnvironment          = "GOWORK"
+	goEnvironmentDisabledValue = "off"
 )
 
 type packageLoadResult struct {
@@ -38,11 +42,12 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 	env := os.Environ()
 	if !hasModuleContext(dir) {
 		strategy = gopathLoadStrategy
-		env = withEnvironmentValue(env, "GO111MODULE", "off")
+		env = withEnvironmentValue(env, go111ModuleEnvironment, goEnvironmentDisabledValue)
+		env = withEnvironmentValue(env, goWorkEnvironment, goEnvironmentDisabledValue)
 	} else if fileExists(filepath.Join(dir, "go.mod")) {
 		// A repository-local module must not accidentally inherit an unrelated parent workspace.
 		// This matters when codeindex analyzes a fixture or checkout nested below the host project.
-		env = withEnvironmentValue(env, "GOWORK", "off")
+		env = withEnvironmentValue(env, goWorkEnvironment, goEnvironmentDisabledValue)
 	}
 	cfg := &packages.Config{
 		Mode: packages.NeedName |
@@ -125,14 +130,11 @@ func isIgnoredPackageDirectory(name string) bool {
 	return name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")
 }
 
-// hasModuleContext reports whether the directory is inside a go.mod or go.work tree.
+// hasModuleContext reports whether the directory is inside a Go module.
 func hasModuleContext(dir string) bool {
 	current := filepath.Clean(dir)
 	for {
 		if fileExists(filepath.Join(current, "go.mod")) {
-			return true
-		}
-		if os.Getenv("GOWORK") != "off" && fileExists(filepath.Join(current, "go.work")) {
 			return true
 		}
 		parent := filepath.Dir(current)

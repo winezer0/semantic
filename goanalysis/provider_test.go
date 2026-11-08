@@ -27,6 +27,18 @@ func resolvedTempDir(t *testing.T) string {
 	return dir
 }
 
+// TestHasModuleContextRequiresGoModule verifies that a workspace file alone does not establish a module context.
+func TestHasModuleContextRequiresGoModule(t *testing.T) {
+	t.Parallel()
+	workspaceRoot := filepath.Join(t.TempDir(), "workspace")
+	packageDir := filepath.Join(workspaceRoot, "pkg")
+	require.NoError(t, os.MkdirAll(packageDir, 0o755))
+	writeFile(t, workspaceRoot, "go.work", "go 1.21\n")
+	assert.False(t, hasModuleContext(packageDir))
+	writeFile(t, workspaceRoot, "go.mod", "module example.com/workspace\n\ngo 1.21\n")
+	assert.True(t, hasModuleContext(packageDir))
+}
+
 // skipGoAnalysisIntegration skips tests that invoke Go package loading in short mode.
 func skipGoAnalysisIntegration(t *testing.T) {
 	t.Helper()
@@ -288,7 +300,7 @@ func (EnglishGreeter) Greet() string {
 	loaded, err := p.loadPackagesWithDiagnostics(root)
 	require.NoError(t, err)
 	require.NotEmpty(t, loaded.pkgs)
-	assert.Equal(t, gopathLoadStrategy, loaded.strategy)
+	assert.Equal(t, gopathLoadStrategy, loaded.strategy, "fixture root %q, module context %t, GOWORK %q", root, hasModuleContext(root), os.Getenv(goWorkEnvironment))
 	assert.Empty(t, loaded.diagnostics)
 	var objToNode = make(map[types.Object]string)
 	var interfaceType *types.Interface
@@ -340,7 +352,7 @@ func Broken( {
 	loaded, err := p.loadPackagesWithDiagnostics(root)
 	require.NoError(t, err)
 	assert.NotEmpty(t, loaded.pkgs)
-	assert.Equal(t, gopathLoadStrategy, loaded.strategy)
+	assert.Equal(t, gopathLoadStrategy, loaded.strategy, "fixture root %q, module context %t, GOWORK %q", root, hasModuleContext(root), os.Getenv(goWorkEnvironment))
 	assert.NotEmpty(t, loaded.diagnostics)
 	assert.Contains(t, loaded.diagnostics[0], "go package error")
 	assert.False(t, fileExists(filepath.Join(root, "go.mod")))
