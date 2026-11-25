@@ -57,7 +57,7 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 					params := lspclient.HoverParams{
 						TextDocumentPositionParams: lspclient.TextDocumentPositionParams{
 							TextDocument: lspclient.TextDocumentIdentifier{URI: handle.URI},
-							Position:     lspclient.Position{Line: n.StartLine - 1, Character: lspCharacterFromSourceColumn(col)},
+							Position:     lspclient.Position{Line: basetypes.ZeroBasedLineFromSourceLine(n.StartLine), Character: lspCharacterFromSourceColumn(col)},
 						},
 					}
 					var hoverResult lspclient.HoverResult

@@ -65,7 +65,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		}
 		searchName := ExtractSymbolName(name)
 		col := identifierColumn(src, t.edge.Line, searchName, 0)
-		defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
+		defs, err := p.Definition(absRoot, t.edge.SourceFile, basetypes.ZeroBasedLineFromSourceLine(t.edge.Line), col)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(defs) == 0 {
 			continue

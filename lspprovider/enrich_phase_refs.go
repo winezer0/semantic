@@ -41,7 +41,7 @@ func (p *Provider) enrichPhaseReferences(ctx context.Context, g memstore.Context
 			}
 			src := p.GetSource(absRoot, toNode.FilePath)
 			col := identifierColumn(src, toNode.StartLine, toNode.Name, toNode.StartCol)
-			refs, err := p.FindReferences(absRoot, toNode.FilePath, toNode.StartLine-1, col, false)
+			refs, err := p.FindReferences(absRoot, toNode.FilePath, basetypes.ZeroBasedLineFromSourceLine(toNode.StartLine), col, false)
 			_ = p.ReleaseDoc(handle)
 			if err != nil || len(refs) == 0 {
 				return

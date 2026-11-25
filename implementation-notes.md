@@ -117,3 +117,7 @@ Compiler-proven local variables, parameters and local constants are lexical refe
 Final W16 acceptance passed: complete semantic tests (25 tested packages), vet and whole-goanalysis race. Coverage is 835/1035 statements (80.7%) with the original denominator; the raw coverage profile is retained in W16-definition-attribution.
 
 Compiler AST/type unit regressions now exercise cached type lookup, declaration forms and fallback type evidence, repository/path boundaries, default/renamed/dot/blank import identities, duplicate package loads, missing import evidence and toolchain health failure. No production behavior or coverage denominator was removed. Complete goanalysis tests passed v123 at 80.7% package statement coverage; final module and race checks are recorded separately.
+
+- LSP line conversion now uses the public source-position boundary functions instead of inline arithmetic.
+
+- SCIP line and column adaptation now shares named public position conversions and maps negative protocol positions to unknown. LSP requests retain zero-based protocol positions only inside the adapter boundary.

@@ -71,7 +71,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(ctx context.Context, g memstore
 			}
 			searchName := ExtractSymbolName(name)
 			col := identifierColumn(src, t.edge.Line, searchName, 0)
-			defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
+			defs, err := p.Definition(absRoot, t.edge.SourceFile, basetypes.ZeroBasedLineFromSourceLine(t.edge.Line), col)
 			_ = p.ReleaseDoc(handle)
 			if p.logger != nil {
 				p.logger.DebugContext(ctx, "Definition fallback", "file", t.edge.SourceFile, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)

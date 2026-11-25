@@ -63,7 +63,7 @@ func (p *Provider) enrichPhaseCallHierarchy(ctx context.Context, g memstore.Cont
 		}
 		src := p.GetSource(absRoot, n.FilePath)
 		col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
-		items, err := p.PrepareCallHierarchy(absRoot, n.FilePath, n.StartLine-1, col)
+		items, err := p.PrepareCallHierarchy(absRoot, n.FilePath, basetypes.ZeroBasedLineFromSourceLine(n.StartLine), col)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(items) == 0 {
 			continue

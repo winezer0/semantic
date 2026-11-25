@@ -1,5 +1,7 @@
 package scipclient
 
+import "github.com/winezer0/parser/basetypes"
+
 // SCIPIndex is the in-memory structure for a parsed SCIP index.
 type SCIPIndex struct {
 	Documents       []SCIPDocument   `json:"documents"`        // Index data for all source files in the repository.
@@ -87,7 +89,7 @@ func (o *SCIPOccurrence) IsLiteral() bool {
 // commonly used by code editors. SCIP uses 0-based line numbers internally.
 func (o *SCIPOccurrence) StartLine() int {
 	if len(o.Range) >= 1 {
-		return int(o.Range[0]) + 1
+		return basetypes.SourceLineFromZeroBased(int(o.Range[0]))
 	}
 	return 0
 }
@@ -95,7 +97,8 @@ func (o *SCIPOccurrence) StartLine() int {
 // StartColumn returns the one-based project source column when SCIP supplied it.
 func (o *SCIPOccurrence) StartColumn() (int, bool) {
 	if len(o.Range) >= 2 {
-		return int(o.Range[1]) + 1, true
+		column := basetypes.SourceColumnFromZeroBased(int(o.Range[1]))
+		return column, column > 0
 	}
 	return 0, false
 }

@@ -1,6 +1,7 @@
 package lspresolver
 
 import (
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/internal/logging"
 	"github.com/winezer0/semantic/lspprovider"
 	"log/slog"
@@ -121,7 +122,7 @@ func (h *ResolverHelper) Definition(relPath string, oneBasedLine int, name strin
 		}
 		rel = filepath.ToSlash(item)
 	}
-	return rel, locations[0].Range.Start.Line + 1, true
+	return rel, basetypes.SourceLineFromZeroBased(locations[0].Range.Start.Line), true
 }
 
 // Close closes all Providers held by this helper.

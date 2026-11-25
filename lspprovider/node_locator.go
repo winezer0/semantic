@@ -52,17 +52,17 @@ func newNodeLocator(ctx context.Context, g memstore.ContextStore, languages []st
 
 // matchLocation 将 LSP Location 匹配到图节点。
 func (idx *nodeLocator) matchLocation(absRoot string, loc lspclient.Location) *basetypes.Node {
-	return idx.matchPathRangeName(uriToPath(loc.URI, absRoot), loc.Range.Start.Line+1, loc.Range.End.Line+1, "")
+	return idx.matchPathRangeName(uriToPath(loc.URI, absRoot), basetypes.SourceLineFromZeroBased(loc.Range.Start.Line), basetypes.SourceLineFromZeroBased(loc.Range.End.Line), "")
 }
 
 // matchCallHierarchyItem 将调用层级条目匹配到图节点。
 func (idx *nodeLocator) matchCallHierarchyItem(absRoot string, item lspclient.CallHierarchyItem) *basetypes.Node {
-	return idx.matchPathRangeName(uriToPath(item.URI, absRoot), item.SelectionRange.Start.Line+1, item.SelectionRange.End.Line+1, item.Name)
+	return idx.matchPathRangeName(uriToPath(item.URI, absRoot), basetypes.SourceLineFromZeroBased(item.SelectionRange.Start.Line), basetypes.SourceLineFromZeroBased(item.SelectionRange.End.Line), item.Name)
 }
 
 // matchTypeHierarchyItem 将类型层级条目匹配到图节点。
 func (idx *nodeLocator) matchTypeHierarchyItem(absRoot string, item lspclient.TypeHierarchyItem) *basetypes.Node {
-	return idx.matchPathRangeName(uriToPath(item.URI, absRoot), item.SelectionRange.Start.Line+1, item.SelectionRange.End.Line+1, item.Name)
+	return idx.matchPathRangeName(uriToPath(item.URI, absRoot), basetypes.SourceLineFromZeroBased(item.SelectionRange.Start.Line), basetypes.SourceLineFromZeroBased(item.SelectionRange.End.Line), item.Name)
 }
 
 // matchReferenceContainer 匹配引用所在的容器节点。

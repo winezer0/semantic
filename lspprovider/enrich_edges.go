@@ -113,7 +113,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		if refPath == "" {
 			continue
 		}
-		refLine := ref.Range.Start.Line + 1
+		refLine := basetypes.SourceLineFromZeroBased(ref.Range.Start.Line)
 		refCol := int(ref.Range.Start.Character) + basetypes.SourceColumnBase
 		if refPath == caller.FilePath && refLine >= caller.StartLine && refLine <= effectiveEndLine(caller) {
 			confirmed = true
@@ -273,7 +273,7 @@ func hierarchyCallLocation(ranges []lspclient.Range, fallback int) (int, *int) {
 	if len(ranges) == 0 {
 		return fallback, nil
 	}
-	line := ranges[0].Start.Line + 1
+	line := basetypes.SourceLineFromZeroBased(ranges[0].Start.Line)
 	if line <= 0 {
 		return fallback, nil
 	}

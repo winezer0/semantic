@@ -24,7 +24,7 @@ func (p *Provider) enrichPhaseImpl(ctx context.Context, g memstore.ContextStore,
 		}
 		src := p.GetSource(absRoot, n.FilePath)
 		col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
-		impls, err := p.FindImplementations(absRoot, n.FilePath, n.StartLine-1, col)
+		impls, err := p.FindImplementations(absRoot, n.FilePath, basetypes.ZeroBasedLineFromSourceLine(n.StartLine), col)
 		_ = p.ReleaseDoc(handle)
 		if err != nil || len(impls) == 0 {
 			continue
