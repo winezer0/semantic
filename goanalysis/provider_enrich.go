@@ -52,11 +52,12 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	// can serve per-binding type queries from the contract pipeline without
 	// paying the 5-10s loadPackages cost again — and subsequent repos' enrichment
 	// pipelines won't overwrite this repo's state before its contracts are extracted.
+	stash := newGoStash(pkgs, fset, absRoot)
 	p.stateMu.Lock()
 	if p.stashes == nil {
 		p.stashes = make(map[string]*goStash)
 	}
-	p.stashes[absRoot] = &goStash{pkgs: pkgs, fset: fset, absRoot: absRoot}
+	p.stashes[absRoot] = stash
 	p.stateMu.Unlock()
 
 	result := &semtypes.EnrichResult{

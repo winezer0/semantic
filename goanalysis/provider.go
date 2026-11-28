@@ -2,18 +2,21 @@ package goanalysis
 
 import (
 	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"log/slog"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"sync"
+
+	"golang.org/x/tools/go/packages"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/health"
 	"github.com/winezer0/semantic/internal/logging"
 	"github.com/winezer0/semantic/semtypes"
-	"go/ast"
-	"go/token"
-	"go/types"
-	"golang.org/x/tools/go/packages"
-	"log/slog"
-	"os/exec"
-	"path/filepath"
-	"sync"
 )
 
 // Provider implements compiler-level code analysis precision using the Go native toolchain (go/packages, go/types).
@@ -27,14 +30,31 @@ type Provider struct {
 	// When multiple repos complete enrich before contract extraction (in any order, possibly concurrently),
 	// each repo's contract channel still finds its own loaded packages, not the last writer's.
 	stateMu sync.RWMutex
-	stashes map[string]*goStash // absRoot → 已加载的包状态
+	stashes map[string]*goStash // Absolute repository root to immutable lookup state.
 }
 
-// goStash holds the loaded go/packages state for a single repo, preserved after EnrichRepo returns for LookupTypeAtLine.
+// goLookupPackage borrows the read-only root facts needed by post-enrichment queries.
+type goLookupPackage struct {
+	Syntax    []*ast.File
+	TypesInfo *types.Info
+}
+
+// goStash preserves root lookup facts without retaining the loader's dependency package graph.
 type goStash struct {
-	pkgs    []*packages.Package
+	pkgs    []*goLookupPackage
 	fset    *token.FileSet
 	absRoot string
+}
+
+// newGoStash projects root packages while leaving the full packages available to enrichment.
+func newGoStash(pkgs []*packages.Package, fset *token.FileSet, absRoot string) *goStash {
+	projected := make([]*goLookupPackage, len(pkgs))
+	for index, pkg := range pkgs {
+		if pkg != nil {
+			projected[index] = &goLookupPackage{Syntax: slices.Clone(pkg.Syntax), TypesInfo: pkg.TypesInfo}
+		}
+	}
+	return &goStash{pkgs: projected, fset: fset, absRoot: absRoot}
 }
 
 // NewProvider creates a go/types provider.
@@ -89,7 +109,7 @@ func (p *Provider) LookupTypeAtLine(filePath string, line int) (string, bool) {
 			continue
 		}
 		for _, pkg := range st.pkgs {
-			if pkg.TypesInfo == nil {
+			if pkg == nil || pkg.TypesInfo == nil {
 				continue
 			}
 			for _, syntax := range pkg.Syntax {
