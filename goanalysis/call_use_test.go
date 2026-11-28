@@ -20,6 +20,22 @@ func f() {
 	handler()
 	_ = handler
 }
+
+// TestFunctionCalleePositionPreservesSelectorStart matches parser call occurrence coordinates.
+func TestFunctionCalleePositionPreservesSelectorStart(t *testing.T) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "sample.go", "package p\nfunc f() { pkg.Run(); pkg.Run() }", 0)
+	require.NoError(t, err)
+	var positions []int
+	ast.Inspect(file, func(node ast.Node) bool {
+		if ident, ok := node.(*ast.Ident); ok && ident.Name == "Run" {
+			position := functionCalleePosition([]*ast.File{file}, ident)
+			positions = append(positions, fset.Position(position).Column)
+		}
+		return true
+	})
+	require.Equal(t, []int{12, 23}, positions)
+}
 `, 0)
 	require.NoError(t, err)
 

@@ -175,7 +175,8 @@ func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, 
 		if pkg.TypesInfo == nil {
 			continue
 		}
-		for ident, obj := range pkg.TypesInfo.Defs {
+		for _, ident := range orderedObjectIdentifiers(pkg.TypesInfo.Defs) {
+			obj := pkg.TypesInfo.Defs[ident]
 			if obj == nil || ident.Pos() == token.NoPos {
 				continue
 			}
@@ -186,17 +187,9 @@ func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, 
 				continue
 			}
 
-			expectedKinds := inferExpectedKindsFromObj(obj)
-
-			node, err := enrich.MatchNodeByFileLineAndKinds(ctx, g, relPath, pos.Line, expectedKinds)
+			node, err := matchDefinitionOccurrence(ctx, g, definitionOccurrence{file: relPath, position: pos, object: obj})
 			if err != nil {
 				return fmt.Errorf("match definition node: %w", err)
-			}
-			if node == nil {
-				node, err = enrich.MatchNodeByNameInFile(ctx, g, ident.Name, relPath)
-				if err != nil {
-					return fmt.Errorf("match definition node by name: %w", err)
-				}
 			}
 			if node != nil {
 				objID := objectID(obj)
@@ -217,15 +210,20 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 		}
 		selections := selectedUses(pkg.TypesInfo)
 
-		for ident, obj := range pkg.TypesInfo.Uses {
+		for _, ident := range orderedObjectIdentifiers(pkg.TypesInfo.Uses) {
+			obj := pkg.TypesInfo.Uses[ident]
 			if obj == nil || ident.Pos() == token.NoPos {
 				continue
 			}
-			if _, ok := obj.(*types.Func); ok && !isFunctionCalleeUse(pkg.Syntax, ident) {
-				continue
+			usePosition := ident.Pos()
+			if _, ok := obj.(*types.Func); ok {
+				usePosition = functionCalleePosition(pkg.Syntax, ident)
+				if usePosition == token.NoPos {
+					continue
+				}
 			}
 
-			pos := fset.Position(ident.Pos())
+			pos := fset.Position(usePosition)
 			relPath := relativePath(pos.Filename, absRoot)
 			if relPath == "" {
 				continue
@@ -280,7 +278,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 					result.EdgesConfirmed++
 					continue
 				}
-				existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, claimableEdgeKindsForObject(obj))
+				existing, err := findReferenceOccurrence(ctx, g, claim)
 				if err != nil {
 					return fmt.Errorf("find external edge: %w", err)
 				}
@@ -318,7 +316,7 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 
 			// Check if the edge already exists.
-			existing, err := enrich.FindMatchingEdgeByKinds(ctx, g, callerNode.ID, targetNodeID, claimableEdgeKindsForObject(obj))
+			existing, err := findReferenceOccurrence(ctx, g, claim)
 			if err != nil {
 				return fmt.Errorf("find reference edge: %w", err)
 			}

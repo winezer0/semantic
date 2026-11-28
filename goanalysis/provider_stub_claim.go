@@ -100,6 +100,7 @@ func claimReferenceStub(ctx context.Context, g memstore.ContextStore, externals 
 	claimReq := objectClaimRequest{
 		callerID: req.callerID, object: req.object, targetID: req.targetID,
 		sourceFile: req.sourceFile, line: req.line, provider: req.provider,
+		column: sourceColumn(req.position),
 	}
 	upgraded, err := claimDeclarationTypeStub(ctx, g, req.absRoot, req.position, claimReq)
 	if err != nil || upgraded != nil {

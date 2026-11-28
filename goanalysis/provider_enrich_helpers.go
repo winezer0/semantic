@@ -22,27 +22,32 @@ const persistLexicalReferenceErrorFormat = "persist lexical reference classifica
 // Keeping this check at the language provider boundary prevents a resolver
 // upgrade from changing a reference into an execution edge.
 func isFunctionCalleeUse(files []*ast.File, ident *ast.Ident) bool {
+	return functionCalleePosition(files, ident) != token.NoPos
+}
+
+// functionCalleePosition returns the complete callee expression start for occurrence matching.
+func functionCalleePosition(files []*ast.File, ident *ast.Ident) token.Pos {
 	if ident == nil {
-		return false
+		return token.NoPos
 	}
 	for _, file := range files {
-		found := false
+		found := token.NoPos
 		ast.Inspect(file, func(node ast.Node) bool {
 			call, ok := node.(*ast.CallExpr)
 			if !ok {
 				return true
 			}
 			if calleeContainsIdent(call.Fun, ident) {
-				found = true
+				found = call.Fun.Pos()
 				return false
 			}
 			return true
 		})
-		if found {
-			return true
+		if found != token.NoPos {
+			return found
 		}
 	}
-	return false
+	return token.NoPos
 }
 
 func calleeContainsIdent(expr ast.Expr, ident *ast.Ident) bool {
@@ -153,7 +158,7 @@ func inferExpectedKindsFromObj(obj types.Object) []basetypes.NodeKind {
 	case *types.Var:
 		return []basetypes.NodeKind{basetypes.KindParam, basetypes.KindLocal, basetypes.KindField, basetypes.KindVariable}
 	case *types.Const:
-		return []basetypes.NodeKind{basetypes.KindVariable}
+		return []basetypes.NodeKind{basetypes.KindConstant, basetypes.KindVariable}
 	default:
 		return nil
 	}
@@ -166,6 +171,7 @@ type objectClaimRequest struct {
 	sourceFile string
 	line       int
 	provider   string
+	column     *int
 }
 
 // claimResolvedObjectStub replaces a unique parser stub at the same use site.
@@ -184,6 +190,7 @@ func claimResolvedObjectStub(ctx context.Context, g memstore.ContextStore, req o
 	for _, kind := range claimableEdgeKindsForObject(req.object) {
 		claimed, err := enrich.ClaimBestStubCandidate(ctx, g, enrich.ClaimSpec{
 			FromID: req.callerID, Kind: kind, NewTargetID: req.targetID, Line: req.line,
+			SourceFile: req.sourceFile, Column: req.column, ExactSite: true,
 			ExpectedKinds: inferExpectedKindsFromObj(req.object), OwnerHints: ownerHints,
 			ModuleHints: moduleHints,
 		}, req.provider, basetypes.OriginLSPResolved)

@@ -331,7 +331,7 @@ func (EnglishGreeter) Greet() string {
 	})
 	g.AddNode(&basetypes.Node{
 		ID: goTestNodeID(basetypes.KindType, "EnglishGreeter", "implementation.go"), Kind: basetypes.KindType, Name: "EnglishGreeter",
-		FilePath: "implementation.go", StartLine: 7, EndLine: 7, Language: basetypes.LanguageGo,
+		FilePath: "implementation.go", StartLine: 5, EndLine: 5, Language: basetypes.LanguageGo,
 	})
 	result, err := p.Enrich(context.Background(), g, root)
 	require.NoError(t, err)
@@ -382,7 +382,7 @@ func TestGoAnalysis_ConfirmsCallEdge(t *testing.T) {
 	// Pre-seed an INFERRED call edge that go-typecheck should confirm.
 	g.AddEdge(&basetypes.Edge{
 		From: goTestNodeID(basetypes.KindFunction, "Caller", "pkg/b/b.go"), To: goTestNodeID(basetypes.KindFunction, "Hello", "pkg/a/a.go"), Kind: basetypes.EdgeCalls,
-		Origin: basetypes.OriginASTInferred,
+		SourceFile: "pkg/b/b.go", Line: 6, SourceCol: 9, Origin: basetypes.OriginASTInferred,
 	})
 	p := newTestProvider(t)
 	result, err := p.Enrich(context.Background(), g, root)
