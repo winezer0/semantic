@@ -27,7 +27,8 @@ func (e *externalsAttribution) claimAndUpgradeStub(req externalStubClaim) (*base
 		ownerHints = append(ownerHints, req.receiverType)
 	}
 	moduleHints := make([]string, 0, 1)
-	if req.importPath != "" {
+	// Promoted methods may be declared in a different package from the lexical receiver.
+	if req.importPath != "" && req.receiverType == "" {
 		moduleHints = append(moduleHints, req.importPath)
 	}
 	failure := enrich.ClaimFailureNoSiteCandidate

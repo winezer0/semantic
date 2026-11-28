@@ -44,6 +44,7 @@ func TestExternalStubClaimUsesColumnAndRequiresUniqueFallback(t *testing.T) {
 	})
 }
 
+// TestReceiverClaimAllowsCallAndDeclarationReceiverDifference checks promoted interface methods.
 func TestReceiverClaimAllowsCallAndDeclarationReceiverDifference(t *testing.T) {
 	pkg := types.NewPackage("io", "io")
 	closer := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Closer", nil), types.NewInterfaceType(nil, nil), nil)
@@ -51,7 +52,7 @@ func TestReceiverClaimAllowsCallAndDeclarationReceiverDifference(t *testing.T) {
 	method := types.NewFunc(token.NoPos, pkg, "Close", types.NewSignatureType(receiver, nil, nil, nil, nil, false))
 	require.True(t, methodReceiverIsInterface(method))
 	candidate := basetypes.ToNode{
-		NodeKind: basetypes.KindMethod, Name: "Close", Method: "Close", PkgName: "io",
+		NodeKind: basetypes.KindMethod, Name: "Close", Method: "Close", PkgName: "wrapper",
 		TypeName: "ReadCloser", Language: basetypes.LanguageGo, IsResolved: true,
 	}.ToNodeID()
 	resolved := basetypes.ToNode{
