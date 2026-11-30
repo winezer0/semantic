@@ -34,6 +34,8 @@ func TestRealProjectLifecycle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real multi-language project and installed LSP integration in short mode")
 	}
+	// Copied fixture modules must not inherit the development workspace in language-server subprocesses.
+	t.Setenv("GOWORK", "off")
 	servers := []struct {
 		language, fixture, file, symbol, binary string
 		args                                    []string

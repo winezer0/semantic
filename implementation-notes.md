@@ -208,3 +208,7 @@ Compiler AST/type unit regressions now exercise cached type lookup, declaration 
 
 - Select v0.2.2, published by the user, retaining the established adjacent-source replacement. The downloaded tag resolves to afd24f9cde7765a91c2994701bf5bd0a35ab4ed0 and includes the accepted Darwin group-exit repair; all local processrunner production Go sources match the released sources. No API adapter or parallel startup entry point was added.
 - GOWORK=off go test -mod=readonly -race -count=1 -timeout=240s ./health ./health/cmdcheck ./health/lspcheck ./lspclient ./lspprovider ./scip ./semmgr and matching explicit-package go vet PASS. Semantic real-language tests require installed servers and did not use unavailable-server skips. Fixed workspace Go caches were reused. No full module/workspace tests were run.
+## 2026-11-30 Isolate real LSP fixture workspaces
+
+- TestRealProjectLifecycle copied standalone fixture modules into temporary roots but inherited the development workspace's absolute GOWORK. The Go provider then exceeded its 60-second context and failed shutdown. Reproduced the failure independently (73.76s), then set GOWORK=off within this test so language-server subprocesses use each fixture's own module.
+- The same Go case passes in 5.53s after isolation. The complete real lifecycle test passes for Go, C# and Python (7.73s, 16.12s and 5.71s) with all original provider-selection, symbol and process-cleanup assertions. Targeted semmgr vet passes. No timeout increase, unavailable-provider skip or production change was needed.
