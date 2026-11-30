@@ -37,5 +37,3 @@ require (
 )
 
 replace github.com/winezer0/parser => ../parser
-
-replace github.com/winezer0/processkit => ../../processkit
