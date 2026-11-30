@@ -1,18 +1,22 @@
 package lspprovider
 
 import (
+	"context"
+	"errors"
 	"fmt"
-	"github.com/winezer0/semantic/health"
-	"github.com/winezer0/semantic/health/cmdcheck"
-	"github.com/winezer0/semantic/internal/logging"
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/semtypes"
 	"log/slog"
 	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/winezer0/semantic/health"
+	"github.com/winezer0/semantic/health/cmdcheck"
+	"github.com/winezer0/semantic/health/lspcheck"
+	"github.com/winezer0/semantic/internal/logging"
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/semtypes"
 )
 
 const (
@@ -48,12 +52,17 @@ type Provider struct {
 	dialBackoff      time.Duration                                      // 当前重连退避时间
 	dialStart        time.Duration                                      // 初始重连退避时间
 	dialMax          time.Duration                                      // 最大重连退避时间
-	reconnectMu      sync.Mutex                                         // 保护重连逻辑的互斥锁，确保同一时间只有一个重连在进行
-	reconnectCount   atomic.Int64                                       // 记录发生重连的次数
-	connectOnce      func(absRoot string) error                         // 建立连接的函数，可被测试替换以注入 mock 客户端
-	healthChecks     []semtypes.HealthCheckSpec                         // 健康检查配置列表
-	initDelay        time.Duration                                      // 发送 initialized 通知后的强制等待时间 (兜底机制)
-	initTimeout      time.Duration                                      // 等待 LSP 服务端后台任务完成的最大超时时间
+	clientMu         sync.RWMutex
+	pendingClient    *lspclient.Client
+	lifecycleCtx     context.Context
+	lifecycleCancel  context.CancelFunc
+	reconnectMu      sync.Mutex // 保护重连逻辑的互斥锁，确保同一时间只有一个重连在进行
+	closing          atomic.Bool
+	reconnectCount   atomic.Int64               // 记录发生重连的次数
+	connectOnce      func(absRoot string) error // 建立连接的函数，可被测试替换以注入 mock 客户端
+	healthChecks     []semtypes.HealthCheckSpec // 健康检查配置列表
+	initDelay        time.Duration              // 发送 initialized 通知后的强制等待时间 (兜底机制)
+	initTimeout      time.Duration              // 等待 LSP 服务端后台任务完成的最大超时时间
 	// 以下三个字段用于实现基于 LSP `$/progress` 通知的智能等待机制。
 	// 添加原因：像 rust-analyzer、jdtls 这样的重量级 LSP 在启动后需要在后台进行耗时的索引或构建。
 	// 如果我们在它们索引完成前发送查询请求，会得到空结果。
@@ -68,7 +77,7 @@ type Provider struct {
 	reconnectDocPath string
 }
 
-// NewProvider 创建基础 LSP Provider 实例。
+// NewProvider creates a provider with a cancellable startup lifecycle.
 func NewProvider(command string, args []string, languages []string, maxParallel int, logger *slog.Logger) *Provider {
 	if maxParallel <= 0 {
 		maxParallel = 10
@@ -95,6 +104,7 @@ func NewProvider(command string, args []string, languages []string, maxParallel 
 		healthChecks:   nil,
 		activeProgress: map[string]bool{},
 	}
+	p.lifecycleCtx, p.lifecycleCancel = context.WithCancel(context.Background())
 	p.readyCond = sync.NewCond(&p.progressMu)
 	p.connectOnce = p.dialOrSpawnAndInit
 	return p
@@ -134,20 +144,43 @@ func (p *Provider) Name() string {
 // Languages 返回当前 Provider 支持的语言集合。
 func (p *Provider) Languages() []string { return p.languages }
 
-// Available 判断当前 Provider 的二进制是否存在。
+// Available discovers a local executable or a valid external attachment configuration.
 func (p *Provider) Available() bool {
+	if p.connect != nil {
+		return p.connect.Validate() == nil
+	}
 	_, err := exec.LookPath(p.command)
 	return err == nil
 }
 
-// HealthCheck 执行当前 Provider 的健康检查。
-// absRoot 为项目根目录路径，用于 lspcheck 内部的项目配置文件验证。
+// HealthCheck validates the configured service and joins temporary-resource cleanup.
+// absRoot selects the workspace used by the protocol probe.
 func (p *Provider) HealthCheck(absRoot string) error {
+	if p.connect != nil {
+		if err := p.connect.Validate(); err != nil {
+			return err
+		}
+		spec := &semtypes.LSPHealthCheckSpec{WorkspaceRoot: absRoot}
+		if p.spec != nil {
+			spec.InitializationOptions = p.spec.InitializationOptions
+		}
+		err := lspcheck.CheckTimeoutWithTransport(p.command, p.args, p.env, spec, p.logger, 3*time.Second,
+			func(string, []string, []string, string) (lspclient.Transport, error) {
+				return &lspclient.DialTransport{Network: p.connect.Network, Address: p.connect.Address}, nil
+			})
+		if err == nil || !p.connect.FallbackSpawn {
+			return err
+		}
+	}
 	if _, err := exec.LookPath(p.command); err != nil {
 		return err
 	}
-	// 检查依赖二进制是否真实可用（走 CMDHealthCheckSpec 流程，支持黑白名单关键字匹配）
-	for _, dep := range p.spec.DependsOn {
+	// Dependency commands use the same managed command checks.
+	var dependencies []semtypes.CMDHealthCheckSpec
+	if p.spec != nil {
+		dependencies = p.spec.DependsOn
+	}
+	for _, dep := range dependencies {
 		args := dep.Args
 		if len(args) == 0 {
 			args = []string{"--version"}
@@ -156,19 +189,63 @@ func (p *Provider) HealthCheck(absRoot string) error {
 			return fmt.Errorf("dependency %q not functional: %w", dep.Command, err)
 		}
 	}
-	return health.Check(p.command, p.healthChecks, absRoot)
+	return health.CheckWithEnvironment(p.command, p.healthChecks, absRoot, p.env)
 }
 
-// Close 关闭当前 Provider 持有的客户端资源。
+// Close prevents reconnects and joins initialization and client cleanup.
 func (p *Provider) Close() error {
-	if p.client == nil {
-		return nil
+	p.closing.Store(true)
+	if p.lifecycleCancel != nil {
+		p.lifecycleCancel()
 	}
-	return p.client.Shutdown()
+	p.progressMu.Lock()
+	if p.readyCond != nil {
+		p.readyCond.Broadcast()
+	}
+	p.progressMu.Unlock()
+	p.clientMu.RLock()
+	pending := p.pendingClient
+	p.clientMu.RUnlock()
+	var pendingErr error
+	if pending != nil {
+		pendingErr = pending.Shutdown()
+	}
+	p.reconnectMu.Lock()
+	defer p.reconnectMu.Unlock()
+	if p.Client() == nil {
+		return pendingErr
+	}
+	return errors.Join(pendingErr, p.Client().Shutdown())
 }
 
-// Client 返回当前已建立的底层客户端。
-func (p *Provider) Client() *lspclient.Client { return p.client }
+// Client returns a synchronized snapshot of the published client.
+func (p *Provider) Client() *lspclient.Client {
+	p.clientMu.RLock()
+	defer p.clientMu.RUnlock()
+	return p.client
+}
+
+// setClient publishes a client independently of read-side request snapshots.
+func (p *Provider) setClient(client *lspclient.Client) {
+	p.clientMu.Lock()
+	p.client = client
+	p.clientMu.Unlock()
+}
+
+// setPendingClient makes an initializing client available to concurrent Close.
+func (p *Provider) setPendingClient(client *lspclient.Client) {
+	p.clientMu.Lock()
+	p.pendingClient = client
+	p.clientMu.Unlock()
+}
+
+// lifecycleContext cancels preflight and readiness work when the provider closes.
+func (p *Provider) lifecycleContext() context.Context {
+	if p != nil && p.lifecycleCtx != nil {
+		return p.lifecycleCtx
+	}
+	return context.Background()
+}
 
 // EnsureClient 对外保证客户端连接已建立。
 func (p *Provider) EnsureClient(workspaceRoot string) error {
@@ -208,4 +285,9 @@ func (p *Provider) ReconnectAttempts() int64 { return p.reconnectCount.Load() }
 // SetWorkspaceFolders 设置附加工作区目录列表。
 func (p *Provider) SetWorkspaceFolders(folders []string) {
 	p.workspaceFolders = append([]string(nil), folders...)
+}
+
+// HealthIdentity returns the effective invocation and configuration for probe caching.
+func (p *Provider) HealthIdentity() any {
+	return []any{p.command, p.args, p.env, p.healthChecks, p.connect, p.spec}
 }

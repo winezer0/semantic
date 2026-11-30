@@ -1,10 +1,18 @@
 package semtypes
 
+// Provider health states distinguish discovery from completed deep validation.
+const (
+	ProviderUnchecked   = "unchecked"
+	ProviderReady       = "ready"
+	ProviderUnavailable = "unavailable"
+	ProviderFailed      = "error"
+)
+
 // ProviderStatus is the semantic service runtime status structure, used for monitoring/status query API responses.
 type ProviderStatus struct {
 	Name            string        `json:"name"`                       // Service name (LSP services have lsp- prefix).
 	Language        string        `json:"language"`                   // Corresponding supported language.
-	Status          string        `json:"status"`                     // "ready", "unavailable", "error"
+	Status          string        `json:"status"`                     // One of the Provider health-state constants.
 	HealthError     string        `json:"health_error,omitempty"`     // Error message when HealthCheck fails.
 	CoveragePercent float64       `json:"coverage_percent,omitempty"` // Last semantic coverage percentage; omitted when no result.
 	LastResult      *EnrichResult `json:"last_result,omitempty"`      // Last complete enrichment result object; omitted when no result.

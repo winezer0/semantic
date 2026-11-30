@@ -97,6 +97,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 	})
 	g := memstore.New()
 	roots := map[string]string{"default": "/tmp/test"}
+	g.AddNode(&basetypes.Node{ID: "priority-main", Language: "go", FilePath: "main.go"})
 	_, err := mgr.EnrichAll(context.Background(), g, roots)
 	require.NoError(t, err)
 	assert.True(t, highCalled, "high-priority provider should run")
@@ -169,5 +170,7 @@ func TestManager_Stats(t *testing.T) {
 	require.Len(t, stats, 1)
 	assert.Equal(t, "test-go", stats[0].Name)
 	assert.Equal(t, "go", stats[0].Language)
-	assert.Equal(t, "ready", stats[0].Status)
+	assert.Equal(t, "unchecked", stats[0].Status)
+	require.NoError(t, mgr.checkProvider(context.Background(), mgr.AllProviders()[0], t.TempDir()))
+	assert.Equal(t, "ready", mgr.Stats()[0].Status)
 }

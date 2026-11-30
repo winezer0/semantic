@@ -2,56 +2,63 @@ package lspprovider
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/semtypes"
 	"log/slog"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/semtypes"
 )
 
-// ensureClient 确保 Provider 拥有一个存活的 LSP 客户端连接（公开入口，自动加锁）。
-// 如果当前连接已断开，则执行重新连接；重连钩子 connectOnce 可由测试替换。
+// ensureClient serializes connection creation with terminal provider shutdown.
+// Tests may replace connectOnce to inject a connection factory.
 func (p *Provider) ensureClient(workspaceRoot string) error {
 	p.reconnectMu.Lock()
 	defer p.reconnectMu.Unlock()
 	return p.ensureClientLocked(workspaceRoot)
 }
 
-// ensureClientLocked 在调用方已持有 reconnectMu 的前提下确保客户端连接存活。
-// 内部不再加锁，避免 sync.Mutex 不可重入导致的死锁。
+// ensureClientLocked requires reconnectMu and rejects a closed provider.
+// It does not acquire reconnectMu recursively.
 func (p *Provider) ensureClientLocked(workspaceRoot string) error {
-	if p.client != nil {
+	if p.closing.Load() {
+		return errProviderClosed
+	}
+	if p.Client() != nil {
 		select {
-		case <-p.client.Done():
-			p.resetForReconnect()
+		case <-p.Client().Done():
+			if err := p.resetForReconnect(); err != nil {
+				return err
+			}
 		default:
 			return nil
 		}
 	}
-	if p.client == nil {
+	if p.Client() == nil {
 		p.capsMu.Lock()
 		p.caps = lspclient.ServerCapabilities{}
 		p.dynamicCaps = map[string]lspclient.Registration{}
 		p.capsMu.Unlock()
 		if p.connectOnce != nil {
 			err := p.connectOnce(workspaceRoot)
-			if err == nil && p.client != nil {
-				_ = p.reopenCachedDocuments(p.client)
+			if err == nil && p.Client() != nil {
+				return p.reopenCachedDocuments(p.Client())
 			}
 			return err
 		}
 		err := p.dialOrSpawnAndInit(workspaceRoot)
-		if err == nil && p.client != nil {
-			_ = p.reopenCachedDocuments(p.client)
+		if err == nil && p.Client() != nil {
+			return p.reopenCachedDocuments(p.Client())
 		}
 		return err
 	}
 	return nil
 }
 
-// dialOrSpawnAndInit 完成连接建立与 LSP 握手初始化流程。
+// dialOrSpawnAndInit creates a connection, initializes LSP and joins failure cleanup.
 func (p *Provider) dialOrSpawnAndInit(workspaceRoot string) error {
 	if err := p.runPreflights(workspaceRoot); err != nil {
 		return err
@@ -60,12 +67,31 @@ func (p *Provider) dialOrSpawnAndInit(workspaceRoot string) error {
 	if err != nil {
 		return err
 	}
+	p.setPendingClient(client)
+	defer p.setPendingClient(nil)
+	if p.closing.Load() {
+		cleanupErr := client.Shutdown()
+		if cleanupErr != nil {
+			p.setClient(client)
+		}
+		return errors.Join(errProviderClosed, cleanupErr)
+	}
 	p.installClientHooks(client)
 	if err := p.initializeClient(client, workspaceRoot); err != nil {
-		_ = client.Shutdown()
-		return err
+		cleanupErr := client.Shutdown()
+		if cleanupErr != nil {
+			p.setClient(client)
+		}
+		return errors.Join(err, cleanupErr)
 	}
-	p.client = client
+	if p.closing.Load() {
+		cleanupErr := client.Shutdown()
+		if cleanupErr != nil {
+			p.setClient(client)
+		}
+		return errors.Join(errProviderClosed, cleanupErr)
+	}
+	p.setClient(client)
 	return nil
 }
 
@@ -153,7 +179,7 @@ func (p *Provider) installClientHooks(client *lspclient.Client) {
 	})
 }
 
-// initializeClient 执行 initialize/initialized 握手。
+// initializeClient completes the LSP initialize and initialized handshake.
 func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot string) error {
 	params := lspclient.InitializeParams{
 		ProcessID:        os.Getpid(),
@@ -171,19 +197,25 @@ func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot stri
 		params.InitializationOptions = opts
 	}
 	var result lspclient.InitializeResult
-	if err := client.Call("initialize", params, &result); err != nil {
+	if err := client.Call(lspclient.MethodInitialize, params, &result); err != nil {
 		return fmt.Errorf("initialize: %w", err)
 	}
 	p.capsMu.Lock()
 	p.caps = result.Capabilities
 	p.capsMu.Unlock()
-	if err := client.Notify("initialized", struct{}{}); err != nil {
+	if err := client.Notify(lspclient.MethodInitialized, struct{}{}); err != nil {
 		return fmt.Errorf("initialized: %w", err)
 	}
 	// 1. 强制延迟 (兜底机制)
 	if p.initDelay > 0 {
 		p.logger.Debug("waiting for init delay", slog.Duration("delay", p.initDelay))
-		time.Sleep(p.initDelay)
+		timer := time.NewTimer(p.initDelay)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-p.lifecycleContext().Done():
+			return errProviderClosed
+		}
 	}
 	// 2. 智能等待 (基于进度通知)
 	if err := p.WaitUntilReady(); err != nil {
@@ -195,50 +227,59 @@ func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot stri
 	return nil
 }
 
-// WaitUntilReady 阻塞等待 LSP 服务端完成所有后台任务。
+// errProviderClosed prevents a closed provider from publishing a late client.
+var errProviderClosed = errors.New(providerClosedMessage)
+
+const providerClosedMessage = "LSP provider is closed"
+
+// WaitUntilReady bounds progress observation without leaving condition waiters behind.
 func (p *Provider) WaitUntilReady() error {
+	if p.closing.Load() {
+		return errProviderClosed
+	}
 	if p.initTimeout <= 0 {
 		return nil
 	}
-	// 给服务端一个窗口期来发送第一个 "begin" 通知。
-	// 100ms 可能太短，rust-analyzer 解析 Cargo.toml 并决定启动 build.rs 可能需要更长时间。
-	// 我们暂时增加到 3 秒来观察，并循环检查。
-	p.logger.Debug("waiting for initial progress notification...")
-	for i := 0; i < 30; i++ {
-		time.Sleep(100 * time.Millisecond)
+	initial := time.NewTimer(3 * time.Second)
+	defer initial.Stop()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if p.closing.Load() {
+			return errProviderClosed
+		}
 		p.progressMu.RLock()
-		isIndexing := len(p.activeProgress) > 0
+		active := len(p.activeProgress) > 0
 		p.progressMu.RUnlock()
-		if isIndexing {
+		if active {
 			break
 		}
-	}
-	p.progressMu.RLock()
-	isIndexing := len(p.activeProgress) > 0
-	p.progressMu.RUnlock()
-	if !isIndexing {
-		// 没有后台任务，直接就绪
-		p.logger.Debug("no active progress found after initial wait, returning ready")
-		return nil
-	}
-	p.logger.Debug("lsp server is indexing, waiting...", slog.Duration("timeout", p.initTimeout))
-	// 有后台任务，开始阻塞等待，直到超时
-	done := make(chan struct{})
-	go func() {
-		p.progressMu.Lock()
-		defer p.progressMu.Unlock()
-		for len(p.activeProgress) > 0 {
-			p.readyCond.Wait()
+		select {
+		case <-initial.C:
+			return nil
+		case <-tick.C:
 		}
-		close(done)
-	}()
-	select {
-	case <-done:
-		p.logger.Debug("lsp server indexing finished")
-		return nil
-	case <-time.After(p.initTimeout):
+	}
+	p.progressMu.Lock()
+	expired := false
+	timer := time.AfterFunc(p.initTimeout, func() {
+		p.progressMu.Lock()
+		expired = true
+		p.readyCond.Broadcast()
+		p.progressMu.Unlock()
+	})
+	defer timer.Stop()
+	defer p.progressMu.Unlock()
+	for len(p.activeProgress) > 0 && !expired && !p.closing.Load() {
+		p.readyCond.Wait()
+	}
+	if p.closing.Load() {
+		return errProviderClosed
+	}
+	if expired {
 		return fmt.Errorf("timeout after %v", p.initTimeout)
 	}
+	return nil
 }
 
 // effectiveInitializationOptions 返回当前服务最终使用的初始化参数。
@@ -249,12 +290,14 @@ func effectiveInitializationOptions(spec *semtypes.LSPProviderConfig) json.RawMe
 	return spec.InitializationOptions
 }
 
-// resetForReconnect 清理失效客户端对应的会话状态。
-// 注意：docRefs（运行时引用计数）需要保留，以便 reopenCachedDocuments 恢复文档。
-func (p *Provider) resetForReconnect() {
-	if p.client != nil {
-		_ = p.client.Shutdown()
-		p.client = nil
+// resetForReconnect retains ownership when reclaiming a failed client fails.
+// Document references remain available for reopening after a successful reset.
+func (p *Provider) resetForReconnect() error {
+	if p.Client() != nil {
+		if err := p.Client().Abort(); err != nil {
+			return err
+		}
+		p.setClient(nil)
 	}
 	p.docMu.Lock()
 	p.docVersions = map[string]int{}
@@ -262,6 +305,7 @@ func (p *Provider) resetForReconnect() {
 	p.lastDiag = map[string][]lspclient.Diagnostic{}
 	// docRefs 保留，不清空——重连后 reopenCachedDocuments 需要它判断哪些文档应恢复
 	p.docMu.Unlock()
+	return nil
 }
 
 // fanoutDiagnostics 将诊断广播给等待者与钩子。
@@ -316,7 +360,7 @@ func (p *Provider) changeDocument(absPath, newText string) error {
 	p.docVersions[absPath] = version
 	p.docMu.Unlock()
 	p.sourceCache[absPath] = []byte(newText)
-	return p.client.Notify("textDocument/didChange", lspclient.DidChangeTextDocumentParams{TextDocument: lspclient.VersionedTextDocumentIdentifier{URI: pathToURI(absPath), Version: version}, ContentChanges: []lspclient.TextDocumentContentChangeEvent{{Text: newText}}})
+	return p.notify("textDocument/didChange", lspclient.DidChangeTextDocumentParams{TextDocument: lspclient.VersionedTextDocumentIdentifier{URI: pathToURI(absPath), Version: version}, ContentChanges: []lspclient.TextDocumentContentChangeEvent{{Text: newText}}})
 }
 
 // LastDiagnostics 返回指定文件最近一次诊断。

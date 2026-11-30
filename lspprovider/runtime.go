@@ -37,7 +37,7 @@ func (p *Provider) AcquireDoc(repoRoot, relPath string) (*DocHandle, error) {
 	return &DocHandle{RepoRoot: absRoot, RelPath: relPath, AbsPath: absPath, URI: pathToURI(absPath)}, nil
 }
 
-// ReleaseDoc 释放运行时文档引用并在最后一个引用结束时关闭文档。
+// ReleaseDoc releases a document reference and closes the last active reference.
 func (p *Provider) ReleaseDoc(handle *DocHandle) error {
 	if handle == nil {
 		return nil
@@ -51,7 +51,7 @@ func (p *Provider) ReleaseDoc(handle *DocHandle) error {
 	}
 	delete(p.docRefs, handle.AbsPath)
 	p.docMu.Unlock()
-	if p.client == nil {
+	if p.Client() == nil {
 		return nil
 	}
 	return p.closeDocument(handle.RepoRoot, handle.RelPath)

@@ -3,13 +3,14 @@ package semmgr
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/semantic/semtypes"
 	"log/slog"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/semtypes"
 )
 
 // EnrichAll schedules all available semantic services to perform full semantic enrichment
@@ -93,6 +94,9 @@ func (m *Manager) runEnrichForProvider(ctx context.Context, g memstore.ContextSt
 			)
 			continue
 		}
+		if err := m.checkProvider(ctx, provider, repoRoot); err != nil {
+			return nil, err
+		}
 		m.logger.InfoContext(ctx, "semantic enrichment starting",
 			slog.String("provider", provider.Name()),
 			slog.String("language", lang),
@@ -161,6 +165,9 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 	var primaryErr error
 	// If a primary service exists for this language, run incremental file enrichment.
 	if provider, ok := langProviders[lang]; ok && provider.Available() {
+		if err := m.checkProvider(ctx, provider, repoRoot); err != nil {
+			return nil, err
+		}
 		primary, primaryErr = provider.EnrichFile(ctx, g, repoRoot, filePath)
 	}
 	// Run supplemental services for this language (same rules as EnrichAll: no priority competition, all run).
@@ -172,6 +179,9 @@ func (m *Manager) EnrichFile(ctx context.Context, g memstore.ContextStore, repoR
 		for _, l := range p.Languages() {
 			if l != lang {
 				continue
+			}
+			if err := m.checkProvider(ctx, p, repoRoot); err != nil {
+				return nil, err
 			}
 			res, err := p.EnrichFile(ctx, g, repoRoot, filePath)
 			if err != nil {
@@ -212,8 +222,8 @@ func (m *Manager) hasLanguageInRepo(ctx context.Context, g memstore.ContextStore
 		return false, fmt.Errorf("read graph nodes: %w", err)
 	}
 	if len(nodes) == 0 {
-		// Empty graph: no node info to judge, let the Provider handle it.
-		return true, nil
+		// An empty graph has no task language requiring a deep probe.
+		return false, nil
 	}
 	for _, n := range nodes {
 		if !langSet[strings.ToLower(n.Language)] {

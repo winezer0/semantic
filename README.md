@@ -248,9 +248,13 @@ func main() {
 stats := mgr.Stats()
 for _, s := range stats {
     fmt.Printf("%s (%s): %s\n", s.Name, s.Language, s.Status)
-    // Status: "ready" / "unavailable" / "error"
+    // Status: "unchecked" / "ready" / "unavailable" / "error"
 }
 ```
+
+注册 Provider 只检查能否发现命令或有效的外部连接配置，状态为 `unchecked`。Manager 在任务语言匹配、需要使用该 Provider 时才执行深度探测。同一配置、命令、参数、环境和工作区的并发探测会合并；成功缓存五分钟，失败一秒后可重试。配置调整后可调用 `InvalidateHealth()` 主动失效。
+
+自行启动的 LSP、命令健康检查和 cargo 预检统一由 processkit 管理进程树。临时检查在回收结束或明确报告清理失败后返回；执行期限与清理期限独立。外部连接只断开本方连接，不发送终止服务的 shutdown/exit。当前交互式 processkit API 通过相邻源码和 go.mod 本地 replace 引入，独立分发前需要发布相应 processkit 版本。
 
 ## 依赖要求
 

@@ -1,14 +1,23 @@
 package lspclient
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
-	"os"
-	"os/exec"
-	"runtime"
-	"strconv"
+	"sync"
 	"time"
+
+	"github.com/winezer0/processkit/processrunner"
+)
+
+const (
+	transportExitGrace             = 250 * time.Millisecond
+	transportCleanupTimeout        = 15 * time.Second
+	transportAlreadyStartedMessage = "transport already started"
+	transportStoppedMessage        = "transport has been stopped"
+	transportDialFailureMessage    = "dial %s %s: %w"
 )
 
 // Transport defines the underlying transport abstraction between the client and the language server.
@@ -25,62 +34,60 @@ type SpawnTransport struct {
 	Args          []string
 	Env           []string
 	WorkspaceRoot string
-	cmd           *exec.Cmd
+	mu            sync.Mutex
+	handle        *processrunner.Handle
+	stopped       bool
 }
 
 // Start starts the language server process and returns its stdin/stdout pipes.
 // stderr is not bound to os.Stderr to avoid child process logs polluting the main process output;
 // it also prevents stderr pipe buffer from filling up and blocking the process on Windows.
 func (s *SpawnTransport) Start() (io.WriteCloser, io.Reader, error) {
-	cmd := exec.Command(s.Command, s.Args...)
-	cmd.Dir = s.WorkspaceRoot
-	cmd.Stderr = io.Discard
-	if len(s.Env) > 0 {
-		cmd.Env = append(os.Environ(), s.Env...)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopped {
+		return nil, nil, errors.New(transportStoppedMessage)
 	}
-	stdin, err := cmd.StdinPipe()
+	if s.handle != nil {
+		return nil, nil, errors.New(transportAlreadyStartedMessage)
+	}
+	env, err := processrunner.ParseEnvironment(s.Env)
 	if err != nil {
-		return nil, nil, fmt.Errorf("stdin pipe: %w", err)
+		return nil, nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
+	handle, streams, err := processrunner.StartStdio(context.Background(), processrunner.Invocation{
+		Name: s.Command, Binary: s.Command, Args: s.Args, Directory: s.WorkspaceRoot, Environment: env,
+	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("stdout pipe: %w", err)
+		return nil, nil, err
 	}
-	if err := cmd.Start(); err != nil {
-		return nil, nil, fmt.Errorf("start %s: %w", s.Command, err)
-	}
-	s.cmd = cmd
-	return stdin, stdout, nil
+	s.handle = handle
+	return streams.Stdin, streams.Stdout, nil
 }
 
 // Stop stops the language server subprocess and waits for resource release.
-// Uses taskkill /F /T on Windows to kill the process tree, preventing child processes (Java/PHP etc.)
-// from holding pipes and causing cmd.Wait() to never return.
+// A bounded grace period precedes tree cancellation; cleanup errors remain observable.
 func (s *SpawnTransport) Stop() error {
-	if s.cmd == nil || s.cmd.Process == nil {
+	s.mu.Lock()
+	s.stopped = true
+	handle := s.handle
+	s.mu.Unlock()
+	if handle == nil {
 		return nil
 	}
-	pid := s.cmd.Process.Pid
-	done := make(chan error, 1)
-	go func() { done <- s.cmd.Wait() }()
 	select {
-	case err := <-done:
-		return err
-	case <-time.After(5 * time.Second):
-		// Try graceful kill first; on Windows additionally kill the process tree.
-		if runtime.GOOS == "windows" && pid > 0 {
-			_ = exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(pid)).Run()
-		} else {
-			_ = s.cmd.Process.Kill()
-		}
-		// Wait at most 3 more seconds, give up if not returned (pipes held by child processes may block forever).
-		select {
-		case err := <-done:
-			return err
-		case <-time.After(3 * time.Second):
-			return fmt.Errorf("process %d did not exit after kill", pid)
-		}
+	case <-handle.Done():
+	case <-time.After(transportExitGrace):
+		handle.Stop()
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), transportCleanupTimeout)
+	defer cancel()
+	result, err := handle.Wait(ctx)
+	if result.StopReason == processrunner.StopCanceled && errors.Is(err, context.Canceled) {
+		// Cancellation is requested by this owner; independent cleanup failures survive.
+		return handle.CleanupError()
+	}
+	return err
 }
 
 // SendsShutdown returns whether this transport needs to send a standard LSP shutdown handshake.
@@ -95,13 +102,24 @@ type DialTransport struct {
 	Address    string
 	conn       net.Conn
 	connWriter *dialWriter
+	mu         sync.Mutex
+	stopped    bool
+	stopErr    error
 }
 
 // Start establishes a connection to the external language server and returns read/write handles.
 func (d *DialTransport) Start() (io.WriteCloser, io.Reader, error) {
-	conn, err := net.Dial(d.Network, d.Address)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.stopped {
+		return nil, nil, errors.New(transportStoppedMessage)
+	}
+	if d.conn != nil {
+		return nil, nil, errors.New(transportAlreadyStartedMessage)
+	}
+	conn, err := net.DialTimeout(d.Network, d.Address, 10*time.Second)
 	if err != nil {
-		return nil, nil, fmt.Errorf("dial %s %s: %w", d.Network, d.Address, err)
+		return nil, nil, fmt.Errorf(transportDialFailureMessage, d.Network, d.Address, err)
 	}
 	d.conn = conn
 	d.connWriter = &dialWriter{conn: conn}
@@ -110,10 +128,15 @@ func (d *DialTransport) Start() (io.WriteCloser, io.Reader, error) {
 
 // Stop closes the underlying network connection.
 func (d *DialTransport) Stop() error {
-	if d.conn == nil {
-		return nil
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.stopped {
+		d.stopped = true
+		if d.conn != nil {
+			d.stopErr = d.conn.Close()
+		}
 	}
-	return d.conn.Close()
+	return d.stopErr
 }
 
 // SendsShutdown returns whether dial mode needs to proactively shut down the server.

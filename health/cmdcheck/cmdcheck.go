@@ -9,11 +9,16 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
-	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/winezer0/processkit/processrunner"
+)
+
+const (
+	commandCleanupDeadlineMessage    = "command cleanup deadline exceeded; cleanup owner retained"
+	processCleanupUnconfirmedMessage = "process %d cleanup not confirmed: %w"
 )
 
 // ErrUnsupported sentinel value: indicates the binary started but does not support this argument, caller should try next strategy.
@@ -29,7 +34,7 @@ var unsupportedArgPatterns = []string{
 }
 
 // synchronizedBuffer permits timeout-path output inspection while os/exec's
-// pipe-copy goroutine is still draining child output.
+// output reader is copying child output.
 type synchronizedBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -87,67 +92,50 @@ func MatchPattern(output, pattern string) (bool, error) {
 	return strings.Contains(output, p), nil
 }
 
-// killProcess forcefully terminates a process started by cmd and all its child processes.
-// On Windows, Process.Kill() only terminates the direct process; Java and other grandchild
-// processes survive and continue holding pipes, requiring an additional taskkill /T to kill the process tree.
-func killProcess(cmd *exec.Cmd) {
-	if cmd == nil || cmd.Process == nil {
-		return
-	}
-	pid := cmd.Process.Pid
-	if runtime.GOOS == "windows" && pid > 0 {
-		// /T = process tree, /F = force.
-		_ = exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(pid)).Run()
-	}
-	_ = cmd.Process.Kill()
-}
-
 // TryRunCmd runs a command check, validating exit code and allow/deny patterns.
 // If the process does not exit after timeout, it is killed and the already-captured output is used for validation.
-// On Windows, Wait() may block indefinitely after kill (child processes holding pipes),
-// so the timeout path uses buffered output directly without waiting for Wait().
+// Cleanup and pipe draining finish before output matching or success is returned.
 func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput string, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, command, args...)
+	return Check(ctx, Request{Invocation: processrunner.Invocation{Name: command, Binary: command, Args: args}, ExpectOutput: expectOutput, UnexpectedOutput: unexpectedOutput})
+}
 
-	// Merge stdout and stderr into the same buffer to avoid Windows .cmd wrapper
-	// pipe redirection issues (cmd.Stderr = cmd.Stdout cannot penetrate to child process node.exe).
+// Request configures one command check without changing the compatibility entry point.
+type Request struct {
+	Invocation       processrunner.Invocation
+	ExpectOutput     string
+	UnexpectedOutput string
+}
+
+// Check checks a managed invocation and preserves matching and execution errors.
+func Check(ctx context.Context, request Request) error {
+	command, args := request.Invocation.Binary, request.Invocation.Args
+	expectOutput, unexpectedOutput := request.ExpectOutput, request.UnexpectedOutput
+
 	var buf synchronizedBuffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-
-	if err := cmd.Start(); err != nil {
+	request.Invocation.Stdout, request.Invocation.Stderr = &buf, &buf
+	handle, err := processrunner.Start(ctx, request.Invocation, processrunner.RunOptions{})
+	if err != nil {
 		if isUnsupportedArgError(err) {
 			return ErrUnsupported
 		}
 		return err
 	}
-
-	// Unblock Wait(): on Windows, the platform layer may wait for pipe closure before
-	// WaitForSingleObject; use goroutine + select to avoid blocking the main flow.
-	waitDone := make(chan error, 1)
-	go func() {
-		waitDone <- cmd.Wait()
-	}()
-
-	var waitErr error
-	var timedOut bool
-	select {
-	case waitErr = <-waitDone:
-		// Normal exit.
-	case <-ctx.Done():
-		// Timeout → async kill process tree, don't wait for Wait() return.
-		timedOut = true
-		go func() {
-			killProcess(cmd)
-			// Provide exit path for Wait goroutine to prevent permanent leak.
-			select {
-			case <-waitDone:
-			case <-time.After(5 * time.Second):
-			}
-		}()
+	waitCtx, cancelWait := context.WithTimeout(context.WithoutCancel(ctx), cleanupWaitBudget(ctx))
+	defer cancelWait()
+	result, waitErr := handle.Wait(waitCtx)
+	if waitCtx.Err() != nil {
+		handle.Stop()
+		return errors.Join(waitErr, errors.New(commandCleanupDeadlineMessage))
+	}
+	if cleanupErr := handle.CleanupError(); cleanupErr != nil {
+		return errors.Join(waitErr, cleanupErr)
+	}
+	timedOut := result.StopReason == processrunner.StopDeadline
+	if result.StopReason == processrunner.StopCanceled {
+		return waitErr
 	}
 
 	output := buf.String()
@@ -201,28 +189,48 @@ func TryRunCmd(command string, args []string, expectOutput, unexpectedOutput str
 func QuickStart(command string, execTimeout, grace time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
 	defer cancel()
+	return QuickStartContext(ctx, processrunner.Invocation{Name: command, Binary: command}, grace)
+}
 
-	cmd := exec.CommandContext(ctx, command)
-	cmd.Stdin = nil
-
-	if err := cmd.Start(); err != nil {
+// QuickStartContext performs a cancellable liveness check using one managed tree.
+func QuickStartContext(ctx context.Context, invocation processrunner.Invocation, grace time.Duration) error {
+	command := invocation.Binary
+	handle, err := processrunner.Start(ctx, invocation, processrunner.RunOptions{})
+	if err != nil {
 		return fmt.Errorf("%s: start failed: %w", command, err)
 	}
-
-	done := make(chan error, 1)
-	go func() {
-		done <- cmd.Wait()
-	}()
-
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
 	select {
-	case err := <-done:
+	case <-handle.Done():
+		_, err := handle.Wait(context.Background())
 		if err != nil {
 			return fmt.Errorf("%s exited immediately: %w", command, err)
 		}
 		return fmt.Errorf("%s exited immediately with code 0", command)
-	case <-time.After(grace):
-		_ = cmd.Process.Kill()
-		<-done
-		return nil
+	case <-ctx.Done():
+		return errors.Join(ctx.Err(), stopAndWait(handle))
+	case <-timer.C:
+		return stopAndWait(handle)
 	}
+}
+
+// cleanupWaitBudget reserves an independent bounded interval beyond execution.
+func cleanupWaitBudget(ctx context.Context) time.Duration {
+	if deadline, ok := ctx.Deadline(); ok {
+		return max(time.Until(deadline), 0) + 20*time.Second
+	}
+	return 20 * time.Second
+}
+
+// stopAndWait returns success only after the managed tree has completed cleanup.
+func stopAndWait(handle *processrunner.Handle) error {
+	handle.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := handle.Wait(ctx)
+	if ctx.Err() != nil {
+		return fmt.Errorf(processCleanupUnconfirmedMessage, handle.Snapshot().PID, err)
+	}
+	return handle.CleanupError()
 }

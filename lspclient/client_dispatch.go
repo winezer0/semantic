@@ -75,7 +75,7 @@ func (c *Client) dispatchRequestBody(body []byte) {
 		Result  any             `json:"result,omitempty"`
 		Error   *JSONRPCError   `json:"error,omitempty"`
 	}
-	resp := response{JSONRPC: "2.0", ID: req.ID}
+	resp := response{JSONRPC: JSONRPCVersion, ID: req.ID}
 	if !ok {
 		resp.Error = &JSONRPCError{Code: -32601, Message: "method not found: " + req.Method}
 		_ = c.send(resp)

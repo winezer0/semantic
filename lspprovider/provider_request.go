@@ -2,24 +2,31 @@ package lspprovider
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/winezer0/semantic/lspclient"
 	"path/filepath"
 )
 
-// request 执行一次可自动重连的 LSP 请求。
+// request retries a disconnected session only after its resources are reclaimed.
 func (p *Provider) request(repoRoot, method string, params any, result any) error {
 	if err := p.ensureClient(repoRoot); err != nil {
 		return err
 	}
-	err := p.client.Call(method, params, result)
+	client := p.Client()
+	if client == nil {
+		return errProviderClosed
+	}
+	err := client.Call(method, params, result)
 	if !isServerExitError(err) {
 		return err
 	}
 	p.reconnectMu.Lock()
 	defer p.reconnectMu.Unlock()
 	p.reconnectCount.Add(1)
-	p.resetForReconnect()
+	if cleanupErr := p.resetForReconnect(); cleanupErr != nil {
+		return errors.Join(err, cleanupErr)
+	}
 	if err := p.ensureClientLocked(repoRoot); err != nil {
 		return err
 	}
@@ -30,10 +37,10 @@ func (p *Provider) request(repoRoot, method string, params any, result any) erro
 		content, hasContent := p.sourceCache[p.reconnectDocPath]
 		p.docMu.RUnlock()
 		if hasContent {
-			_ = p.enrichOpenDoc(p.client, p.reconnectDocPath, content)
+			_ = p.enrichOpenDoc(p.Client(), p.reconnectDocPath, content)
 		}
 	}
-	return p.client.Call(method, params, result)
+	return p.Client().Call(method, params, result)
 }
 
 // Definition 查询指定位置的定义位置，返回 LSP Location 列表。

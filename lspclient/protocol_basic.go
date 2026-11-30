@@ -2,6 +2,15 @@ package lspclient
 
 import "encoding/json"
 
+// LSP lifecycle methods are shared by clients, providers and health probes.
+const (
+	MethodInitialize  = "initialize"
+	MethodInitialized = "initialized"
+	MethodShutdown    = "shutdown"
+	MethodExit        = "exit"
+	JSONRPCVersion    = "2.0"
+)
+
 type InitializeParams struct {
 	ProcessID             int                `json:"processId"`
 	RootURI               string             `json:"rootUri"`

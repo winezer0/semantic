@@ -22,7 +22,7 @@ func (p *Provider) readSource(repoRoot, relPath string) ([]byte, error) {
 	return content, nil
 }
 
-// openDocument 在底层客户端中打开指定文档。
+// openDocument opens a document using one synchronized client snapshot.
 func (p *Provider) openDocument(repoRoot, relPath string, content []byte) error {
 	absPath := filepath.Join(repoRoot, relPath)
 	p.docMu.Lock()
@@ -39,7 +39,7 @@ func (p *Provider) openDocument(repoRoot, relPath string, content []byte) error 
 	p.openDocs[absPath] = true
 	p.docVersions[absPath] = 1
 	p.docMu.Unlock()
-	return p.client.Notify("textDocument/didOpen", lspclient.DidOpenTextDocumentParams{
+	return p.notify("textDocument/didOpen", lspclient.DidOpenTextDocumentParams{
 		TextDocument: lspclient.TextDocumentItem{
 			URI:        pathToURI(absPath),
 			LanguageID: LanguageIDForPath(absPath),
@@ -49,7 +49,7 @@ func (p *Provider) openDocument(repoRoot, relPath string, content []byte) error 
 	})
 }
 
-// closeDocument 在底层客户端中关闭指定文档。
+// closeDocument closes a document on the current client.
 func (p *Provider) closeDocument(repoRoot, relPath string) error {
 	absPath := filepath.Join(repoRoot, relPath)
 	p.docMu.Lock()
@@ -60,9 +60,18 @@ func (p *Provider) closeDocument(repoRoot, relPath string) error {
 	delete(p.openDocs, absPath)
 	delete(p.docVersions, absPath)
 	p.docMu.Unlock()
-	return p.client.Notify("textDocument/didClose", lspclient.DidCloseTextDocumentParams{
+	return p.notify("textDocument/didClose", lspclient.DidCloseTextDocumentParams{
 		TextDocument: lspclient.TextDocumentIdentifier{URI: pathToURI(absPath)},
 	})
+}
+
+// notify retains one client snapshot across concurrent reconnect or close.
+func (p *Provider) notify(method string, params any) error {
+	client := p.Client()
+	if client == nil {
+		return errProviderClosed
+	}
+	return client.Notify(method, params)
 }
 
 // enrichOpenDoc 在指定客户端上执行一次 didOpen。

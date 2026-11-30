@@ -3,15 +3,24 @@ package lspclient
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/winezer0/semantic/internal/logging"
 	"io"
 	"log/slog"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/winezer0/semantic/internal/logging"
+)
+
+const (
+	shutdownDeadlineMessage        = "LSP shutdown handshake deadline exceeded"
+	lifecyclePanicMessage          = "LSP lifecycle operation panicked: %v"
+	invalidTransportStreamsMessage = "LSP transport returned incomplete stdio streams"
 )
 
 // NotificationHandler defines a handler for server notifications.
@@ -22,22 +31,27 @@ type RequestHandler func(method string, params json.RawMessage) (result any, err
 
 // Client represents a JSON-RPC over LSP client instance.
 type Client struct {
-	transport   Transport
-	stdin       io.WriteCloser
-	stdout      *bufio.Reader
-	reqID       atomic.Int64
-	pending     sync.Map
-	logger      *slog.Logger
-	done        chan struct{}
-	mu          sync.Mutex
-	shutting    bool       // Client is shutting down.
-	closed      bool       // Client is closed.
-	writeMu     sync.Mutex // Serializes stdin frame writes, independent of mu to avoid deadlocks.
-	notifMu     sync.RWMutex
-	notifMap    map[string]NotificationHandler
-	reqMu       sync.RWMutex
-	reqMap      map[string]RequestHandler
-	CallTimeout time.Duration // Timeout per Call; 0 means no timeout (default 30s).
+	abortOnce    sync.Once
+	abortErr     error
+	shutdownOnce sync.Once
+	shutdownDone chan struct{}
+	shutdownErr  error
+	transport    Transport
+	stdin        io.WriteCloser
+	stdout       *bufio.Reader
+	reqID        atomic.Int64
+	pending      sync.Map
+	logger       *slog.Logger
+	done         chan struct{}
+	mu           sync.Mutex
+	shutting     bool       // Client is shutting down.
+	closed       bool       // Client is closed.
+	writeMu      sync.Mutex // Serializes stdin frame writes, independent of mu to avoid deadlocks.
+	notifMu      sync.RWMutex
+	notifMap     map[string]NotificationHandler
+	reqMu        sync.RWMutex
+	reqMap       map[string]RequestHandler
+	CallTimeout  time.Duration // Timeout per Call; new clients default to 10s.
 }
 type jsonRPCRequest struct {
 	JSONRPC string `json:"jsonrpc"`
@@ -75,7 +89,10 @@ func NewClient(command string, args, env []string, workspaceRoot string, logger 
 func NewClientWithTransport(t Transport, logger *slog.Logger) (*Client, error) {
 	stdin, stdout, err := t.Start()
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, lifecycleOperation(t.Stop))
+	}
+	if stdin == nil || stdout == nil {
+		return nil, errors.Join(errors.New(invalidTransportStreamsMessage), lifecycleOperation(t.Stop))
 	}
 	if logger == nil {
 		logger = logging.Nop()
@@ -94,14 +111,15 @@ func newClient(t Transport, stdin io.WriteCloser, stdout *bufio.Reader, logger *
 		logger = logging.Nop()
 	}
 	c := &Client{
-		transport:   t,
-		stdin:       stdin,
-		stdout:      stdout,
-		logger:      logging.Normalize(logger),
-		done:        make(chan struct{}),
-		notifMap:    make(map[string]NotificationHandler),
-		reqMap:      make(map[string]RequestHandler),
-		CallTimeout: 3 * time.Second,
+		transport:    t,
+		stdin:        stdin,
+		stdout:       stdout,
+		logger:       logging.Normalize(logger),
+		done:         make(chan struct{}),
+		shutdownDone: make(chan struct{}),
+		notifMap:     make(map[string]NotificationHandler),
+		reqMap:       make(map[string]RequestHandler),
+		CallTimeout:  10 * time.Second,
 	}
 	go c.readResponses()
 	return c
@@ -126,11 +144,16 @@ func (c *Client) Done() <-chan struct{} { return c.done }
 
 // Call sends a request and waits for the response.
 func (c *Client) Call(method string, params any, result any) error {
+	return c.call(method, params, result, c.CallTimeout)
+}
+
+// call applies one operation's deadline without mutating shared client configuration.
+func (c *Client) call(method string, params any, result any, timeout time.Duration) error {
 	id := c.reqID.Add(1)
 	respCh := make(chan *jsonRPCResponse, 1)
 	c.pending.Store(id, respCh)
 	defer c.pending.Delete(id)
-	if err := c.send(jsonRPCRequest{JSONRPC: "2.0", ID: id, Method: method, Params: params}); err != nil {
+	if err := c.send(jsonRPCRequest{JSONRPC: JSONRPCVersion, ID: id, Method: method, Params: params}); err != nil {
 		return fmt.Errorf("send %s: %w", method, err)
 	}
 	select {
@@ -144,61 +167,74 @@ func (c *Client) Call(method string, params any, result any) error {
 		return nil
 	case <-c.done:
 		return fmt.Errorf("LSP server exited")
-	case <-time.After(c.CallTimeout):
-		// Drain the pending channel to prevent goroutine leak if response arrives later
-		go func() { respCh <- nil }()
-		return fmt.Errorf("LSP call %q timed out after %v", method, c.CallTimeout)
+	case <-time.After(timeout):
+		// Deferred deletion makes late responses harmless without a drain goroutine.
+		return fmt.Errorf("LSP call %q timed out after %v", method, timeout)
 	}
 }
 
 // Notify sends a notification without waiting for a response.
 func (c *Client) Notify(method string, params any) error {
-	return c.send(jsonRPCNotification{JSONRPC: "2.0", Method: method, Params: params})
+	return c.send(jsonRPCNotification{JSONRPC: JSONRPCVersion, Method: method, Params: params})
 }
 
-// Shutdown closes the client and releases transport resources.
+const shutdownGrace = 3 * time.Second
+
+// Shutdown completes the LSP handshake within a bounded grace period and joins cleanup.
 func (c *Client) Shutdown() error {
-	c.mu.Lock()
-	if c.closed {
+	c.shutdownOnce.Do(func() {
+		defer close(c.shutdownDone)
+		c.mu.Lock()
+		closed := c.closed
 		c.mu.Unlock()
+		if !closed && c.transport != nil && c.transport.SendsShutdown() {
+			handshake := make(chan error, 1)
+			go func() {
+				handshake <- lifecycleOperation(func() error {
+					err := c.call(MethodShutdown, nil, nil, shutdownGrace)
+					return errors.Join(err, c.Notify(MethodExit, nil))
+				})
+			}()
+			select {
+			case c.shutdownErr = <-handshake:
+			case <-time.After(shutdownGrace):
+				c.shutdownErr = errors.New(shutdownDeadlineMessage)
+			}
+		}
+		c.shutdownErr = errors.Join(c.shutdownErr, c.Abort())
+	})
+	<-c.shutdownDone
+	return c.shutdownErr
+}
+
+// Abort interrupts protocol I/O and waits for owned transport cleanup.
+func (c *Client) Abort() error {
+	c.abortOnce.Do(func() {
+		c.mu.Lock()
+		if !c.closed {
+			c.closed = true
+			close(c.done)
+		}
+		c.mu.Unlock()
+		c.abortErr = lifecycleOperation(c.stdin.Close)
+		if errors.Is(c.abortErr, os.ErrClosed) {
+			c.abortErr = nil
+		}
 		if c.transport != nil {
-			_ = c.transport.Stop()
+			c.abortErr = errors.Join(c.abortErr, lifecycleOperation(c.transport.Stop))
 		}
-		return nil
-	}
-	if c.shutting {
-		c.mu.Unlock()
-		return nil
-	}
-	c.shutting = true
-	sendsShutdown := c.transport != nil && c.transport.SendsShutdown()
-	c.mu.Unlock()
-	if sendsShutdown {
-		// 1. Send shutdown request and wait for response.
-		// Note: We use Call here, which blocks waiting for the server's response.
-		// If the server crashes while handling shutdown, Call may return an error, but we still proceed to send exit.
-		err := c.Call("shutdown", nil, nil)
-		if err != nil {
-			c.logger.Warn("LSP shutdown request failed", slog.Any("error", err))
+	})
+	return c.abortErr
+}
+
+// lifecycleOperation preserves cleanup errors even when an injected transport panics.
+func lifecycleOperation(operation func() error) (err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			err = fmt.Errorf(lifecyclePanicMessage, value)
 		}
-		// 2. Send exit notification.
-		_ = c.Notify("exit", nil)
-		// 3. Give the process a short buffer time to clean up and exit on its own.
-		// Many LSP servers (e.g. pyright) need some time to release resources after receiving exit.
-		time.Sleep(100 * time.Millisecond)
-	}
-	c.mu.Lock()
-	if !c.closed {
-		c.closed = true
-		close(c.done)
-		// Close stdin to unblock any send goroutine that may be blocked on Write.
-		_ = c.stdin.Close()
-	}
-	c.mu.Unlock()
-	if c.transport == nil {
-		return nil
-	}
-	return c.transport.Stop()
+	}()
+	return operation()
 }
 
 // send sends a message in LSP Content-Length frame format.
@@ -243,9 +279,7 @@ func (c *Client) readResponses() {
 			close(c.done)
 		}
 		c.mu.Unlock()
-		// Attempt to restart reading after a short backoff so transient panics don't kill the client permanently
-		time.Sleep(100 * time.Millisecond)
-		go c.readResponses()
+
 	}()
 	for {
 		contentLength := -1

@@ -3,13 +3,23 @@ package lspcheck
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/winezer0/semantic/lspclient"
-	"github.com/winezer0/semantic/semtypes"
 	"log/slog"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/winezer0/semantic/lspclient"
+	"github.com/winezer0/semantic/semtypes"
+)
+
+const (
+	checkPanicMessage        = "lsp health check panicked: %v"
+	startClientMessage       = "start lsp client: %w"
+	initializeFailureMessage = "initialize: %w"
+	cleanupDeadlineMessage   = "lsp cleanup deadline exceeded; cleanup owner retained"
+	cleanupPanicMessage      = "lsp cleanup panicked: %v"
 )
 
 // DefaultMaxLSPTimeout is the maximum allowed time for LSP health checks; exceeding this indicates abnormal environment.
@@ -32,91 +42,123 @@ func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCh
 //  2. LSP connection establishment: start client and complete initialize/initialized handshake
 //     The entire check is controlled by the top-level context timeout. On timeout, the child process is forcefully killed to ensure no leaks.
 func CheckTimeoutWithTransport(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *slog.Logger, timeout time.Duration, factory TransportFactory) error {
-	workspace := workspaceRoot(spec)
-	ctx, cancel := context.WithTimeout(context.Background(), timeout+2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	// Share client reference for forced kill on timeout.
-	var (
-		clientMu sync.Mutex
-		client   *lspclient.Client
-	)
-	done := make(chan error, 1)
+	return CheckContext(ctx, Request{Command: command, Args: args, Env: env, Spec: spec, Logger: logger, Factory: factory})
+}
+
+const cleanupTimeout = 20 * time.Second
+
+// Request configures one cancellable LSP health check.
+type Request struct {
+	Command   string
+	Args, Env []string
+	Spec      *semtypes.LSPHealthCheckSpec
+	Logger    *slog.Logger
+	Factory   TransportFactory
+}
+
+// CheckContext retains ownership even when a custom factory completes after cancellation.
+func CheckContext(ctx context.Context, request Request) error {
+	ctx, cancel := context.WithTimeout(ctx, DefaultMaxLSPTimeout)
+	defer cancel()
+	var mu sync.Mutex
+	var client *lspclient.Client
+	finished := make(chan error, 1)
+	executed := make(chan struct{})
 	go func() {
+		var checkErr error
+		var transport lspclient.Transport
 		defer func() {
-			if r := recover(); r != nil {
-				done <- fmt.Errorf("lsp health check panicked: %v", r)
+			if value := recover(); value != nil {
+				checkErr = fmt.Errorf(checkPanicMessage, value)
 			}
+			close(executed)
+			mu.Lock()
+			c := client
+			mu.Unlock()
+			checkErr = errors.Join(checkErr, cleanupClient(c, transport))
+			finished <- checkErr
 		}()
+		workspace := workspaceRoot(request.Spec)
 		var c *lspclient.Client
 		var err error
-		if factory != nil {
-			transport, transportErr := factory(command, args, env, workspace)
-			if transportErr != nil {
-				done <- fmt.Errorf("start lsp client: %w", transportErr)
-				return
+		if request.Factory != nil {
+			transport, err = request.Factory(request.Command, request.Args, request.Env, workspace)
+			if err == nil {
+				c, err = lspclient.NewClientWithTransport(transport, request.Logger)
 			}
-			c, err = lspclient.NewClientWithTransport(transport, logger)
 		} else {
-			c, err = lspclient.NewClient(command, args, env, workspace, logger)
+			c, err = lspclient.NewClient(request.Command, request.Args, request.Env, workspace, request.Logger)
 		}
-		if err != nil {
-			done <- fmt.Errorf("start lsp client: %w", err)
-			return
-		}
-		// Register for the outer scope so it can force kill on timeout.
-		clientMu.Lock()
+		mu.Lock()
 		client = c
-		clientMu.Unlock()
-		c.CallTimeout = timeout
-		params := defaultInitializeParams(spec)
-		if err := c.Call("initialize", params, &lspclient.InitializeResult{}); err != nil {
-			_ = c.Shutdown()
-			select {
-			case done <- fmt.Errorf("initialize: %w", err):
-			default:
-			}
+		mu.Unlock()
+		if err != nil {
+			checkErr = fmt.Errorf(startClientMessage, err)
 			return
 		}
-		if err := c.Notify("initialized", struct{}{}); err != nil {
-			_ = c.Shutdown()
-			select {
-			case done <- fmt.Errorf("initialized: %w", err):
-			default:
-			}
+		if ctx.Err() != nil {
+			checkErr = ctx.Err()
 			return
 		}
-		done <- nil
-		_ = c.Shutdown()
+		c.CallTimeout = min(DefaultMaxLSPTimeout, time.Until(deadline(ctx)))
+		if err = c.Call(lspclient.MethodInitialize, defaultInitializeParams(request.Spec), &lspclient.InitializeResult{}); err != nil {
+			checkErr = fmt.Errorf(initializeFailureMessage, err)
+			return
+		}
+		checkErr = c.Notify(lspclient.MethodInitialized, struct{}{})
 	}()
+	var executionErr error
 	select {
-	case err := <-done:
-		return err
+	case <-executed:
 	case <-ctx.Done():
-		// Timeout → force kill child process.
-		clientMu.Lock()
-		if client != nil {
-			_ = killClient(client)
+		executionErr = ctx.Err()
+		mu.Lock()
+		c := client
+		mu.Unlock()
+		if c != nil {
+			go c.Abort()
 		}
-		clientMu.Unlock()
-		return fmt.Errorf("lsp health check timed out after %v: server not responding, environment may be abnormal", timeout)
+	}
+	timer := time.NewTimer(cleanupTimeout)
+	defer timer.Stop()
+	select {
+	case err := <-finished:
+		return errors.Join(executionErr, err)
+	case <-timer.C:
+		return errors.Join(executionErr, errors.New(cleanupDeadlineMessage))
 	}
 }
 
-// killClient sends shutdown and closes the client, waiting at most 2 seconds.
+// cleanupClient converts cleanup panics into explicit failures for the caller.
+func cleanupClient(client *lspclient.Client, transport lspclient.Transport) (err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			err = fmt.Errorf(cleanupPanicMessage, value)
+		}
+	}()
+	if client != nil {
+		return client.Shutdown()
+	}
+	if transport != nil {
+		return transport.Stop()
+	}
+	return nil
+}
+
+// deadline returns the execution deadline used for the initialization call.
+func deadline(ctx context.Context) time.Time {
+	value, _ := ctx.Deadline()
+	return value
+}
+
+// killClient waits for transport resource cleanup.
 func killClient(client *lspclient.Client) error {
 	if client == nil {
 		return nil
 	}
-	ch := make(chan error, 1)
-	go func() {
-		ch <- client.Shutdown()
-	}()
-	select {
-	case err := <-ch:
-		return err
-	case <-time.After(2 * time.Second):
-		return nil
-	}
+	return client.Abort()
 }
 func workspaceRoot(spec *semtypes.LSPHealthCheckSpec) string {
 	if spec != nil && spec.WorkspaceRoot != "" {

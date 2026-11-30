@@ -2,9 +2,11 @@ package scip
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/processkit/processrunner"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/scipclient"
 	"github.com/winezer0/semantic/scipstrategy"
@@ -12,7 +14,6 @@ import (
 	"github.com/winezer0/semantic/symbolmap"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,11 +22,11 @@ import (
 // Enrich fully processes a repository: runs SCIP index generation, parses the index file, and writes semantic data to the graph store.
 func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
-	indexFile, err := p.runIndexer(repoRoot)
+	indexFile, err := p.runIndexer(ctx, repoRoot)
 	if err != nil {
 		return nil, fmt.Errorf("scip indexer failed: %w", err)
 	}
-	defer func() { _ = os.Remove(indexFile) }()
+	defer func() { _ = os.RemoveAll(filepath.Dir(indexFile)) }()
 	index, err := scipclient.ParseSCIPFile(indexFile)
 	if err != nil {
 		return nil, fmt.Errorf("scip parse failed: %w", err)
@@ -46,7 +47,7 @@ func (p *Provider) EnrichFile(ctx context.Context, g memstore.ContextStore, repo
 }
 
 // runIndexer runs the SCIP index command, generates an index.scip temp file, and returns its full path.
-func (p *Provider) runIndexer(repoRoot string) (string, error) {
+func (p *Provider) runIndexer(parent context.Context, repoRoot string) (string, error) {
 	tmpDir, err := os.MkdirTemp("", "gortex-scip-*")
 	if err != nil {
 		return "", err
@@ -55,16 +56,19 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 	args := make([]string, len(p.args))
 	copy(args, p.args)
 	args = append(args, "--output", outputPath)
-	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
+	ctx, cancel := context.WithTimeout(parent, p.timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, p.command, args...)
-	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(), "SCIP_OUTPUT="+outputPath)
-	output, err := cmd.CombinedOutput()
+	result, err := processrunner.Run(ctx, processrunner.Invocation{
+		Binary: p.command, Args: args, Directory: repoRoot, Environment: map[string]string{"SCIP_OUTPUT": outputPath},
+	}, processrunner.RunOptions{})
+	output := result.Output
+	if ctx.Err() != nil {
+		err = errors.Join(err, ctx.Err())
+	}
 	if err != nil {
 		_ = os.RemoveAll(tmpDir)
 		if ctx.Err() != nil {
-			return "", fmt.Errorf("%s timed out after %s: %w\noutput: %s", p.command, p.timeout, ctx.Err(), string(output))
+			return "", fmt.Errorf("%s timed out after %s: %w\noutput: %s", p.command, p.timeout, errors.Join(ctx.Err(), err), string(output))
 		}
 		return "", fmt.Errorf("%s failed: %w\noutput: %s", p.command, err, string(output))
 	}

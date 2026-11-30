@@ -2,6 +2,11 @@ package semmgr
 
 import (
 	"fmt"
+	"log/slog"
+	"sort"
+	"sync"
+	"time"
+
 	"github.com/winezer0/semantic/goanalysis"
 	"github.com/winezer0/semantic/internal/logging"
 	"github.com/winezer0/semantic/lspprovider"
@@ -9,10 +14,6 @@ import (
 	"github.com/winezer0/semantic/scip"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes"
-	"log/slog"
-	"sort"
-	"sync"
-	"time"
 )
 
 // Manager is responsible for coordinating multiple semantic services and orchestrating
@@ -29,45 +30,35 @@ type Manager struct {
 	// lastResults caches the enrichment results from each service's last run.
 	// key: service name, value: last enrichment result.
 	lastResults map[string]*semtypes.EnrichResult
-	// healthCache caches HealthCheck() results from registration time for Stats().
+	// healthCache contains the latest completed deep probe for status reporting.
 	// key: service name, value: nil means healthy, non-nil is the error.
-	// Written only in RegisterProvider, read in Stats/HasProviders.
-	healthCache map[string]error
+	// Protected by mu; registration leaves health unchecked.
+	healthCache      map[string]error
+	probes           map[string]*healthProbe
+	healthGeneration uint64
+	probeWorkers     sync.WaitGroup
+	closing          bool
 }
 
 // NewManager creates a semantic enrichment manager instance from the given config.
-// Internally it registers semantic services based on the config, probes availability,
-// and prints initialization logs.
+// Registration is explicit and never starts a deep probe.
 func NewManager(cfg semtypes.Config, logger *slog.Logger) *Manager {
 	m := &Manager{
 		config:      cfg,
 		logger:      logging.Normalize(logger),
 		lastResults: make(map[string]*semtypes.EnrichResult),
 		healthCache: make(map[string]error),
+		probes:      make(map[string]*healthProbe),
 	}
 	return m
 }
 
 // RegisterProvider registers a semantic parsing service with the manager.
 func (m *Manager) RegisterProvider(p semtypes.Provider) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.providers = append(m.providers, p)
-	// Run deep availability check and cache the result.
-	healthErr := p.HealthCheck("")
-	healthOK := healthErr == nil
-	m.healthCache[p.Name()] = healthErr
-	// Log registration with key info: name, supported languages, fast check, deep check.
-	m.logger.Info("semantic provider registered",
-		slog.String("name", p.Name()),
-		slog.Any("languages", p.Languages()),
-		slog.Bool("available", p.Available()),
-		slog.Bool("health_ok", healthOK),
-	)
-	if healthErr != nil {
-		m.logger.Warn("semantic provider health check failed",
-			slog.String("name", p.Name()),
-			slog.Any("error", healthErr),
-		)
-	}
+	m.logger.Info("semantic provider registered", slog.String("name", p.Name()), slog.Any("languages", p.Languages()), slog.Bool("available", p.Available()))
 }
 
 // Config returns the current effective semantic enrichment config (read-only).
@@ -209,21 +200,23 @@ func (m *Manager) selectProviders() map[string]semtypes.Provider {
 }
 
 // Stats returns the current runtime status of all semantic services.
-// Status: ready when Available() is true, unavailable otherwise.
+// Discovery and completed deep-probe states are reported separately.
 func (m *Manager) Stats() []semtypes.ProviderStatus {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var statuses []semtypes.ProviderStatus
 	for _, p := range m.providers {
 		for _, lang := range p.Languages() {
-			status := "unavailable"
+			status := semtypes.ProviderUnavailable
 			var healthErrStr string
 			if p.Available() {
 				if err, ok := m.healthCache[p.Name()]; ok && err != nil {
-					status = "error"
+					status = semtypes.ProviderFailed
 					healthErrStr = err.Error()
+				} else if ok {
+					status = semtypes.ProviderReady
 				} else {
-					status = "ready"
+					status = semtypes.ProviderUnchecked
 				}
 			}
 			ps := semtypes.ProviderStatus{
@@ -244,6 +237,10 @@ func (m *Manager) Stats() []semtypes.ProviderStatus {
 
 // Close closes all semantic services.
 func (m *Manager) Close() error {
+	m.mu.Lock()
+	m.closing = true
+	m.mu.Unlock()
+	m.probeWorkers.Wait()
 	var errs []error
 	for _, p := range m.providers {
 		if err := p.Close(); err != nil {
@@ -261,13 +258,12 @@ func (m *Manager) Enabled() bool {
 	return m.config.Enabled
 }
 
-// HasProviders reports whether there are any available semantic services.
+// HasProviders reports discoverable candidates, including retryable failed probes.
 func (m *Manager) HasProviders() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	for _, p := range m.providers {
 		if !p.Available() {
-			continue
-		}
-		if err, ok := m.healthCache[p.Name()]; ok && err != nil {
 			continue
 		}
 		return true

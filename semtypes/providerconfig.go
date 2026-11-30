@@ -79,7 +79,7 @@ type LSPProviderConfig struct {
 	// Example: []{Args: "version", ExpectOutput: "gopls"}
 	HealthCheck []HealthCheckSpec `mapstructure:"health_check" yaml:"health_check,omitempty"`
 	// DependsOn lists other binaries this LSP depends on and their verification parameters.
-	// HealthCheck will execute exec.Command(dep, args...) for each, all must exit 0 before proceeding.
+	// HealthCheck runs each dependency through processkit and joins cleanup before proceeding.
 	DependsOn []CMDHealthCheckSpec `mapstructure:"depends_on" yaml:"depends_on,omitempty"`
 	// Preflights declares the list of pre-check task names needed before this Provider starts.
 	// Executed sequentially in list order.
