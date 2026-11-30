@@ -1,5 +1,13 @@
 # Implementation Notes
 
+## 2026-12-01 Rust LSP implementation occurrences
+
+- rust-analyzer returns `InterfaceImpl` at zero-based line 7 in the impl header, while its type declaration occupies source lines 4–6. Type hierarchy returns method-not-found on this host. Definition fallback already resolves the trait on the current baseline; the historical final missing edge was not reproduced.
+- Rust implementation results now confirm a unique existing AST `implements` occurrence by exact file, returned line range and trait name (or resolved target identity). They do not use the generic locator's nearby method/type heuristic. Missing or ambiguous facts stay unchanged; external traits work when LSP confirms an existing local impl fact.
+- The existing atomic `ReplaceAndConfirmEdge` operation preserves occurrence metadata and avoids adding a second relationship. No new package or public API is introduced; the additional file belongs to the existing LSP graph enrichment responsibility.
+- Rust integration now fails on missing edges, enrichment errors, incorrect origin/provider evidence or duplicate occurrences. It logs protocol responses in test output and removes only Cargo.lock files absent before the run. `TEST_LSP_STRICT=1` enables integration and turns provider availability/health skips into failures; it also overrides Rust short-mode skipping.
+- Diagnostic source reads must use the fixture file before documents are opened. `Provider.GetSource` is a cache lookup and may return empty data before acquisition; using it caused an invalid diagnostic column and later an out-of-range diagnostic read during development. The fixture reader now validates line and identifier presence.
+
 ## 2026-09-15 Type candidate capacity diagnostics
 
 - Candidate admission persists one shared capacity fact per provider, role, and return slot after deterministic bounded admission.

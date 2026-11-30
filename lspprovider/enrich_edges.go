@@ -23,7 +23,7 @@ type enrichMetrics struct {
 	enriched  int
 }
 
-// applyImplementationLocations 将实现查询结果写入图。
+// applyImplementationLocations persists implementation query results.
 func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.ContextStore, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) error {
 	if locator == nil || iface == nil || result == nil {
 		return nil
@@ -34,6 +34,12 @@ func (p *Provider) applyImplementationLocations(ctx context.Context, g memstore.
 	}
 	st := lspstrategy.Resolve(p.Name(), lang)
 	for _, loc := range impls {
+		if lang == basetypes.LanguageRust {
+			if err := p.confirmRustImplementation(ctx, g, rustImplementationMatch{root: absRoot, trait: iface, location: loc}, result); err != nil {
+				return err
+			}
+			continue
+		}
 		implNode := locator.matchLocation(absRoot, loc)
 		if implNode == nil {
 			continue

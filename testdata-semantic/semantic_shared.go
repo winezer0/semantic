@@ -141,12 +141,21 @@ func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absR
 			continue
 		}
 		if !p.Available() {
+			if os.Getenv("TEST_LSP_STRICT") == "1" {
+				t.Fatalf("LSP provider %s for language %s not found in PATH", p.Name(), lang)
+			}
 			t.Skipf("LSP provider %s for language %s not found in PATH", p.Name(), lang)
 		}
 		if err := p.HealthCheck(absRoot); err != nil {
+			if os.Getenv("TEST_LSP_STRICT") == "1" {
+				t.Fatalf("LSP provider %s health check failed: %v", p.Name(), err)
+			}
 			t.Skipf("LSP provider %s health check failed: %v", p.Name(), err)
 		}
 		return
+	}
+	if os.Getenv("TEST_LSP_STRICT") == "1" {
+		t.Fatalf("no LSP provider registered for language %s", lang)
 	}
 	t.Skipf("no LSP provider registered for language %s", lang)
 }
@@ -155,7 +164,7 @@ func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absR
 // LSP tests depend on external binary startup and are slow (typically 30s-15min), unsuitable for regular CI.
 func skipUnlessLSPEnabled(t *testing.T) {
 	t.Helper()
-	if os.Getenv("TEST_LSP") == "" {
+	if os.Getenv("TEST_LSP") == "" && os.Getenv("TEST_LSP_STRICT") != "1" {
 		t.Skip("LSP tests disabled; set TEST_LSP=1 to run")
 	}
 }
