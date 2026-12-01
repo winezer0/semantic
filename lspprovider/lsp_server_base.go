@@ -29,7 +29,7 @@ var DefaultGoLSPServers = []semtypes.LSPProviderConfig{
 }
 var DefaultJsTsLSPServers = []semtypes.LSPProviderConfig{
 	{
-		// TypeScript/JavaScript 官方主流LSP
+		// TypeScript/JavaScript language server.
 		ProviderConfigEntry: semtypes.ProviderConfigEntry{
 			Name:     "typescript-language-server",
 			Priority: 5,
@@ -54,8 +54,8 @@ var DefaultJsTsLSPServers = []semtypes.LSPProviderConfig{
 		},
 		Daemon:      true,
 		MaxParallel: 10,
-		// typescript-language-server 依赖 tsserver 提供底层 TypeScript 语义分析
-		DependsOn: []semtypes.CMDHealthCheckSpec{{Command: "tsserver", Args: []string{"--version"}}},
+		// The server resolves TypeScript locally or alongside its own installation.
+		// An LSP handshake validates that resolution without requiring a PATH shim.
 		HealthCheck: []semtypes.HealthCheckSpec{{
 			Strategy: semtypes.HealthCheckLSP,
 			CMD:      &semtypes.CMDHealthCheckSpec{Args: []string{"--stdio"}},
