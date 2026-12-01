@@ -2,6 +2,11 @@ package lspclient
 
 import "encoding/json"
 
+const (
+	invalidHandlerResultMessage = "handler returned a non-JSON result"
+	jsonRPCInternalErrorCode    = -32603
+)
+
 // dispatch identifies the message type and routes it to the corresponding handler logic.
 func (c *Client) dispatch(body []byte) {
 	var probe struct {
@@ -72,7 +77,7 @@ func (c *Client) dispatchRequestBody(body []byte) {
 	type response struct {
 		JSONRPC string          `json:"jsonrpc"`
 		ID      json.RawMessage `json:"id"`
-		Result  any             `json:"result,omitempty"`
+		Result  json.RawMessage `json:"result,omitempty"`
 		Error   *JSONRPCError   `json:"error,omitempty"`
 	}
 	resp := response{JSONRPC: JSONRPCVersion, ID: req.ID}
@@ -83,7 +88,7 @@ func (c *Client) dispatchRequestBody(body []byte) {
 	}
 	defer func() {
 		if recover() != nil {
-			resp.Error = &JSONRPCError{Code: -32603, Message: "handler panicked"}
+			resp.Error = &JSONRPCError{Code: jsonRPCInternalErrorCode, Message: "handler panicked"}
 		}
 		_ = c.send(resp)
 	}()
@@ -92,5 +97,10 @@ func (c *Client) dispatchRequestBody(body []byte) {
 		resp.Error = err
 		return
 	}
-	resp.Result = result
+	encoded, marshalErr := json.Marshal(result)
+	if marshalErr != nil {
+		resp.Error = &JSONRPCError{Code: jsonRPCInternalErrorCode, Message: invalidHandlerResultMessage}
+		return
+	}
+	resp.Result = encoded
 }

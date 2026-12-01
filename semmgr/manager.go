@@ -170,6 +170,11 @@ func (m *Manager) selectProviders() map[string]semtypes.Provider {
 		if semtypes.IsSupplemental(p) {
 			continue
 		}
+		// Missing executables must not shadow an installed lower-priority candidate.
+		// Health failures remain observable after selection; no deep probes run here.
+		if !p.Available() {
+			continue
+		}
 		// If the service is explicitly disabled in config, filter it out.
 		ce, ok := configMap[p.Name()]
 		if ok && !ce.enabled {
@@ -279,7 +284,7 @@ func (m *Manager) AllProviders() []semtypes.Provider {
 	return out
 }
 
-// ProviderForLanguage returns the highest-priority registered built-in service for the given
+// ProviderForLanguage returns the highest-priority discoverable built-in service for the given
 // language, or nil if no match is found. The returned service is the same one selectProviders
 // selects and EnrichAll actually executes as the primary service.
 func (m *Manager) ProviderForLanguage(lang string) semtypes.Provider {

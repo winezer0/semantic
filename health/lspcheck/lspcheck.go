@@ -176,8 +176,9 @@ func defaultInitializeParams(spec *semtypes.LSPHealthCheckSpec) lspclient.Initia
 			Workspace: &lspclient.WorkspaceClientCapabilities{
 				ApplyEdit:        true,
 				WorkspaceFolders: true,
-				Configuration:    true,
-				ExecuteCommand:   &lspclient.ExecuteCommandCapability{DynamicRegistration: true},
+				// The lightweight probe does not serve workspace/configuration requests.
+				Configuration:  false,
+				ExecuteCommand: &lspclient.ExecuteCommandCapability{DynamicRegistration: true},
 			},
 			TextDocument: lspclient.TextDocumentClientCapabilities{
 				Synchronization:    &lspclient.SynchronizationCapability{DynamicRegistration: true},

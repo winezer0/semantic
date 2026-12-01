@@ -1,5 +1,16 @@
 # Implementation Notes
 
+## 2026-12-01 JS/TS and PHP LSP readiness
+
+- Reverse JSON-RPC requests must include result:null on successful nil results. Omitting it caused typescript-language-server to exit after workDoneProgress/create. Results are now marshaled explicitly; non-JSON results return an internal error. Wire tests cover null, values, errors and panics.
+- TypeScript discovery belongs to typescript-language-server, which resolves local or bundled TypeScript. Requiring a separate tsserver PATH shim incorrectly rejected the installed Mason package. The existing handshake remains the readiness check; the shared JS fixture now has an explicit jsconfig.json.
+- Manager selection filters missing executables before priority comparison, so absent phpactor no longer shadows installed intelephense. It does not mask failed health checks or switch away from a discoverable but unhealthy preferred provider. Integration readiness uses ProviderForLanguage, matching actual execution.
+- The lightweight health probe no longer advertises workspace/configuration, which it does not implement. Intelephense requested it and exited on method-not-found. Full providers retain their configuration handler.
+- The downloaded Phpactor PHAR was rejected by its mandatory posix extension check on Windows PHP 8.2.9. Repeating installation or bypassing its requirement is not a fix; use the already configured Intelephense candidate on this host. No PHP global configuration changes are needed.
+- JS inheritance and TS/PHP implementation checks require exact endpoint identity, LSP origin and provider evidence. Accept both existing LSP evidence forms, lsp_dispatch and lsp_resolved: implementation lookup may confirm dispatch first, while definition fallback or a later pass upgrades it to exact resolution. Requiring only one form caused valid TS results to fail depending on phase completion; AST-only evidence remains rejected.
+- Race coverage for lspclient and health/lspcheck is measured jointly with -coverpkg=./lspclient,./health/lspcheck and a merged profile: package coverage is 82.4% and 95.7%, respectively. semmgr is 86.7% and lspprovider is 83.2%. Standalone lspclient tests alone cover 64.0%; transport integration coverage comes from health lifecycle tests.
+
+
 ## 2026-12-01 Go LSP environment and integration assertions
 
 - Go LSP startup and health checks share the internal goenv root policy with compiler package loading: use a local go.work, otherwise disable inherited workspace selection for a module root. Explicit provider GOWORK settings take priority; process-global environment and other languages are unchanged.

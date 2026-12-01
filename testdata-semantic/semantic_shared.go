@@ -130,36 +130,20 @@ func newStore(nodes []*basetypes.Node, edges []*basetypes.Edge) memstore.Context
 //  2. LSP startup handshake: initialize/initialized full flow
 func assertLSPProviderReady(t *testing.T, mgr *semmgr.Manager, lang string, absRoot string) {
 	t.Helper()
-	for _, p := range mgr.AllProviders() {
-		langs := p.Languages()
-		matched := false
-		for _, l := range langs {
-			if l == lang {
-				matched = true
-				break
-			}
+	p := mgr.ProviderForLanguage(lang)
+	if p == nil {
+		if os.Getenv("TEST_LSP_STRICT") == "1" {
+			t.Fatalf("no available LSP provider for language %s", lang)
 		}
-		if !matched {
-			continue
-		}
-		if !p.Available() {
-			if os.Getenv("TEST_LSP_STRICT") == "1" {
-				t.Fatalf("LSP provider %s for language %s not found in PATH", p.Name(), lang)
-			}
-			t.Skipf("LSP provider %s for language %s not found in PATH", p.Name(), lang)
-		}
-		if err := p.HealthCheck(absRoot); err != nil {
-			if os.Getenv("TEST_LSP_STRICT") == "1" {
-				t.Fatalf("LSP provider %s health check failed: %v", p.Name(), err)
-			}
-			t.Skipf("LSP provider %s health check failed: %v", p.Name(), err)
-		}
-		return
+		t.Skipf("no available LSP provider for language %s", lang)
 	}
-	if os.Getenv("TEST_LSP_STRICT") == "1" {
-		t.Fatalf("no LSP provider registered for language %s", lang)
+	if err := p.HealthCheck(absRoot); err != nil {
+		if os.Getenv("TEST_LSP_STRICT") == "1" {
+			t.Fatalf("LSP provider %s health check failed: %v", p.Name(), err)
+		}
+		t.Skipf("LSP provider %s health check failed: %v", p.Name(), err)
 	}
-	t.Skipf("no LSP provider registered for language %s", lang)
+	t.Logf("LSP provider ready: %s", p.Name())
 }
 
 // skipUnlessLSPEnabled skips LSP integration tests by default; only runs when TEST_LSP=1.
@@ -220,7 +204,7 @@ func assertEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
 	}
 }
-func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
+func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) *basetypes.Edge {
 	t.Helper()
 	e, err := findEdge(store, m)
 	if err != nil {
@@ -229,6 +213,19 @@ func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 	if e == nil {
 		t.Fatalf("LSP did not produce expected edge: %s(%s) --%s--> %s(%s)",
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
+	}
+	return e
+}
+
+// requireLSPConfirmedEdge requires semantic evidence, rather than an unchanged AST edge.
+func requireLSPConfirmedEdge(t *testing.T, store memstore.ContextStore, m edgeMatch, provider string) {
+	t.Helper()
+	edge := requireLSPEdge(t, store, m)
+	if (edge.Origin != basetypes.OriginLSPResolved && edge.Origin != basetypes.OriginLSPDispatch) || basetypes.IsUnresolvedTarget(edge.To) {
+		t.Fatalf("expected resolved LSP edge, got %+v", edge)
+	}
+	if edge.Meta[basetypes.MetaSemanticSource] != provider {
+		t.Fatalf("expected provider %q, got %+v", provider, edge.Meta)
 	}
 }
 

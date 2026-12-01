@@ -33,8 +33,14 @@ Go LSP 启动和健康检查按分析根目录选择环境：存在本地 go.wor
 | Rust | rust-analyzer |
 | Kotlin | kotlin-language-server |
 | C# | omnisharp |
-| JavaScript / TypeScript | typescript-language-server 和 tsserver |
-| PHP | phpactor |
+| JavaScript / TypeScript | typescript-language-server 和其可解析的 TypeScript 安装 |
+| PHP | phpactor 或 intelephense |
 | Java | JDT LS |
 
 依赖应符合项目 provider 配置，并能通过 readiness 检查；具体调用与断言以各语言测试为准。
+
+JS/TS 不要求独立的 tsserver PATH 命令：服务器可使用项目本地或自身安装目录中的 TypeScript。共享 JS fixture 提供 jsconfig.json；TS fixture 使用 tsconfig.json。
+
+管理器在已启用且可发现的 provider 中按优先级选择；缺失的 phpactor 不再遮挡已安装的 intelephense。可发现但健康检查失败的优先 provider 仍会报错，不会被自动隐藏。测试 readiness 与增强执行使用同一选择入口。
+
+当前 Windows PHP 无法满足所下载 Phpactor PHAR 的 posix 扩展要求，因此该主机使用 Intelephense。JS/TS/PHP 的关系断言还检查 LSP 来源和实际 provider 证据，不能仅凭原有 AST 边通过。

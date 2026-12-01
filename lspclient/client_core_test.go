@@ -40,6 +40,8 @@ func TestDispatchPreservesRequestIdentity(t *testing.T) {
 		name, request, want string
 		handler             RequestHandler
 	}{
+		{"null success", `{"id":"progress","method":"lookup"}`, `{"jsonrpc":"2.0","id":"progress","result":null}`, func(string, json.RawMessage) (any, *JSONRPCError) { return nil, nil }},
+		{"invalid result", `{"id":7,"method":"lookup"}`, `{"jsonrpc":"2.0","id":7,"error":{"code":-32603,"message":"handler returned a non-JSON result"}}`, func(string, json.RawMessage) (any, *JSONRPCError) { return make(chan int), nil }},
 		{"success", `{"id":"opaque","method":"lookup","params":{"name":"main"}}`, `{"jsonrpc":"2.0","id":"opaque","result":"resolved"}`, func(string, json.RawMessage) (any, *JSONRPCError) { return "resolved", nil }},
 		{"error", `{"id":7,"method":"lookup"}`, `{"jsonrpc":"2.0","id":7,"error":{"code":-1,"message":"rejected"}}`, func(string, json.RawMessage) (any, *JSONRPCError) {
 			return nil, &JSONRPCError{Code: -1, Message: "rejected"}

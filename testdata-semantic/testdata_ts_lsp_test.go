@@ -2,18 +2,20 @@ package testsemmgr
 
 import (
 	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/testgraph"
-	"log/slog"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
+// TestDataTsLSP verifies real cross-file LSP evidence.
 func TestDataTsLSP(t *testing.T) {
 	if testing.Short() && os.Getenv("TEST_LSP_STRICT") != "1" {
 		t.Skip("skipping integration test in short mode")
@@ -44,9 +46,9 @@ func TestDataTsLSP(t *testing.T) {
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
 	// InterfaceImpl implements VulnRunner
-	requireLSPEdge(t, g, edgeMatch{
+	requireLSPConfirmedEdge(t, g, edgeMatch{
 		FromName: "InterfaceImpl", FromFile: "cmd_exec/InterfaceImpl.ts", FromKind: basetypes.KindType,
 		ToName: "VulnRunner", ToFile: "iface/VulnRunner.ts", ToKind: basetypes.KindInterface,
 		Kind: basetypes.EdgeImplements,
-	})
+	}, mgr.ProviderForLanguage("typescript").Name())
 }

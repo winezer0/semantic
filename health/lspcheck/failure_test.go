@@ -97,6 +97,9 @@ func TestProjectConfiguration(t *testing.T) {
 	}
 	options := []byte(`{"fixture":true}`)
 	params := defaultInitializeParams(&semtypes.LSPHealthCheckSpec{WorkspaceRoot: root, InitializationOptions: options})
+	if params.Capabilities.Workspace == nil || params.Capabilities.Workspace.Configuration {
+		t.Fatal("health probe advertised an unimplemented configuration handler")
+	}
 	options[0] = 'x'
 	if string(params.InitializationOptions) != `{"fixture":true}` {
 		t.Fatalf("initialization options aliased: %s", params.InitializationOptions)

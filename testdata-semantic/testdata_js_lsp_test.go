@@ -2,17 +2,20 @@ package testsemmgr
 
 import (
 	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/testgraph"
-	"log/slog"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
+// TestDataJsLSP verifies real cross-file LSP evidence.
 func TestDataJsLSP(t *testing.T) {
 	if testing.Short() && os.Getenv("TEST_LSP_STRICT") != "1" {
 		t.Skip("skipping integration test in short mode")
@@ -42,4 +45,9 @@ func TestDataJsLSP(t *testing.T) {
 	rdir := filepath.Join(repoRoot, "testdata-semantic-results", "js", "lsp")
 	os.MkdirAll(rdir, 0755)
 	writeJSON(t, rdir, "summary.json", summary)
+	requireLSPConfirmedEdge(t, g, edgeMatch{
+		FromName: "InterfaceImpl", FromFile: "cmd_exec/InterfaceImpl.js", FromKind: basetypes.KindType,
+		ToName: "VulnChild", ToFile: "common/VulnChild.js", ToKind: basetypes.KindType,
+		Kind: basetypes.EdgeExtends,
+	}, mgr.ProviderForLanguage("javascript").Name())
 }
