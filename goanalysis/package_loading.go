@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+
+	"github.com/winezer0/semantic/internal/goenv"
 )
 
 const (
@@ -44,10 +46,8 @@ func (p *Provider) loadPackagesWithDiagnostics(dir string) (packageLoadResult, e
 		strategy = gopathLoadStrategy
 		env = withEnvironmentValue(env, go111ModuleEnvironment, goEnvironmentDisabledValue)
 		env = withEnvironmentValue(env, goWorkEnvironment, goEnvironmentDisabledValue)
-	} else if fileExists(filepath.Join(dir, "go.mod")) {
-		// A repository-local module must not accidentally inherit an unrelated parent workspace.
-		// This matters when codeindex analyzes a fixture or checkout nested below the host project.
-		env = withEnvironmentValue(env, goWorkEnvironment, goEnvironmentDisabledValue)
+	} else {
+		env = goenv.ForRoot(dir, env)
 	}
 	cfg := &packages.Config{
 		Mode: packages.NeedName |

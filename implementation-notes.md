@@ -1,5 +1,13 @@
 # Implementation Notes
 
+## 2026-12-01 Go LSP environment and integration assertions
+
+- Go LSP startup and health checks share the internal goenv root policy with compiler package loading: use a local go.work, otherwise disable inherited workspace selection for a module root. Explicit provider GOWORK settings take priority; process-global environment and other languages are unchanged.
+- The shared internal package owns workspace selection only. LSP provider configuration remains in lspprovider and Go package loading remains in goanalysis.
+- Enabled LSP tests now fail on enrichment errors, empty results and missing required edges. TEST_LSP_STRICT=1 also overrides short-mode skipping for every language; unavailable providers still skip only outside strict mode.
+- Regression coverage checks module/workspace/plain roots, explicit overrides, immutable environments and subprocess failure behavior for all three assertion cases.
+
+
 ## 2026-12-01 Rust LSP implementation occurrences
 
 - rust-analyzer returns `InterfaceImpl` at zero-based line 7 in the impl header, while its type declaration occupies source lines 4–6. Type hierarchy returns method-not-found on this host. Definition fallback already resolves the trait on the current baseline; the historical final missing edge was not reproduced.

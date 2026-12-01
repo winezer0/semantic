@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
-	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/semantic/semmgr"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/semmgr"
+	"github.com/winezer0/semantic/semtypes"
 )
 
 // ===================== Paths =====================
@@ -225,8 +227,19 @@ func requireLSPEdge(t *testing.T, store memstore.ContextStore, m edgeMatch) {
 		t.Fatalf("read graph edges: %v", err)
 	}
 	if e == nil {
-		t.Skipf("LSP did not produce expected edge: %s(%s) --%s--> %s(%s)",
+		t.Fatalf("LSP did not produce expected edge: %s(%s) --%s--> %s(%s)",
 			m.FromName, m.FromFile, m.Kind, m.ToName, m.ToFile)
+	}
+}
+
+// requireLSPResults fails semantic regressions after provider readiness was checked.
+func requireLSPResults(t *testing.T, results []*semtypes.EnrichResult, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("EnrichAll: %v", err)
+	}
+	if len(results) == 0 {
+		t.Fatal("LSP returned no results")
 	}
 }
 

@@ -1,81 +1,40 @@
-﻿# LSP 集成测试说明
+# LSP 集成测试说明
 
-本文档说明 semantic/testdata-parser 下真实 LSP 集成测试的调用方式。
+本文档说明 semantic/testdata-semantic 下真实 LSP 集成测试的调用方式。执行 Go 命令前按根项目专项规范初始化固定缓存及工作区环境。
 
-## 默认行为
+## 执行方式
 
-LSP 集成测试依赖外部语言服务器，默认不会执行：
+在 semantic 目录执行：
 
-`powershell
-go test ./testdata-parser -run LSP -count=1 -timeout 15m -v
-`
+```powershell
+$env:TEST_LSP = '1'
+go test ./testdata-semantic -run '^TestData.*LSP$' -count=1 -timeout=15m -v
+```
 
-未设置 TEST_LSP 时，所有 LSP 用例会 skip。
+严格验收使用 TEST_LSP_STRICT=1，无需同时设置 TEST_LSP。严格模式覆盖 -short，并将 provider 缺失、健康检查失败等环境问题作为失败。
 
-## 统一执行方式
+## 失败与跳过规则
 
-在 PowerShell 中执行：
+- 未启用集成测试时跳过；非严格模式的 -short 跳过长集成测试。
+- 非严格模式下，provider 不可用或健康检查失败可以跳过。
+- provider 就绪后，语义增强报错、结果为空、必需关系边缺失一律失败，不允许以跳过掩盖回归。
+- TestLSPAssertionsRejectSemanticFailures 通过独立子进程验证上述三个失败分支。
 
-`powershell
- =  1
-go test ./testdata-parser -run LSP -count=1 -timeout 15m -v
-`
+## Go 工作区环境
 
-在 cmd 中执行：
-
-`cmd
-set TEST_LSP=1
-go test ./testdata-parser -run LSP -count=1 -timeout 15m -v
-`
-
-## 跳过规则
-
-设置 TEST_LSP=1 后，各语言用例统一按以下规则处理：
-
-1. 对应 LSP provider 不在 PATH：skip。
-2. provider health check 失败：skip。
-3. LSP 启动成功但没有返回语义增强结果：skip。
-4. LSP 返回结果：继续执行语义断言；若目标边未产出，按 provider 输出不完整处理为 skip。
-
-当前不区分 strict / non-strict 模式；环境不可用不视为代码失败。
+Go LSP 启动和健康检查按分析根目录选择环境：存在本地 go.work 时使用该文件；仅有 go.mod 时使用 GOWORK=off，避免继承无关的外层工作区。显式 provider GOWORK 配置优先。其他语言及全局进程环境保持原有行为。
 
 ## 常见依赖
 
-| 语言 | 常见 provider | 说明 |
-| --- | --- | --- |
-| C / C++ | clangd | 需要在 PATH 中可执行 |
-| Go | gopls | Go LSP 测试统一检查 go provider readiness |
-| Rust | ust-analyzer | 需要在 PATH 中可执行 |
-| Kotlin | kotlin-language-server | 需要在 PATH 中可执行 |
-| C# | omnisharp | health check 超时会 skip |
-| JavaScript / TypeScript | 	ypescript-language-server + 	sserver | 	sserver 缺失会 skip |
-| PHP | phpactor 或配置中的 PHP provider | 缺失会 skip |
-| Java | JDT LS 相关 provider | provider 可用但无结果时会 skip |
+| 语言 | 常见 provider |
+| --- | --- |
+| C / C++ | clangd |
+| Go | gopls |
+| Rust | rust-analyzer |
+| Kotlin | kotlin-language-server |
+| C# | omnisharp |
+| JavaScript / TypeScript | typescript-language-server 和 tsserver |
+| PHP | phpactor |
+| Java | JDT LS |
 
-## 推荐测试流程
-
-常规回归：
-
-`powershell
-go test ./... -count=1
-`
-
-真实 LSP 回归：
-
-`powershell
- = 1
-go test ./testdata-parser -run LSP -count=1 -timeout 15m -v
-`
-
-如果需要完整项目回归，可先跑常规回归，再单独跑真实 LSP 回归。
-
-## 报告文件
-
-部分 LSP 测试会把 diff 或 summary 写入：
-
-`	ext
-semantic/testdata-parser/reports/<language>/lsp/
-`
-
-这些文件用于人工分析 LSP 增强前后的边变化。提交前应确认报告文件是否属于本次变更需要。
-
+依赖应符合项目 provider 配置，并能通过 readiness 检查；具体调用与断言以各语言测试为准。

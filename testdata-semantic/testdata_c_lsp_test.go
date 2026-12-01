@@ -14,7 +14,7 @@ import (
 )
 
 func TestDataCLSP(t *testing.T) {
-	if testing.Short() {
+	if testing.Short() && os.Getenv("TEST_LSP_STRICT") != "1" {
 		t.Skip("skipping integration test in short mode")
 	}
 	skipUnlessLSPEnabled(t)
@@ -30,12 +30,7 @@ func TestDataCLSP(t *testing.T) {
 	g := memstore.NewMemoryStore(nodes, edges)
 	before := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
-	if err != nil {
-		t.Logf("EnrichAll: %v", err)
-	}
-	if len(results) == 0 {
-		t.Skip("LSP returned no results")
-	}
+	requireLSPResults(t, results, err)
 	after := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)

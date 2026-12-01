@@ -95,7 +95,7 @@ func (p *Provider) dialOrSpawnAndInit(workspaceRoot string) error {
 	return nil
 }
 
-// dialOrSpawn 根据配置选择拨号连接或本地拉起子进程。
+// dialOrSpawn attaches to a configured server or starts a local subprocess.
 func (p *Provider) dialOrSpawn(workspaceRoot string) (*lspclient.Client, error) {
 	if p.connect != nil {
 		if err := p.connect.Validate(); err != nil {
@@ -113,7 +113,7 @@ func (p *Provider) dialOrSpawn(workspaceRoot string) (*lspclient.Client, error) 
 	if p.command == "" {
 		return nil, fmt.Errorf("lsp: no command configured")
 	}
-	return lspclient.NewClient(p.command, p.args, p.env, workspaceRoot, p.logger)
+	return lspclient.NewClient(p.command, p.args, p.processEnvironment(workspaceRoot), workspaceRoot, p.logger)
 }
 
 // installClientHooks 注册诊断与动态能力所需的回调。

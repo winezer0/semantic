@@ -68,12 +68,7 @@ func TestDataRustLSP(t *testing.T) {
 	}
 	before := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	results, err := mgr.EnrichAll(context.Background(), g, map[string]string{"": absRoot})
-	if err != nil {
-		t.Fatalf("EnrichAll: %v", err)
-	}
-	if len(results) == 0 {
-		t.Fatal("LSP returned no results")
-	}
+	requireLSPResults(t, results, err)
 	after := cloneEdges(testgraph.AllEdges(context.Background(), g))
 	diff := calcDiff(before, after)
 	summary := summarizeDiff(diff)

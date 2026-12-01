@@ -189,7 +189,7 @@ func (p *Provider) HealthCheck(absRoot string) error {
 			return fmt.Errorf("dependency %q not functional: %w", dep.Command, err)
 		}
 	}
-	return health.CheckWithEnvironment(p.command, p.healthChecks, absRoot, p.env)
+	return health.CheckWithEnvironment(p.command, p.healthChecks, absRoot, p.processEnvironment(absRoot))
 }
 
 // Close prevents reconnects and joins initialization and client cleanup.
