@@ -34,7 +34,7 @@ func TestEnrichmentHierarchyPipeline(t *testing.T) {
 		var request lspclient.CallHierarchyOutgoingCallsParams
 		require.NoError(t, json.Unmarshal(params, &request))
 		if request.Item.Name == "Caller" {
-			return []lspclient.CallHierarchyOutgoingCall{{To: callItem(nodes[1]), FromRanges: []lspclient.Range{{Start: lspclient.Position{Line: 5, Character: 1}}}}}, nil
+			return []lspclient.CallHierarchyOutgoingCall{{To: callItem(nodes[1]), FromRanges: []lspclient.Range{{Start: lspclient.Position{Line: 5, Character: 1}, End: lspclient.Position{Line: 5, Character: 7}}}}}, nil
 		}
 		return nil, nil
 	})
@@ -42,7 +42,7 @@ func TestEnrichmentHierarchyPipeline(t *testing.T) {
 		var request lspclient.CallHierarchyIncomingCallsParams
 		require.NoError(t, json.Unmarshal(params, &request))
 		if request.Item.Name == "Target" {
-			return []lspclient.CallHierarchyIncomingCall{{From: callItem(nodes[0]), FromRanges: []lspclient.Range{{Start: lspclient.Position{Line: 5, Character: 1}}}}}, nil
+			return []lspclient.CallHierarchyIncomingCall{{From: callItem(nodes[0]), FromRanges: []lspclient.Range{{Start: lspclient.Position{Line: 5, Character: 1}, End: lspclient.Position{Line: 5, Character: 7}}}}}, nil
 		}
 		return nil, nil
 	})
@@ -126,10 +126,13 @@ func TestLocatorBoundaries(t *testing.T) {
 	require.False(t, nodeContainsLine(nil, 1))
 	require.False(t, isReferenceContainerKind(basetypes.KindVariable))
 	require.Equal(t, nodes[2], locator.matchLocation(root, nodeLocation(root, nodes[2])))
-	line, column := hierarchyCallLocation(nil, 6)
+	line, column, err := hierarchyCallLocation(nil, 6, nil, basetypes.SourcePositionEncodingUTF16)
+	require.NoError(t, err)
 	require.Equal(t, 6, line)
 	require.Nil(t, column)
-	line, column = hierarchyCallLocation([]lspclient.Range{{Start: lspclient.Position{Line: -1}}}, 6)
+	coordinates := basetypes.NewSourceCoordinateMap([]byte("x\n"))
+	line, column, err = hierarchyCallLocation([]lspclient.Range{{Start: lspclient.Position{Line: -1}, End: lspclient.Position{Line: -1}}}, 6, coordinates, basetypes.SourcePositionEncodingUTF16)
+	require.Error(t, err)
 	require.Equal(t, 6, line)
 	require.Nil(t, column)
 }

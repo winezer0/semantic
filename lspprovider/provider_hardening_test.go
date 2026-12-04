@@ -246,7 +246,7 @@ func TestLSPProvider_ConcurrentHoverNoPanic(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			result, err := p.Hover(repoRoot, "main.go", 2, 0)
+			result, err := p.Hover(repoRoot, "main.go", 2, 1)
 			require.NoError(t, err)
 			require.NotNil(t, result)
 		}()

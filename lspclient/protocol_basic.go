@@ -25,9 +25,15 @@ type WorkspaceFolder struct {
 }
 
 type ClientCapabilities struct {
+	General      *GeneralClientCapabilities     `json:"general,omitempty"`
 	Workspace    *WorkspaceClientCapabilities   `json:"workspace,omitempty"`
 	TextDocument TextDocumentClientCapabilities `json:"textDocument"`
 	Window       *WindowClientCapabilities      `json:"window,omitempty"`
+}
+
+// GeneralClientCapabilities advertises protocol-wide client behavior.
+type GeneralClientCapabilities struct {
+	PositionEncodings []string `json:"positionEncodings,omitempty"`
 }
 
 type WindowClientCapabilities struct {
@@ -122,6 +128,7 @@ type InitializeResult struct {
 }
 
 type ServerCapabilities struct {
+	PositionEncoding       string                 `json:"positionEncoding,omitempty"`
 	ImplementationProvider any                    `json:"implementationProvider,omitempty"`
 	ReferencesProvider     any                    `json:"referencesProvider,omitempty"`
 	DefinitionProvider     any                    `json:"definitionProvider,omitempty"`
@@ -166,8 +173,8 @@ type TextDocumentPositionParams struct {
 }
 
 type Position struct {
-	Line      int `json:"line"`
-	Character int `json:"character"`
+	Line      int `json:"line"`      // Zero-based LSP line.
+	Character int `json:"character"` // Zero-based character in the negotiated LSP position encoding.
 }
 
 type Range struct {

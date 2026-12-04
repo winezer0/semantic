@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/semtypes"
 )
@@ -101,7 +102,8 @@ func TestInitializeClientAndOptions(t *testing.T) {
 			var value lspclient.InitializeParams
 			require.NoError(t, json.Unmarshal(params, &value))
 			require.JSONEq(t, `{"fixture":true}`, string(value.InitializationOptions))
-			return lspclient.InitializeResult{Capabilities: lspclient.ServerCapabilities{HoverProvider: true}}, nil
+			require.Equal(t, []string{"utf-8", "utf-16", "utf-32"}, value.Capabilities.General.PositionEncodings)
+			return lspclient.InitializeResult{Capabilities: lspclient.ServerCapabilities{HoverProvider: true, PositionEncoding: "utf-8"}}, nil
 		})
 		p, cleanup := providerWithFakeServer(t, server, []string{"go"})
 		p.spec = &semtypes.LSPProviderConfig{InitializationOptions: json.RawMessage(`{"fixture":true}`)}
@@ -113,6 +115,7 @@ func TestInitializeClientAndOptions(t *testing.T) {
 		} else {
 			require.NoError(t, err)
 			require.True(t, p.Supports("textDocument/hover"))
+			require.Equal(t, basetypes.SourcePositionEncodingUTF8, p.negotiatedPositionEncoding())
 		}
 		cleanup()
 	}
@@ -127,11 +130,10 @@ func TestUtilityBoundaries(t *testing.T) {
 		name         string
 		column, want int
 	}{
-		{"a\n  Target()", 2, "Target", 0, 3}, {"a", 5, "a", 0, 0}, {"a", 0, "a", 0, 0}, {"a", 1, "missing", 0, 0}, {"a", 1, "", 0, 0}, {"", 1, "a", 0, 0}, {"a", 1, "a", 7, 7},
+		{"a\n  Target()", 2, "Target", 0, 3}, {"a", 5, "a", 0, 0}, {"a", 0, "a", 0, 0}, {"a", 1, "missing", 0, 0}, {"a", 1, "", 0, 0}, {"", 1, "a", 0, 0}, {"a", 1, "a", 7, 1}, {"é target", 1, "target", 2, 4},
 	} {
 		require.Equal(t, value.want, IdentifierColumn([]byte(value.source), value.line, value.name, value.column))
 	}
-	require.Equal(t, 0, lspCharacterFromSourceColumn(-1))
 	require.Equal(t, "Target", ExtractSymbolName("extern::pkg.Target"))
 	require.Empty(t, URIToAbsLocalPath(""))
 	require.Empty(t, URIToAbsLocalPath("relative"))

@@ -19,6 +19,14 @@ import (
 	"time"
 )
 
+const (
+	diagnosticSCIPSourceSnapshotUnavailable = "scip_source_snapshot_unavailable"
+	diagnosticSCIPRangeEncodingUnknown      = "scip_range_encoding_unknown"
+	scipSourceSnapshotUnavailableMessage    = "SCIP source snapshot unavailable for %q; occurrence columns remain unknown"
+	scipRangeEncodingUnknownMessage         = "SCIP occurrence range encoding is unspecified or ambiguous for %q; occurrence columns remain unknown"
+	convertSCIPOccurrenceRangeError         = "convert SCIP occurrence range in %s for %s: %w"
+)
+
 // Enrich fully processes a repository: runs SCIP index generation, parses the index file, and writes semantic data to the graph store.
 func (p *Provider) Enrich(ctx context.Context, g memstore.ContextStore, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
@@ -179,6 +187,19 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		if relPath == "" {
 			continue
 		}
+		source, hasSource, sourceErr := scipDocumentSource(repoRoot, relPath, doc, index.Metadata)
+		if sourceErr != nil {
+			message := fmt.Sprintf(scipSourceSnapshotUnavailableMessage, relPath)
+			if p.logger != nil {
+				p.logger.WarnContext(ctx, message, slog.String("file", relPath), slog.Any("error", sourceErr))
+			}
+			recordSCIPDiagnostic(result, diagnosticSCIPSourceSnapshotUnavailable, message)
+		}
+		var coordinates *basetypes.SourceCoordinateMap
+		if hasSource {
+			coordinates = basetypes.NewSourceCoordinateMap(source)
+		}
+		warnedAmbiguousRange := false
 		for _, occ := range doc.Occurrences {
 			// Skip pure definition occurrences: those with only the Definition role and no Call/Reference/Implementation roles.
 			// In SCIP, definitions and references can coexist in the same occurrence (e.g., a method call site is also a Definition),
@@ -189,10 +210,26 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 				continue
 			}
 			refLine := occ.StartLine()
-			refCol, hasRefCol := occ.StartColumn()
 			var sourceCol *int
-			if hasRefCol {
-				sourceCol = &refCol
+			if coordinates != nil {
+				if start, _, err := scipOccurrencePublicRange(&occ, coordinates, doc.PositionEncoding); err != nil {
+					if errors.Is(err, basetypes.ErrAmbiguousSourcePositionEncoding) {
+						if !warnedAmbiguousRange {
+							message := fmt.Sprintf(scipRangeEncodingUnknownMessage, relPath)
+							if p.logger != nil {
+								p.logger.WarnContext(ctx, message, slog.String("file", relPath), slog.String("symbol", occ.Symbol))
+							}
+							recordSCIPDiagnostic(result, diagnosticSCIPRangeEncodingUnknown, message)
+							warnedAmbiguousRange = true
+						}
+					} else {
+						return nil, fmt.Errorf(convertSCIPOccurrenceRangeError, relPath, occ.Symbol, err)
+					}
+				} else {
+					refLine = start.Line
+					column := start.Column
+					sourceCol = &column
+				}
 			}
 			refNode, err := findContainingNode(ctx, g, relPath, refLine)
 			if err != nil {
@@ -357,6 +394,17 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 		}
 	}
 	return result, nil
+}
+
+func recordSCIPDiagnostic(result *semtypes.EnrichResult, code, message string) {
+	if result == nil {
+		return
+	}
+	result.Diagnostics = append(result.Diagnostics, message)
+	if result.DiagnosticCounts == nil {
+		result.DiagnosticCounts = make(map[string]int)
+	}
+	result.DiagnosticCounts[code]++
 }
 
 // detectImplementsFallback supplements SCIP with implements edges by analyzing type node method signatures in the graph.

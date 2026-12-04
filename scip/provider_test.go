@@ -412,6 +412,59 @@ func TestEnrichFromIndex_TypeRoleEdge(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeReferences, edges[0].Kind, "edge kind should be references")
 }
 
+func TestEnrichFromIndexConvertsDocumentRangeEncodingToPublicByteColumn(t *testing.T) {
+	for _, test := range []struct {
+		name             string
+		positionEncoding scipclient.SCIPPositionEncoding
+		diskEncoding     scipclient.SCIPTextEncoding
+		includeText      bool
+		wantSourceColumn int
+		wantDiagnostic   string
+	}{
+		{name: "explicit UTF-16", positionEncoding: scipclient.SCIPPositionEncodingUTF16, diskEncoding: scipclient.SCIPTextEncodingUTF16, includeText: true, wantSourceColumn: 8},
+		{name: "unspecified remains unknown despite UTF-16 disk metadata", positionEncoding: scipclient.SCIPPositionEncodingUnspecified, diskEncoding: scipclient.SCIPTextEncodingUTF16, includeText: true, wantSourceColumn: 0, wantDiagnostic: diagnosticSCIPRangeEncodingUnknown},
+		{name: "missing source remains unknown", positionEncoding: scipclient.SCIPPositionEncodingUTF16, diskEncoding: scipclient.SCIPTextEncodingUTF8, wantSourceColumn: 0, wantDiagnostic: diagnosticSCIPSourceSnapshotUnavailable},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			source := "\n你好 target\n你好 target\n"
+			p := NewProvider("scip-go", nil, []string{"go"}, 1, nil)
+			g := graph_memory.New()
+			callerID := scipTestNodeID(basetypes.KindFunction, "Caller", "main.go")
+			targetID := scipTestNodeID(basetypes.KindFunction, "Target", "main.go")
+			g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go", StartLine: 3, EndLine: 3, Language: "go"})
+			g.AddNode(&basetypes.Node{ID: targetID, Kind: basetypes.KindFunction, Name: "Target", FilePath: "main.go", StartLine: 2, EndLine: 2, Language: "go"})
+			index := &scipclient.SCIPIndex{
+				Metadata: &scipclient.SCIPMetadata{TextDocumentEncoding: test.diskEncoding},
+				Documents: []scipclient.SCIPDocument{{
+					RelativePath:     "main.go",
+					PositionEncoding: test.positionEncoding,
+					Occurrences: []scipclient.SCIPOccurrence{
+						{Range: []int32{1, 3, 1, 9}, Symbol: "main.Target()", SymbolRoles: scipclient.SymbolRole_Definition},
+						{Range: []int32{2, 3, 2, 9}, Symbol: "main.Target()", SymbolRoles: scipclient.SymbolRole_Reference | scipclient.SymbolRole_Call},
+					},
+				}},
+			}
+			if test.includeText {
+				index.Documents[0].Text = source
+			}
+			result, err := p.enrichFromIndex(t.Context(), g, index, root)
+			require.NoError(t, err)
+			require.Equal(t, 1, result.EdgesAdded)
+			edges := testgraph.OutEdges(t.Context(), g, callerID)
+			require.Len(t, edges, 1)
+			require.Equal(t, test.wantSourceColumn, edges[0].SourceCol)
+			if test.wantDiagnostic != "" {
+				require.Equal(t, 1, result.DiagnosticCounts[test.wantDiagnostic])
+				require.Len(t, result.Diagnostics, 1)
+			} else {
+				require.Empty(t, result.Diagnostics)
+			}
+		})
+	}
+}
+
 // TestEnrichFromIndex_ImplementationRoleEdge verifies that SCIP SymbolRoles_Implementation generates an implements edge.
 func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	t.Parallel()

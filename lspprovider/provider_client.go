@@ -8,7 +8,9 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/semtypes"
 )
@@ -40,6 +42,7 @@ func (p *Provider) ensureClientLocked(workspaceRoot string) error {
 	if p.Client() == nil {
 		p.capsMu.Lock()
 		p.caps = lspclient.ServerCapabilities{}
+		p.positionEncoding = basetypes.SourcePositionEncodingUTF16
 		p.dynamicCaps = map[string]lspclient.Registration{}
 		p.capsMu.Unlock()
 		if p.connectOnce != nil {
@@ -186,6 +189,7 @@ func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot stri
 		RootURI:          pathToURI(workspaceRoot),
 		WorkspaceFolders: buildWorkspaceFolders(workspaceRoot, p.workspaceFolders),
 		Capabilities: lspclient.ClientCapabilities{
+			General:      &lspclient.GeneralClientCapabilities{PositionEncodings: []string{lspPositionEncodingUTF8, lspPositionEncodingUTF16, lspPositionEncodingUTF32}},
 			Workspace:    &lspclient.WorkspaceClientCapabilities{ApplyEdit: true, WorkspaceFolders: true, Configuration: true, ExecuteCommand: &lspclient.ExecuteCommandCapability{DynamicRegistration: true}, WorkspaceEdit: &lspclient.WorkspaceEditClientCapabilities{DocumentChanges: true, ResourceOperations: []string{"create", "rename", "delete"}}},
 			TextDocument: lspclient.TextDocumentClientCapabilities{Synchronization: &lspclient.SynchronizationCapability{DynamicRegistration: true}, Implementation: &lspclient.ImplementationCapability{DynamicRegistration: true}, References: &lspclient.ReferencesCapability{DynamicRegistration: true}, Definition: &lspclient.DefinitionCapability{DynamicRegistration: true}, Hover: &lspclient.HoverCapability{ContentFormat: []string{"plaintext"}}, CallHierarchy: &lspclient.CallHierarchyCapability{DynamicRegistration: true}, TypeHierarchy: &lspclient.TypeHierarchyCapability{DynamicRegistration: true}, PublishDiagnostics: &lspclient.PublishDiagnosticsCapability{RelatedInformation: true, VersionSupport: true}},
 			Window: &lspclient.WindowClientCapabilities{
@@ -200,8 +204,13 @@ func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot stri
 	if err := client.Call(lspclient.MethodInitialize, params, &result); err != nil {
 		return fmt.Errorf("initialize: %w", err)
 	}
+	positionEncoding, err := parseLSPPositionEncoding(result.Capabilities.PositionEncoding)
+	if err != nil {
+		return fmt.Errorf(initializeLSPPositionEncodingError, err)
+	}
 	p.capsMu.Lock()
 	p.caps = result.Capabilities
+	p.positionEncoding = positionEncoding
 	p.capsMu.Unlock()
 	if err := client.Notify(lspclient.MethodInitialized, struct{}{}); err != nil {
 		return fmt.Errorf("initialized: %w", err)
@@ -220,9 +229,6 @@ func (p *Provider) initializeClient(client *lspclient.Client, workspaceRoot stri
 	// 2. 智能等待 (基于进度通知)
 	if err := p.WaitUntilReady(); err != nil {
 		p.logger.Warn("lsp server might not be fully ready", slog.Any("error", err))
-	}
-	if err := p.reopenCachedDocuments(client); err != nil {
-		return fmt.Errorf("reopen documents: %w", err)
 	}
 	return nil
 }
@@ -355,12 +361,29 @@ func (p *Provider) PushSimulatedContent(absPath, newText string) error {
 
 // changeDocument 发送全文替换模式的 didChange。
 func (p *Provider) changeDocument(absPath, newText string) error {
+	if !utf8.ValidString(newText) {
+		return errInvalidLSPDocumentText
+	}
 	p.docMu.Lock()
 	version := p.docVersions[absPath] + 1
+	if err := p.notify("textDocument/didChange", lspclient.DidChangeTextDocumentParams{TextDocument: lspclient.VersionedTextDocumentIdentifier{URI: pathToURI(absPath), Version: version}, ContentChanges: []lspclient.TextDocumentContentChangeEvent{{Text: newText}}}); err != nil {
+		p.docMu.Unlock()
+		return err
+	}
 	p.docVersions[absPath] = version
+	content := []byte(newText)
+	if p.sourceCache == nil {
+		p.sourceCache = map[string][]byte{}
+	}
+	p.sourceCache[absPath] = cloneSource(content)
+	if p.openDocs[absPath] {
+		if p.openSnapshots == nil {
+			p.openSnapshots = map[string][]byte{}
+		}
+		p.openSnapshots[absPath] = cloneSource(content)
+	}
 	p.docMu.Unlock()
-	p.sourceCache[absPath] = []byte(newText)
-	return p.notify("textDocument/didChange", lspclient.DidChangeTextDocumentParams{TextDocument: lspclient.VersionedTextDocumentIdentifier{URI: pathToURI(absPath), Version: version}, ContentChanges: []lspclient.TextDocumentContentChangeEvent{{Text: newText}}})
+	return nil
 }
 
 // LastDiagnostics 返回指定文件最近一次诊断。

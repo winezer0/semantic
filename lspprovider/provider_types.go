@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/health"
 	"github.com/winezer0/semantic/health/cmdcheck"
 	"github.com/winezer0/semantic/health/lspcheck"
@@ -36,6 +37,8 @@ type Provider struct {
 	spec             *semtypes.LSPProviderConfig                        // 该 Provider 的原始配置信息
 	client           *lspclient.Client                                  // 底层的 LSP JSON-RPC 客户端实例
 	sourceCache      map[string][]byte                                  // 文件源码缓存，避免重复读取磁盘
+	openSnapshots    map[string][]byte                                  // Exact immutable text currently sent to each open LSP document.
+	docLifecycleMu   sync.Mutex                                         // Serializes acquire/release around per-URI document snapshots.
 	docMu            sync.RWMutex                                       // 保护文档状态 (docVersions, openDocs, docRefs, lastDiag) 的读写锁
 	docVersions      map[string]int                                     // 记录每个已打开文档的当前版本号
 	openDocs         map[string]bool                                    // 记录哪些文档已经向 LSP 服务端发送了 didOpen 通知
@@ -47,6 +50,7 @@ type Provider struct {
 	diagHook         func(absPath string, diags []lspclient.Diagnostic) // 全局诊断信息回调钩子
 	capsMu           sync.RWMutex                                       // 保护服务端能力 (caps, dynamicCaps) 的读写锁
 	caps             lspclient.ServerCapabilities                       // LSP 服务端在 initialize 响应中声明的静态能力
+	positionEncoding basetypes.SourcePositionEncoding                   // Negotiated LSP character unit; omitted server value means UTF-16.
 	dynamicCaps      map[string]lspclient.Registration                  // LSP 服务端在运行时动态注册的能力
 	connect          *semtypes.ConnectConfig                            // 被动连接配置 (如果不为空，则连接现有服务而不是启动新进程)
 	dialBackoff      time.Duration                                      // 当前重连退避时间
@@ -71,10 +75,6 @@ type Provider struct {
 	progressMu     sync.RWMutex    // 保护 activeProgress 状态的读写锁
 	activeProgress map[string]bool // 记录当前正在运行的后台任务 Token (收到 begin 时添加，收到 end 时删除)
 	readyCond      *sync.Cond      // 条件变量，用于在所有后台任务完成 (activeProgress 为空) 时唤醒等待的协程
-	// reconnectDocPath tracks the document path being used by the current request so that
-	// after a reconnect we can ensure this specific document is fully reopened before retrying.
-	// Protected by reconnectMu.
-	reconnectDocPath string
 }
 
 // NewProvider creates a provider with a cancellable startup lifecycle.
@@ -86,23 +86,25 @@ func NewProvider(command string, args []string, languages []string, maxParallel 
 		logger = logging.Nop()
 	}
 	p := &Provider{
-		command:        command,
-		args:           append([]string(nil), args...),
-		languages:      append([]string(nil), languages...),
-		maxParallel:    maxParallel,
-		logger:         logging.Normalize(logger),
-		sourceCache:    map[string][]byte{},
-		docVersions:    map[string]int{},
-		openDocs:       map[string]bool{},
-		docRefs:        map[string]int{},
-		lastDiag:       map[string][]lspclient.Diagnostic{},
-		diagWaiters:    map[string][]chan []lspclient.Diagnostic{},
-		dynamicCaps:    map[string]lspclient.Registration{},
-		dialBackoff:    dialBackoffStart,
-		dialStart:      dialBackoffStart,
-		dialMax:        maxDialBackoff,
-		healthChecks:   nil,
-		activeProgress: map[string]bool{},
+		command:          command,
+		args:             append([]string(nil), args...),
+		languages:        append([]string(nil), languages...),
+		maxParallel:      maxParallel,
+		logger:           logging.Normalize(logger),
+		sourceCache:      map[string][]byte{},
+		openSnapshots:    map[string][]byte{},
+		positionEncoding: basetypes.SourcePositionEncodingUTF16,
+		docVersions:      map[string]int{},
+		openDocs:         map[string]bool{},
+		docRefs:          map[string]int{},
+		lastDiag:         map[string][]lspclient.Diagnostic{},
+		diagWaiters:      map[string][]chan []lspclient.Diagnostic{},
+		dynamicCaps:      map[string]lspclient.Registration{},
+		dialBackoff:      dialBackoffStart,
+		dialStart:        dialBackoffStart,
+		dialMax:          maxDialBackoff,
+		healthChecks:     nil,
+		activeProgress:   map[string]bool{},
 	}
 	p.lifecycleCtx, p.lifecycleCancel = context.WithCancel(context.Background())
 	p.readyCond = sync.NewCond(&p.progressMu)
@@ -273,10 +275,16 @@ func (p *Provider) EnsureFileOpen(repoRoot, relPath string) error {
 func (p *Provider) GetSource(repoRoot, relPath string) []byte {
 	p.docMu.RLock()
 	defer p.docMu.RUnlock()
+	path := filepath.Join(repoRoot, relPath)
+	if p.openDocs[path] {
+		if source, ok := p.openSnapshots[path]; ok {
+			return cloneSource(source)
+		}
+	}
 	if p.sourceCache == nil {
 		return nil
 	}
-	return p.sourceCache[filepath.Join(repoRoot, relPath)]
+	return cloneSource(p.sourceCache[path])
 }
 
 // ReconnectAttempts 返回当前 Provider 在一次流程中的重连计数。

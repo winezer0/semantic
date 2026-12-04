@@ -6,6 +6,11 @@ import (
 	"os"
 )
 
+const (
+	expectedVarintWireTypeErrorFormat       = "expected wire type 0 (varint), got %d"
+	invalidSCIPOccurrenceRangeWireTypeError = "invalid SCIP occurrence range wire type %d"
+)
+
 // protoReader is a minimal protobuf binary decoder.
 // It implements only the Protobuf subset required by the SCIP protocol,
 // avoiding a full protobuf third-party dependency.
@@ -42,6 +47,13 @@ func (r *protoReader) readVarint() (uint64, error) {
 		}
 	}
 	return val, nil
+}
+
+func (r *protoReader) readVarintField(wireType int) (uint64, error) {
+	if wireType != 0 {
+		return 0, fmt.Errorf(expectedVarintWireTypeErrorFormat, wireType)
+	}
+	return r.readVarint()
 }
 
 // readTag reads a field tag, returning the field number and wire type.
@@ -143,9 +155,9 @@ func ParseSCIPFile(path string) (*SCIPIndex, error) {
 // SCIP Protobuf schema topology (only fields relevant to this implementation,
 // following the latest SCIP protocol):
 //
-//	Top-level Index message: field 1 = Metadata (skipped), field 2 = Document[], field 3 = ExternalSymbol[]
+//	Top-level Index message: field 1 = Metadata, field 2 = Document[], field 3 = ExternalSymbol[]
 //	Document message: field 1 = relative_path, field 2 = Occurrence[], field 3 = SymbolInformation[]
-//	Occurrence message: field 1 = range (packed repeated int32), field 2 = symbol, field 3 = symbol_roles
+//	Occurrence message: field 1 = legacy range, fields 8/9 = typed range, field 2 = symbol, field 3 = symbol_roles
 //	SymbolInformation message: field 1 = symbol, field 3 = documentation[], field 4 = Relationship[]
 //	Relationship message: field 1 = symbol, field 2 = is_implementation, field 3 = is_reference, field 4 = is_type_definition
 func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
@@ -157,10 +169,16 @@ func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 			return nil, err
 		}
 		switch fieldNum {
-		case 1: // Metadata — skip
-			if err := reader.skipField(wireType); err != nil {
+		case 1: // Metadata
+			metadataData, err := reader.readBytes(wireType)
+			if err != nil {
 				return nil, err
 			}
+			metadata, err := decodeSCIPMetadata(metadataData)
+			if err != nil {
+				return nil, err
+			}
+			index.Metadata = metadata
 		case 2: // Document
 			docData, err := reader.readBytes(wireType)
 			if err != nil {
@@ -188,6 +206,29 @@ func DecodeSCIPProtobuf(data []byte) (*SCIPIndex, error) {
 		}
 	}
 	return index, nil
+}
+
+func decodeSCIPMetadata(data []byte) (*SCIPMetadata, error) {
+	metadata := &SCIPMetadata{}
+	reader := &protoReader{data: data}
+	for reader.hasMore() {
+		fieldNum, wireType, err := reader.readTag()
+		if err != nil {
+			return nil, err
+		}
+		if fieldNum == 4 {
+			value, err := reader.readVarintField(wireType)
+			if err != nil {
+				return nil, err
+			}
+			metadata.TextDocumentEncoding = SCIPTextEncoding(value)
+			continue
+		}
+		if err := reader.skipField(wireType); err != nil {
+			return nil, err
+		}
+	}
+	return metadata, nil
 }
 
 // decodeSCIPDocument parses a single Document nested message from binary.
@@ -233,6 +274,19 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 				return nil, err
 			}
 			doc.Symbols = append(doc.Symbols, *sym)
+		case 5: // optional UTF-8 source text
+			text, err := reader.readString(wireType)
+			if err != nil {
+				return nil, err
+			}
+			doc.Text = text
+			doc.textPresent = true
+		case 6: // per-document position encoding
+			encoding, err := reader.readVarintField(wireType)
+			if err != nil {
+				return nil, err
+			}
+			doc.PositionEncoding = SCIPPositionEncoding(encoding)
 		default:
 			if err := reader.skipField(wireType); err != nil {
 				return nil, err
@@ -245,6 +299,8 @@ func decodeSCIPDocument(data []byte) (*SCIPDocument, error) {
 // decodeSCIPOccurrence parses a single Occurrence nested message from binary.
 func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 	occ := &SCIPOccurrence{}
+	var typedRange []int32
+	typedRangeSet := false
 	reader := &protoReader{data: data}
 	for reader.hasMore() {
 		fieldNum, wireType, err := reader.readTag()
@@ -266,12 +322,14 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 					}
 					occ.Range = append(occ.Range, int32(v))
 				}
-			} else { // varint (non-packed, repeated)
-				v, err := reader.readVarint()
+			} else if wireType == 0 { // unpacked repeated int32
+				v, err := reader.readVarintField(wireType)
 				if err != nil {
 					return nil, err
 				}
 				occ.Range = append(occ.Range, int32(v))
+			} else {
+				return nil, fmt.Errorf(invalidSCIPOccurrenceRangeWireTypeError, wireType)
 			}
 		case 2: // symbol (string)
 			s, err := reader.readString(wireType)
@@ -280,18 +338,94 @@ func decodeSCIPOccurrence(data []byte) (*SCIPOccurrence, error) {
 			}
 			occ.Symbol = s
 		case 3: // symbol_roles (int32)
-			v, err := reader.readVarint()
+			v, err := reader.readVarintField(wireType)
 			if err != nil {
 				return nil, err
 			}
 			occ.SymbolRoles = int32(v)
+		case 8: // single_line_range (typed form takes precedence)
+			rangeData, err := reader.readBytes(wireType)
+			if err != nil {
+				return nil, err
+			}
+			typedRange, err = decodeSCIPSingleLineRange(rangeData)
+			if err != nil {
+				return nil, err
+			}
+			typedRangeSet = true
+		case 9: // multi_line_range (typed form takes precedence)
+			rangeData, err := reader.readBytes(wireType)
+			if err != nil {
+				return nil, err
+			}
+			typedRange, err = decodeSCIPMultiLineRange(rangeData)
+			if err != nil {
+				return nil, err
+			}
+			typedRangeSet = true
 		default:
 			if err := reader.skipField(wireType); err != nil {
 				return nil, err
 			}
 		}
 	}
+	if typedRangeSet {
+		occ.Range = typedRange
+	}
 	return occ, nil
+}
+
+func decodeSCIPSingleLineRange(data []byte) ([]int32, error) {
+	line, startCharacter, endCharacter := int32(0), int32(0), int32(0)
+	reader := &protoReader{data: data}
+	for reader.hasMore() {
+		fieldNum, wireType, err := reader.readTag()
+		if err != nil {
+			return nil, err
+		}
+		if fieldNum >= 1 && fieldNum <= 3 {
+			value, err := reader.readVarintField(wireType)
+			if err != nil {
+				return nil, err
+			}
+			switch fieldNum {
+			case 1:
+				line = int32(value)
+			case 2:
+				startCharacter = int32(value)
+			case 3:
+				endCharacter = int32(value)
+			}
+			continue
+		}
+		if err := reader.skipField(wireType); err != nil {
+			return nil, err
+		}
+	}
+	return []int32{line, startCharacter, line, endCharacter}, nil
+}
+
+func decodeSCIPMultiLineRange(data []byte) ([]int32, error) {
+	values := [4]int32{}
+	reader := &protoReader{data: data}
+	for reader.hasMore() {
+		fieldNum, wireType, err := reader.readTag()
+		if err != nil {
+			return nil, err
+		}
+		if fieldNum >= 1 && fieldNum <= 4 {
+			value, err := reader.readVarintField(wireType)
+			if err != nil {
+				return nil, err
+			}
+			values[fieldNum-1] = int32(value)
+			continue
+		}
+		if err := reader.skipField(wireType); err != nil {
+			return nil, err
+		}
+	}
+	return values[:], nil
 }
 
 // decodeSCIPSymbolInfo parses a SymbolInformation nested message from binary.

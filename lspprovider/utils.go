@@ -1,7 +1,7 @@
 package lspprovider
 
 import (
-	"github.com/winezer0/parser/basetypes"
+	"bytes"
 	"github.com/winezer0/semantic/lspclient"
 	"github.com/winezer0/semantic/lspuri"
 	"github.com/winezer0/semantic/semtypes"
@@ -68,11 +68,9 @@ func buildWorkspaceFolders(primary string, additional []string) []lspclient.Work
 
 // identifierColumn 计算指定标识符在一行中的列号。
 // startCol 为 parser 提供的精确起始列号（1-based），优先使用；为 0 时回退到文本搜索。
+// identifierColumn keeps a parser column only when it still selects the name in this source snapshot.
 func identifierColumn(src []byte, oneBasedLine int, name string, startCol int) int {
 	// 优先使用 AST 精确列号（parser 在 Node.StartCol 中记录）
-	if startCol > 0 {
-		return startCol
-	}
 	if name == "" || oneBasedLine <= 0 || len(src) == 0 {
 		return 0
 	}
@@ -91,20 +89,26 @@ func identifierColumn(src []byte, oneBasedLine int, name string, startCol int) i
 	for lineEnd < len(src) && src[lineEnd] != '\n' {
 		lineEnd++
 	}
-	column := strings.Index(string(src[lineStart:lineEnd]), name)
+	if lineEnd > lineStart && src[lineEnd-1] == '\r' {
+		lineEnd--
+	}
+	line := src[lineStart:lineEnd]
+	if startCol > 0 {
+		startOffset := startCol - 1
+		if startOffset <= len(line) && len(name) <= len(line)-startOffset && bytes.Equal(line[startOffset:startOffset+len(name)], []byte(name)) {
+			return startCol
+		}
+	}
+	column := bytes.Index(line, []byte(name))
+	if column < 0 {
+		if index := strings.LastIndexAny(name, ".:/"); index >= 0 {
+			column = bytes.Index(line, []byte(name[index+1:]))
+		}
+	}
 	if column < 0 {
 		return 0
 	}
 	return column + 1
-}
-
-// lspCharacterFromSourceColumn converts a one-based project column to the zero-based LSP character.
-func lspCharacterFromSourceColumn(column int) int {
-	converted := basetypes.TreeSitterColumnFromSourceColumn(column)
-	if converted < 0 {
-		return 0
-	}
-	return converted
 }
 
 // IdentifierColumn 对外暴露列号计算逻辑。

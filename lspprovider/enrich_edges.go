@@ -119,8 +119,11 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		if refPath == "" {
 			continue
 		}
-		refLine := basetypes.SourceLineFromZeroBased(ref.Range.Start.Line)
-		refCol := int(ref.Range.Start.Character) + basetypes.SourceColumnBase
+		start, _, err := p.publicPositionsFromLSPRange(absoluteResponsePath(absRoot, refPath), ref.Range)
+		if err != nil {
+			return fmt.Errorf(mapLSPReferenceRangeError, refPath, err)
+		}
+		refLine, refCol := start.Line, start.Column
 		if refPath == caller.FilePath && refLine >= caller.StartLine && refLine <= effectiveEndLine(caller) {
 			confirmed = true
 		}
@@ -274,15 +277,24 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 	return nil
 }
 
-// hierarchyCallLocation returns the first call range or a line-only fallback.
-func hierarchyCallLocation(ranges []lspclient.Range, fallback int) (int, *int) {
+// hierarchyCallLocation maps the first LSP range against its exact source snapshot.
+func hierarchyCallLocation(ranges []lspclient.Range, fallback int, coordinates *basetypes.SourceCoordinateMap, encoding basetypes.SourcePositionEncoding) (int, *int, error) {
 	if len(ranges) == 0 {
-		return fallback, nil
+		return fallback, nil, nil
 	}
-	line := basetypes.SourceLineFromZeroBased(ranges[0].Start.Line)
-	if line <= 0 {
-		return fallback, nil
+	if coordinates == nil {
+		return fallback, nil, errDocumentSnapshotMismatch
 	}
-	column := int(ranges[0].Start.Character) + basetypes.SourceColumnBase
-	return line, &column
+	start, err := coordinates.PublicPositionFromEncodedPosition(ranges[0].Start.Line, ranges[0].Start.Character, encoding)
+	if err != nil {
+		return fallback, nil, fmt.Errorf(convertLSPCallRangeStartError, err)
+	}
+	end, err := coordinates.PublicPositionFromEncodedPosition(ranges[0].End.Line, ranges[0].End.Character, encoding)
+	if err != nil {
+		return fallback, nil, fmt.Errorf(convertLSPCallRangeEndError, err)
+	}
+	if end.Line < start.Line || (end.Line == start.Line && end.Column < start.Column) {
+		return fallback, nil, fmt.Errorf(invalidReversedLSPCallRangeError, start.Line, start.Column, end.Line, end.Column)
+	}
+	return start.Line, &start.Column, nil
 }

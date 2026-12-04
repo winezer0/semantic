@@ -135,7 +135,18 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		lang = p.languages[0]
 	}
 	st := lspstrategy.Resolve(p.Name(), lang)
-	edgeLine, edgeCol := hierarchyCallLocation(callRanges, from.StartLine)
+	var coordinates *basetypes.SourceCoordinateMap
+	if len(callRanges) > 0 {
+		source, err := p.sourceForLSPResponse(absoluteResponsePath(absRoot, from.FilePath))
+		if err != nil {
+			return fmt.Errorf(readLSPCallRangeSourceError, from.FilePath, err)
+		}
+		coordinates = basetypes.NewSourceCoordinateMap(source)
+	}
+	edgeLine, edgeCol, err := hierarchyCallLocation(callRanges, from.StartLine, coordinates, p.negotiatedPositionEncoding())
+	if err != nil {
+		return fmt.Errorf(mapLSPCallRangeError, err)
+	}
 	existing, err := enrich.FindMatchingEdgeAt(ctx, g, enrich.EdgeLocationMatch{
 		From: from.ID, To: to.ID, Kind: basetypes.EdgeCalls,
 		SourceFile: from.FilePath, Line: edgeLine, SourceCol: edgeCol,

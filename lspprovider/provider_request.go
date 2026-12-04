@@ -10,6 +10,11 @@ import (
 
 // request retries a disconnected session only after its resources are reclaimed.
 func (p *Provider) request(repoRoot, method string, params any, result any) error {
+	return p.requestWithParams(repoRoot, method, func() (any, error) { return params, nil }, result)
+}
+
+// requestWithParams rebuilds position-bearing params after reconnect so they use the new session's negotiated encoding.
+func (p *Provider) requestWithParams(repoRoot, method string, buildParams func() (any, error), result any) error {
 	if err := p.ensureClient(repoRoot); err != nil {
 		return err
 	}
@@ -17,7 +22,11 @@ func (p *Provider) request(repoRoot, method string, params any, result any) erro
 	if client == nil {
 		return errProviderClosed
 	}
-	err := client.Call(method, params, result)
+	params, err := buildParams()
+	if err != nil {
+		return err
+	}
+	err = client.Call(method, params, result)
 	if !isServerExitError(err) {
 		return err
 	}
@@ -30,17 +39,21 @@ func (p *Provider) request(repoRoot, method string, params any, result any) erro
 	if err := p.ensureClientLocked(repoRoot); err != nil {
 		return err
 	}
-	// After reconnect, ensure the document needed by this request is fully reopened
-	// before retrying, to avoid "document not open" errors from the LSP server.
-	if p.reconnectDocPath != "" {
-		p.docMu.RLock()
-		content, hasContent := p.sourceCache[p.reconnectDocPath]
-		p.docMu.RUnlock()
-		if hasContent {
-			_ = p.enrichOpenDoc(p.Client(), p.reconnectDocPath, content)
-		}
+	params, err = buildParams()
+	if err != nil {
+		return err
 	}
 	return p.Client().Call(method, params, result)
+}
+
+func (p *Provider) requestAtDocumentPosition(doc *DocHandle, method string, line, sourceColumn int, build func(lspclient.Position) any, result any) error {
+	return p.requestWithParams(doc.RepoRoot, method, func() (any, error) {
+		position, err := p.lspPositionForDoc(doc, line, sourceColumn)
+		if err != nil {
+			return nil, err
+		}
+		return build(position), nil
+	}, result)
 }
 
 // Definition 查询指定位置的定义位置，返回 LSP Location 列表。
@@ -48,8 +61,9 @@ func (p *Provider) request(repoRoot, method string, params any, result any) erro
 func (p *Provider) Definition(repoRoot, relPath string, line, column int) ([]lspclient.Location, error) {
 	var rawResult any
 	err := p.WithDoc(repoRoot, relPath, func(doc *DocHandle) error {
-		params := lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: lspclient.Position{Line: line, Character: lspCharacterFromSourceColumn(column)}}
-		return p.request(doc.RepoRoot, "textDocument/definition", params, &rawResult)
+		return p.requestAtDocumentPosition(doc, "textDocument/definition", line, column, func(position lspclient.Position) any {
+			return lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: position}
+		}, &rawResult)
 	})
 	if err != nil {
 		return nil, err
@@ -83,8 +97,9 @@ func (p *Provider) Definition(repoRoot, relPath string, line, column int) ([]lsp
 func (p *Provider) FindReferences(repoRoot, relPath string, line, column int, includeDeclaration bool) ([]lspclient.Location, error) {
 	var locations []lspclient.Location
 	err := p.WithDoc(repoRoot, relPath, func(doc *DocHandle) error {
-		params := lspclient.ReferenceParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: lspclient.Position{Line: line, Character: lspCharacterFromSourceColumn(column)}}, Context: lspclient.ReferenceContext{IncludeDeclaration: includeDeclaration}}
-		return p.request(doc.RepoRoot, "textDocument/references", params, &locations)
+		return p.requestAtDocumentPosition(doc, "textDocument/references", line, column, func(position lspclient.Position) any {
+			return lspclient.ReferenceParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: position}, Context: lspclient.ReferenceContext{IncludeDeclaration: includeDeclaration}}
+		}, &locations)
 	})
 	if err != nil {
 		return nil, err
@@ -96,8 +111,9 @@ func (p *Provider) FindReferences(repoRoot, relPath string, line, column int, in
 func (p *Provider) FindImplementations(repoRoot, relPath string, line, column int) ([]lspclient.Location, error) {
 	var locations []lspclient.Location
 	err := p.WithDoc(repoRoot, relPath, func(doc *DocHandle) error {
-		params := lspclient.ImplementationParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: lspclient.Position{Line: line, Character: lspCharacterFromSourceColumn(column)}}}
-		return p.request(doc.RepoRoot, "textDocument/implementation", params, &locations)
+		return p.requestAtDocumentPosition(doc, "textDocument/implementation", line, column, func(position lspclient.Position) any {
+			return lspclient.ImplementationParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: position}}
+		}, &locations)
 	})
 	if err != nil {
 		return nil, err
@@ -109,8 +125,9 @@ func (p *Provider) FindImplementations(repoRoot, relPath string, line, column in
 func (p *Provider) Hover(repoRoot, relPath string, line, column int) (*lspclient.HoverResult, error) {
 	var result lspclient.HoverResult
 	err := p.WithDoc(repoRoot, relPath, func(doc *DocHandle) error {
-		params := lspclient.HoverParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: lspclient.Position{Line: line, Character: lspCharacterFromSourceColumn(column)}}}
-		return p.request(doc.RepoRoot, "textDocument/hover", params, &result)
+		return p.requestAtDocumentPosition(doc, "textDocument/hover", line, column, func(position lspclient.Position) any {
+			return lspclient.HoverParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: position}}
+		}, &result)
 	})
 	if err != nil {
 		return nil, err
@@ -122,8 +139,9 @@ func (p *Provider) Hover(repoRoot, relPath string, line, column int) (*lspclient
 func (p *Provider) PrepareCallHierarchy(repoRoot, relPath string, line, column int) ([]lspclient.CallHierarchyItem, error) {
 	var items []lspclient.CallHierarchyItem
 	err := p.WithDoc(repoRoot, relPath, func(doc *DocHandle) error {
-		params := lspclient.CallHierarchyPrepareParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: lspclient.Position{Line: line, Character: lspCharacterFromSourceColumn(column)}}}
-		return p.request(doc.RepoRoot, "textDocument/prepareCallHierarchy", params, &items)
+		return p.requestAtDocumentPosition(doc, "textDocument/prepareCallHierarchy", line, column, func(position lspclient.Position) any {
+			return lspclient.CallHierarchyPrepareParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: position}}
+		}, &items)
 	})
 	if err != nil {
 		return nil, err
@@ -135,8 +153,9 @@ func (p *Provider) PrepareCallHierarchy(repoRoot, relPath string, line, column i
 func (p *Provider) PrepareTypeHierarchy(repoRoot, relPath string, line, column int) ([]lspclient.TypeHierarchyItem, error) {
 	var items []lspclient.TypeHierarchyItem
 	err := p.WithDoc(repoRoot, relPath, func(doc *DocHandle) error {
-		params := lspclient.TypeHierarchyPrepareParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: lspclient.Position{Line: line, Character: lspCharacterFromSourceColumn(column)}}}
-		return p.request(doc.RepoRoot, "textDocument/prepareTypeHierarchy", params, &items)
+		return p.requestAtDocumentPosition(doc, "textDocument/prepareTypeHierarchy", line, column, func(position lspclient.Position) any {
+			return lspclient.TypeHierarchyPrepareParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{TextDocument: lspclient.TextDocumentIdentifier{URI: doc.URI}, Position: position}}
+		}, &items)
 	})
 	if err != nil {
 		return nil, err

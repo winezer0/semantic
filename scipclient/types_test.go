@@ -1,6 +1,10 @@
 package scipclient
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 // TestSCIPOccurrenceStartPosition verifies line conversion and optional columns.
 func TestSCIPOccurrenceStartPosition(t *testing.T) {
@@ -21,9 +25,14 @@ func TestSCIPOccurrenceStartPosition(t *testing.T) {
 			if got := occurrence.StartLine(); got != test.line {
 				t.Fatalf("StartLine() = %d, want %d", got, test.line)
 			}
-			column, ok := occurrence.StartColumn()
-			if column != test.column || ok != test.hasColumn {
-				t.Fatalf("StartColumn() = %d, %t, want %d, %t", column, ok, test.column, test.hasColumn)
+			character, ok := occurrence.StartCharacter()
+			column, legacyOK := occurrence.StartColumn()
+			wantCharacter := test.column - basetypes.SourceColumnBase
+			if !test.hasColumn {
+				wantCharacter = 0
+			}
+			if character != wantCharacter || ok != test.hasColumn || column != test.column || legacyOK != test.hasColumn {
+				t.Fatalf("StartCharacter() = %d, %t; legacy StartColumn() = %d, %t, want %d, %t", character, ok, column, legacyOK, wantCharacter, test.hasColumn)
 			}
 		})
 	}

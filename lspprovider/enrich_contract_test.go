@@ -54,7 +54,7 @@ func TestHierarchyEdges(t *testing.T) {
 			result := &semtypes.EnrichResult{}
 			location := nodeLocation(root, nodes[1])
 			item := lspclient.CallHierarchyItem{Name: "Target", URI: location.URI, SelectionRange: location.Range}
-			ranges := []lspclient.Range{{Start: lspclient.Position{Line: 5, Character: 1}}}
+			ranges := []lspclient.Range{{Start: lspclient.Position{Line: 5, Character: 1}, End: lspclient.Position{Line: 5, Character: 7}}}
 			require.NoError(t, p.recordHierarchyCall(t.Context(), g, root, locator, nodes[0], item, ranges, true, result))
 			require.NoError(t, p.applyImplementationLocations(t.Context(), g, root, locator, nodes[2], []lspclient.Location{nodeLocation(root, nodes[3])}, result))
 			before := *result

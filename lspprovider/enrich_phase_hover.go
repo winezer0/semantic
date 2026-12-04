@@ -52,16 +52,14 @@ func (p *Provider) enrichPhaseHover(ctx context.Context, g memstore.ContextStore
 				hoverSem <- struct{}{}
 				go func(n *basetypes.Node) {
 					defer func() { <-hoverSem; nodeWg.Done() }()
-					src := p.GetSource(absRoot, n.FilePath)
-					col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
-					params := lspclient.HoverParams{
-						TextDocumentPositionParams: lspclient.TextDocumentPositionParams{
-							TextDocument: lspclient.TextDocumentIdentifier{URI: handle.URI},
-							Position:     lspclient.Position{Line: basetypes.ZeroBasedLineFromSourceLine(n.StartLine), Character: lspCharacterFromSourceColumn(col)},
-						},
-					}
 					var hoverResult lspclient.HoverResult
-					err := p.request(absRoot, "textDocument/hover", params, &hoverResult)
+					src := handle.source
+					col := identifierColumn(src, n.StartLine, n.Name, n.StartCol)
+					err := p.requestAtDocumentPosition(handle, "textDocument/hover", basetypes.ZeroBasedLineFromSourceLine(n.StartLine), col, func(position lspclient.Position) any {
+						return lspclient.HoverParams{TextDocumentPositionParams: lspclient.TextDocumentPositionParams{
+							TextDocument: lspclient.TextDocumentIdentifier{URI: handle.URI}, Position: position,
+						}}
+					}, &hoverResult)
 					if err != nil {
 						diagMu.Lock()
 						metrics.hoverErr++

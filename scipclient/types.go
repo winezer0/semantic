@@ -4,15 +4,48 @@ import "github.com/winezer0/parser/basetypes"
 
 // SCIPIndex is the in-memory structure for a parsed SCIP index.
 type SCIPIndex struct {
-	Documents       []SCIPDocument   `json:"documents"`        // Index data for all source files in the repository.
-	ExternalSymbols []SCIPSymbolInfo `json:"external_symbols"` // External third-party dependency symbol information.
+	Metadata        *SCIPMetadata    `json:"metadata,omitempty"` // Index-wide source-file encoding metadata.
+	Documents       []SCIPDocument   `json:"documents"`          // Index data for all source files in the repository.
+	ExternalSymbols []SCIPSymbolInfo `json:"external_symbols"`   // External third-party dependency symbol information.
 }
+
+// SCIPTextEncoding describes source files on disk, not the units used by occurrence ranges.
+type SCIPTextEncoding int32
+
+const (
+	SCIPTextEncodingUnspecified SCIPTextEncoding = 0
+	SCIPTextEncodingUTF8        SCIPTextEncoding = 1
+	SCIPTextEncodingUTF16       SCIPTextEncoding = 2
+)
+
+// SCIPMetadata contains Index-level file metadata.
+type SCIPMetadata struct {
+	TextDocumentEncoding SCIPTextEncoding `json:"text_document_encoding,omitempty"`
+}
+
+// SCIPPositionEncoding describes the character unit used in one Document's ranges.
+type SCIPPositionEncoding int32
+
+const (
+	SCIPPositionEncodingUnspecified SCIPPositionEncoding = 0
+	SCIPPositionEncodingUTF8        SCIPPositionEncoding = 1
+	SCIPPositionEncodingUTF16       SCIPPositionEncoding = 2
+	SCIPPositionEncodingUTF32       SCIPPositionEncoding = 3
+)
 
 // SCIPDocument represents a single source file in a SCIP index.
 type SCIPDocument struct {
-	RelativePath string           `json:"relative_path"` // File path relative to the repository root.
-	Occurrences  []SCIPOccurrence `json:"occurrences"`   // All symbol occurrence sites within this file.
-	Symbols      []SCIPSymbolInfo `json:"symbols"`       // Metadata for symbols defined in this file.
+	RelativePath     string               `json:"relative_path"`  // File path relative to the repository root.
+	Occurrences      []SCIPOccurrence     `json:"occurrences"`    // All symbol occurrence sites within this file.
+	Symbols          []SCIPSymbolInfo     `json:"symbols"`        // Metadata for symbols defined in this file.
+	Text             string               `json:"text,omitempty"` // Optional UTF-8 source snapshot from the index.
+	PositionEncoding SCIPPositionEncoding `json:"position_encoding,omitempty"`
+	textPresent      bool
+}
+
+// HasText reports whether the index supplied the document's UTF-8 text snapshot.
+func (d *SCIPDocument) HasText() bool {
+	return d != nil && (d.textPresent || d.Text != "")
 }
 
 // SCIP symbol role bitmask constants.
@@ -37,6 +70,26 @@ type SCIPOccurrence struct {
 	Range       []int32 `json:"range"`        // Symbol position range [startLine, startCol, endLine, endCol], 0-indexed.
 	Symbol      string  `json:"symbol"`       // SCIP globally unique symbol identifier string.
 	SymbolRoles int32   `json:"symbol_roles"` // Symbol role bitmask (definition, reference, implementation, etc.).
+}
+
+// RangePositions returns the raw zero-based half-open range, accepting legacy three- and four-value forms.
+func (o *SCIPOccurrence) RangePositions() (startLine, startCharacter, endLine, endCharacter int, ok bool) {
+	if o == nil {
+		return 0, 0, 0, 0, false
+	}
+	switch len(o.Range) {
+	case 3:
+		startLine, startCharacter, endCharacter = int(o.Range[0]), int(o.Range[1]), int(o.Range[2])
+		endLine = startLine
+	case 4:
+		startLine, startCharacter, endLine, endCharacter = int(o.Range[0]), int(o.Range[1]), int(o.Range[2]), int(o.Range[3])
+	default:
+		return 0, 0, 0, 0, false
+	}
+	if startLine < 0 || startCharacter < 0 || endLine < 0 || endCharacter < 0 {
+		return 0, 0, 0, 0, false
+	}
+	return startLine, startCharacter, endLine, endCharacter, true
 }
 
 // IsDefinition reports whether this occurrence is a symbol definition.
@@ -94,13 +147,26 @@ func (o *SCIPOccurrence) StartLine() int {
 	return 0
 }
 
-// StartColumn returns the one-based project source column when SCIP supplied it.
-func (o *SCIPOccurrence) StartColumn() (int, bool) {
+// StartCharacter returns the raw zero-based start character in the Document's range encoding.
+func (o *SCIPOccurrence) StartCharacter() (int, bool) {
 	if len(o.Range) >= 2 {
-		column := basetypes.SourceColumnFromZeroBased(int(o.Range[1]))
-		return column, column > 0
+		character := int(o.Range[1])
+		return character, character >= 0
 	}
 	return 0, false
+}
+
+// StartColumn returns a one-based legacy range offset, not a public UTF-8 byte column.
+//
+// Deprecated: SCIP range units depend on Document.PositionEncoding and cannot be
+// converted to a public byte column without the matching source snapshot. Use
+// RangePositions and convert the full range at the SCIP adapter boundary.
+func (o *SCIPOccurrence) StartColumn() (int, bool) {
+	character, ok := o.StartCharacter()
+	if !ok {
+		return 0, false
+	}
+	return character + basetypes.SourceColumnBase, true
 }
 
 // SCIPSymbolInfo holds the full metadata for a single symbol.
