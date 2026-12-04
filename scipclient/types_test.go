@@ -37,3 +37,34 @@ func TestSCIPOccurrenceStartPosition(t *testing.T) {
 		})
 	}
 }
+
+func TestSCIPOccurrenceRangePositionsRejectsMalformedRanges(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		rangeValue []int32
+	}{
+		{name: "missing end", rangeValue: []int32{0, 1}},
+		{name: "negative character", rangeValue: []int32{0, -1, 0, 1}},
+		{name: "reversed lines", rangeValue: []int32{1, 0, 0, 1}},
+		{name: "reversed characters", rangeValue: []int32{0, 2, 0, 1}},
+		{name: "unsupported arity", rangeValue: []int32{0, 1, 0, 2, 3}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, _, _, _, ok := (&SCIPOccurrence{Range: test.rangeValue}).RangePositions(); ok {
+				t.Fatalf("RangePositions() accepted malformed range %v", test.rangeValue)
+			}
+		})
+	}
+}
+
+func TestSCIPOccurrenceRangePositionsAcceptsLegacyThreePartRange(t *testing.T) {
+	startLine, startCharacter, endLine, endCharacter, ok := (&SCIPOccurrence{Range: []int32{2, 3, 7}}).RangePositions()
+	if !ok || startLine != 2 || startCharacter != 3 || endLine != 2 || endCharacter != 7 {
+		t.Fatalf("RangePositions() = %d,%d,%d,%d,%t, want 2,3,2,7,true", startLine, startCharacter, endLine, endCharacter, ok)
+	}
+
+	var nilOccurrence *SCIPOccurrence
+	if _, _, _, _, ok := nilOccurrence.RangePositions(); ok {
+		t.Fatal("RangePositions() accepted a nil occurrence")
+	}
+}

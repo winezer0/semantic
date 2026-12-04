@@ -25,6 +25,7 @@ const (
 	scipSourceSnapshotUnavailableMessage    = "SCIP source snapshot unavailable for %q; occurrence columns remain unknown"
 	scipRangeEncodingUnknownMessage         = "SCIP occurrence range encoding is unspecified or ambiguous for %q; occurrence columns remain unknown"
 	convertSCIPOccurrenceRangeError         = "convert SCIP occurrence range in %s for %s: %w"
+	invalidSCIPOccurrenceRangeError         = "invalid SCIP occurrence range in %s for %s"
 )
 
 // Enrich fully processes a repository: runs SCIP index generation, parses the index file, and writes semantic data to the graph store.
@@ -119,6 +120,10 @@ func (p *Provider) enrichFromIndex(ctx context.Context, g memstore.ContextStore,
 			continue
 		}
 		for _, occ := range doc.Occurrences {
+			// Definitions are matched by line before source conversion, so validate every raw range before role-specific processing.
+			if _, _, _, _, ok := occ.RangePositions(); !ok {
+				return nil, fmt.Errorf(invalidSCIPOccurrenceRangeError, relPath, occ.Symbol)
+			}
 			if !occ.IsDefinition() {
 				continue
 			}

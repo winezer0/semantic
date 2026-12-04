@@ -465,6 +465,44 @@ func TestEnrichFromIndexConvertsDocumentRangeEncodingToPublicByteColumn(t *testi
 	}
 }
 
+func TestEnrichFromIndexRejectsMalformedRangeWithoutSourceSnapshot(t *testing.T) {
+	p := NewProvider("scip-go", nil, []string{"go"}, 1, nil)
+	g := graph_memory.New()
+	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
+		RelativePath:     "missing.go",
+		PositionEncoding: scipclient.SCIPPositionEncodingUTF16,
+		Occurrences: []scipclient.SCIPOccurrence{{
+			Range: []int32{0, -1, 0, 2}, Symbol: "main.Target", SymbolRoles: scipclient.SymbolRole_Definition,
+		}},
+	}}}
+
+	result, err := p.enrichFromIndex(t.Context(), g, index, t.TempDir())
+	require.Error(t, err)
+	require.Nil(t, result)
+}
+
+func TestEnrichFromIndexRejectsOutOfRangeUnspecifiedRange(t *testing.T) {
+	p := NewProvider("scip-go", nil, []string{"go"}, 1, nil)
+	g := graph_memory.New()
+	callerID := scipTestNodeID(basetypes.KindFunction, "Caller", "main.go")
+	targetID := scipTestNodeID(basetypes.KindFunction, "Target", "main.go")
+	g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go", StartLine: 1, EndLine: 1, Language: "go"})
+	g.AddNode(&basetypes.Node{ID: targetID, Kind: basetypes.KindFunction, Name: "Target", FilePath: "main.go", StartLine: 1, EndLine: 1, Language: "go"})
+	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
+		RelativePath: "main.go",
+		Text:         "target",
+		Occurrences: []scipclient.SCIPOccurrence{
+			{Range: []int32{0, 0, 0, 6}, Symbol: "main.Target", SymbolRoles: scipclient.SymbolRole_Definition},
+			{Range: []int32{0, 9, 0, 10}, Symbol: "main.Target", SymbolRoles: scipclient.SymbolRole_Reference | scipclient.SymbolRole_Call},
+		},
+	}}}
+
+	result, err := p.enrichFromIndex(t.Context(), g, index, t.TempDir())
+	require.ErrorIs(t, err, basetypes.ErrInvalidSourceCoordinate)
+	require.Nil(t, result)
+	require.Empty(t, testgraph.OutEdges(t.Context(), g, callerID))
+}
+
 // TestEnrichFromIndex_ImplementationRoleEdge verifies that SCIP SymbolRoles_Implementation generates an implements edge.
 func TestEnrichFromIndex_ImplementationRoleEdge(t *testing.T) {
 	t.Parallel()

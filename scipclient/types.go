@@ -89,6 +89,10 @@ func (o *SCIPOccurrence) RangePositions() (startLine, startCharacter, endLine, e
 	if startLine < 0 || startCharacter < 0 || endLine < 0 || endCharacter < 0 {
 		return 0, 0, 0, 0, false
 	}
+	// Preserve the half-open range contract even when no source snapshot is available for bounds checks.
+	if endLine < startLine || (endLine == startLine && endCharacter < startCharacter) {
+		return 0, 0, 0, 0, false
+	}
 	return startLine, startCharacter, endLine, endCharacter, true
 }
 
