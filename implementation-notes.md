@@ -1,5 +1,13 @@
 # Implementation Notes
 
+## 2026-12-20 Qualified selected receiver identity
+
+- Debugging the real go-sec-code SQLite/HTTP regression found parallel calls at the same source occurrence: compiler evidence targeted net/http.ResponseWriter.Write, while parser argument bindings still targeted gin.ResponseWriter.Write. The semantic adapter had discarded the selected receiver's package; exact receiver comparison therefore rejected the original stub and added a separate call. Preserve the selected receiver package independently of the promoted method's declaring package, and reuse existing semantic claims and downstream argument alignment. No Gin whitelist, source-line exception, extra dependency or query relaxation was added.
+- Owner hints still use the selected receiver's declaration name; the authoritative receiver comparison retains its fully qualified identity. Same-named receivers from another package and a short name lacking the claimed package remain rejected. Existing legacy claims where both sides use the same short form remain covered.
+- Boundary tests first reproduced identity loss for aliases, pointers to aliases and aliases to pointers. The existing selectedReceiverIdentity conversion now uses go/types.Unalias while peeling pointers. Named, generic-instance, anonymous and unknown types are covered. Generic conversion identifies the declaration only; it does not establish equivalent values, type arguments or data flow across instances. This does not claim complete parser-to-semantic alias or generic propagation.
+- Enabling Full Value Flow alone did not repair the original regression and was reverted. With this fix, the unchanged real HTTP assertion retains 13 Write data paths instead of zero, while Command has 3 and Output has 2; unrelated formatter callers remain excluded. A separate real SQLite/HTTP regression with all Semantic providers disabled retains call/argument consistency and usable paths, without requiring compiler enrichment.
+- Validation: go test ./goanalysis -count=1 -cover passed (82.1%); go vet ./goanalysis ./enrich passed. Earlier related enrich tests passed at 76.2% coverage, an unchanged shortfall. CodeIndex's complete flowhttp package and targeted SQLite reopen/debug parity regressions passed. Its ResolverRuleRevision is raised to 130 to reject older graph identities. No model API, race run, workspace-wide acceptance, merge or push was performed.
+
 ## 2026-12-01 JS/TS and PHP LSP readiness
 
 - Reverse JSON-RPC requests must include result:null on successful nil results. Omitting it caused typescript-language-server to exit after workDoneProgress/create. Results are now marshaled explicitly; non-JSON results return an internal error. Wire tests cover null, values, errors and panics.

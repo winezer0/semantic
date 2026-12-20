@@ -25,6 +25,11 @@ func externalSymbolForUse(object types.Object, selection *types.Selection, cache
 	}
 	callImportPath, callReceiverType := selectedReceiverIdentity(selection.Recv())
 	symbol.callReceiverType = callReceiverType
+	if callImportPath != "" && callReceiverType != "" {
+		// Keep the selected receiver's package, independently of the promoted
+		// method's declaring package, to match parser receiver evidence exactly.
+		symbol.callReceiverType = callImportPath + "." + callReceiverType
+	}
 	if _, field := object.(*types.Var); field {
 		symbol.kind = basetypes.KindField
 		owner := declaringFieldReceiver(object, cache)
@@ -54,6 +59,7 @@ func selectedUses(info *types.Info) map[*ast.Ident]*types.Selection {
 // selectedReceiverIdentity returns the declaring package and selected receiver name.
 func selectedReceiverIdentity(value types.Type) (string, string) {
 	for {
+		value = types.Unalias(value)
 		pointer, ok := value.(*types.Pointer)
 		if !ok {
 			break

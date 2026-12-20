@@ -76,3 +76,46 @@ func TestReceiverClaimAllowsCallAndDeclarationReceiverDifference(t *testing.T) {
 	require.Same(t, edge, claimed)
 	require.Equal(t, resolved, edge.To)
 }
+
+// TestQualifiedReceiverClaimPreservesPackageBoundary checks promoted methods without conflating same-named receiver types.
+func TestQualifiedReceiverClaimPreservesPackageBoundary(t *testing.T) {
+	pkg := types.NewPackage("io", "io")
+	closer := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Closer", nil), types.NewInterfaceType(nil, nil), nil)
+	receiver := types.NewVar(token.NoPos, pkg, "receiver", closer)
+	method := types.NewFunc(token.NoPos, pkg, "Close", types.NewSignatureType(receiver, nil, nil, nil, nil, false))
+	candidate := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Close", Method: "Close",
+		PkgName: "example.com/wrapper", TypeName: "ReadCloser", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Close", PkgName: "io",
+		TypeName: "Closer", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	for _, test := range []struct {
+		name, receiver string
+		wantClaim      bool
+	}{
+		{"qualified promoted receiver", "example.com/wrapper.ReadCloser", true},
+		{"short name does not establish package identity", "ReadCloser", false},
+		{"same name in another package", "example.com/other.ReadCloser", false},
+		{"different selected receiver", "example.com/wrapper.Writer", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			graph := graph_memory.New()
+			caller := goTestNodeID(basetypes.KindFunction, "Use", "main.go")
+			column := 2
+			edge := &basetypes.Edge{From: caller, To: candidate, Kind: basetypes.EdgeCalls,
+				SourceFile: "main.go", Line: 8, SourceCol: column, TargetModuleClass: basetypes.ModuleDependency,
+				ResolutionState: basetypes.ResolutionExternal, Meta: map[string]any{basetypes.MetaReceiverType: test.receiver}}
+			graph.AddEdge(edge)
+			externals := &externalsAttribution{ctx: t.Context(), g: graph, provider: "test"}
+			claimed, err := externals.claimAndUpgradeStub(externalStubClaim{callerID: caller, importPath: "io",
+				object: method, newTarget: resolved, receiverType: "example.com/wrapper.ReadCloser",
+				sourceFile: "main.go", line: 8, column: &column})
+			require.NoError(t, err)
+			if test.wantClaim {
+				require.Same(t, edge, claimed)
+				require.Equal(t, resolved, edge.To)
+			} else {
+				require.Nil(t, claimed)
+				require.Equal(t, candidate, edge.To)
+			}
+		})
+	}
+}

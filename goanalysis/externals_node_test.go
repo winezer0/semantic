@@ -98,9 +98,46 @@ func read(request *Request) string { return request.Body }
 		require.Equal(t, basetypes.KindField, symbol.kind)
 		require.Equal(t, "example.com/sample", symbol.importPath)
 		require.Equal(t, "Payload", symbol.receiverType)
-		require.Equal(t, "Request", symbol.callReceiverType)
+		require.Equal(t, "example.com/sample.Request", symbol.callReceiverType)
 		require.Len(t, cache, 1)
 		return
 	}
 	t.Fatal("selected field use was not type checked")
+}
+
+// TestSelectedReceiverIdentity checks compiler type identity without inferring identity from a short name.
+func TestSelectedReceiverIdentity(t *testing.T) {
+	pkg := types.NewPackage("example.com/sample", "sample")
+	named := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Receiver", nil), types.NewStruct(nil, nil), nil)
+	alias := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "Alias", nil), named)
+	pointerAlias := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "PointerAlias", nil), types.NewPointer(named))
+	generic := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Container", nil), types.NewStruct(nil, nil), nil)
+	parameter := types.NewTypeParam(types.NewTypeName(token.NoPos, pkg, "T", nil), types.NewInterfaceType(nil, nil).Complete())
+	generic.SetTypeParams([]*types.TypeParam{parameter})
+	instance, err := types.Instantiate(nil, generic, []types.Type{types.Typ[types.String]}, true)
+	require.NoError(t, err)
+	for _, test := range []struct {
+		name     string
+		value    types.Type
+		wantType string
+	}{
+		{"named", named, "Receiver"},
+		{"pointer", types.NewPointer(named), "Receiver"},
+		{"alias", alias, "Receiver"},
+		{"pointer to alias", types.NewPointer(alias), "Receiver"},
+		{"alias to pointer", pointerAlias, "Receiver"},
+		{"generic instance", instance, "Container"},
+		{"anonymous", types.NewStruct(nil, nil), ""},
+		{"unknown", nil, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path, name := selectedReceiverIdentity(test.value)
+			require.Equal(t, test.wantType, name)
+			if test.wantType == "" {
+				require.Empty(t, path)
+			} else {
+				require.Equal(t, "example.com/sample", path)
+			}
+		})
+	}
 }

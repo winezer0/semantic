@@ -3,6 +3,7 @@ package goanalysis
 import (
 	"fmt"
 	"go/types"
+	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/enrich"
@@ -23,8 +24,12 @@ func (e *externalsAttribution) claimAndUpgradeStub(req externalStubClaim) (*base
 	if declarationReceiver != "" {
 		ownerHints = append(ownerHints, declarationReceiver)
 	}
-	if req.receiverType != "" && req.receiverType != declarationReceiver {
-		ownerHints = append(ownerHints, req.receiverType)
+	selectedReceiver := req.receiverType
+	if separator := strings.LastIndexByte(selectedReceiver, '.'); separator >= 0 {
+		selectedReceiver = selectedReceiver[separator+1:]
+	}
+	if selectedReceiver != "" && selectedReceiver != declarationReceiver {
+		ownerHints = append(ownerHints, selectedReceiver)
 	}
 	moduleHints := make([]string, 0, 1)
 	// Promoted methods may be declared in a different package from the lexical receiver.
