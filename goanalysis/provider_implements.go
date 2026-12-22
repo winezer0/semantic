@@ -15,13 +15,17 @@ import (
 func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) (int, error) {
 	confirmed := 0
 
-	// Collect interface types from all loaded packages.
-	ifaceTypes := make(map[string]*types.Interface) // Gortex 节点 ID → interface 类型
+	// Collect compiler types for the declarations represented in the graph.
+	ifaceTypes := make(map[string]*types.Interface)
+	declaredTypes := make(map[string]types.Type)
 	for obj, nodeID := range objToNode {
-		if tn, ok := obj.(*types.TypeName); ok {
-			if iface, ok := tn.Type().Underlying().(*types.Interface); ok {
-				ifaceTypes[nodeID] = iface
-			}
+		typeName, ok := obj.(*types.TypeName)
+		if !ok {
+			continue
+		}
+		declaredTypes[nodeID] = typeName.Type()
+		if iface, ok := typeName.Type().Underlying().(*types.Interface); ok {
+			ifaceTypes[nodeID] = iface
 		}
 	}
 
@@ -42,15 +46,31 @@ func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore
 			continue
 		}
 
-		if _, ok := ifaceTypes[e.To]; ok {
+		iface, ifaceKnown := ifaceTypes[e.To]
+		implementation, implementationKnown := declaredTypes[e.From]
+		if !ifaceKnown || !implementationKnown {
+			continue
+		}
+		if goTypeImplements(implementation, iface) {
 			if err := enrich.ConfirmEdgeInStore(ctx, g, e, p.Name()); err != nil {
 				return confirmed, fmt.Errorf("confirm implementation edge: %w", err)
 			}
 			confirmed++
+			continue
+		}
+		if relationSubtype, _ := e.Meta[basetypes.MetaRelationSubtype].(string); relationSubtype == basetypes.RelationSubtypeInferredMethodSet {
+			if _, err := enrich.RemoveEdgeExact(ctx, g, e); err != nil {
+				return confirmed, fmt.Errorf("remove invalid inferred implementation edge: %w", err)
+			}
 		}
 	}
 
 	return confirmed, nil
+}
+
+// goTypeImplements matches Go's method-set rule for value and pointer receivers.
+func goTypeImplements(implementation types.Type, iface *types.Interface) bool {
+	return implementation != nil && iface != nil && (types.Implements(implementation, iface) || types.Implements(types.NewPointer(implementation), iface))
 }
 
 // addMissingImplements uses go/types to discover interface implementations that tree-sitter failed to identify.
@@ -90,7 +110,7 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 				continue
 			}
 			// Check both T and *T.
-			if types.Implements(c.typ, i.iface) || types.Implements(types.NewPointer(c.typ), i.iface) {
+			if goTypeImplements(c.typ, i.iface) {
 				existing, err := enrich.FindMatchingEdge(ctx, g, c.nodeID, i.nodeID, basetypes.EdgeImplements)
 				if err != nil {
 					return 0, fmt.Errorf("find implements edge: %w", err)

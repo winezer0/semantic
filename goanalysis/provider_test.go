@@ -487,6 +487,40 @@ func (e EnglishGreeter) Greet() string {
 	assert.Equal(t, basetypes.OriginLSPDispatch, impl.Origin,
 		"implements edges should land at lsp_dispatch (one step from literal target)")
 }
+
+// TestEnrichImplementsRemovesInvalidMethodSetCandidate removes only a proven-invalid inferred edge.
+func TestEnrichImplementsRemovesInvalidMethodSetCandidate(t *testing.T) {
+	pkg := types.NewPackage("example.com/methodset", "methodset")
+	stringType := types.Typ[types.String]
+	errorType := types.Universe.Lookup("error").Type()
+	params := types.NewTuple(types.NewVar(token.NoPos, pkg, "value", stringType))
+	results := types.NewTuple(types.NewVar(token.NoPos, pkg, "", errorType))
+	shellName := types.NewTypeName(token.NoPos, pkg, "Shell", nil)
+	shellType := types.NewNamed(shellName, types.NewStruct(nil, nil), nil)
+	receiver := types.NewVar(token.NoPos, pkg, "shell", shellType)
+	shellSignature := types.NewSignatureType(receiver, nil, nil, params, results, false)
+	shellType.AddMethod(types.NewFunc(token.NoPos, pkg, "Run", shellSignature))
+
+	interfaceParams := types.NewTuple(types.NewVar(token.NoPos, pkg, "ctx", types.Typ[types.Int]))
+	interfaceMethod := types.NewFunc(token.NoPos, pkg, "Run", types.NewSignatureType(nil, nil, nil, interfaceParams, results, false))
+	interfaceType := types.NewInterfaceType([]*types.Func{interfaceMethod}, nil).Complete()
+	runnerName := types.NewTypeName(token.NoPos, pkg, "Runner", nil)
+	_ = types.NewNamed(runnerName, interfaceType, nil)
+
+	store := graph_memory.New()
+	require.NoError(t, store.AddNodeContext(t.Context(), &basetypes.Node{ID: "shell-node", Kind: basetypes.KindType, Name: "Shell", Language: basetypes.LanguageGo}))
+	require.NoError(t, store.AddNodeContext(t.Context(), &basetypes.Node{ID: "runner-node", Kind: basetypes.KindInterface, Name: "Runner", Language: basetypes.LanguageGo}))
+	require.NoError(t, store.AddEdgeContext(t.Context(), &basetypes.Edge{From: "shell-node", To: "runner-node", Kind: basetypes.EdgeImplements,
+		Origin: basetypes.OriginASTInferred, Meta: basetypes.RelationSubtypeMeta(basetypes.RelationSubtypeInferredMethodSet)}))
+	provider := NewProvider(false, nil)
+	confirmed, err := provider.enrichImplements(t.Context(), store, nil, map[types.Object]string{shellName: "shell-node", runnerName: "runner-node"})
+	require.NoError(t, err)
+	require.Zero(t, confirmed)
+	for _, edge := range testgraph.OutEdges(t.Context(), store, "shell-node") {
+		require.NotEqual(t, basetypes.EdgeImplements, edge.Kind)
+	}
+}
+
 func TestGoAnalysis_NoFalseImplementsForUnrelatedTypes(t *testing.T) {
 	t.Parallel()
 	skipGoAnalysisIntegration(t)
