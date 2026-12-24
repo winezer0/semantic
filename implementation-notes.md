@@ -260,3 +260,10 @@ Compiler AST/type unit regressions now exercise cached type lookup, declaration 
 
 - `RangePositions` now rejects unsupported shapes, negative coordinates, and reversed half-open ranges. SCIP enrichment validates every occurrence in each accepted document before definition/reference role branches, so definitions and documents without source snapshots cannot bypass raw range validation. Source-backed reference ranges still use the shared coordinate map for exact bounds and encoding checks.
 - Regression coverage includes malformed definitions without source, out-of-range unspecified references with source, valid legacy three-value ranges, reversed ranges, nil occurrences, and encoding ambiguity. `go test ./scipclient`, `go test ./scip`, the corresponding package race tests, and `go vet ./scipclient ./scip` pass. Coverage is 67.7% for `scipclient` (with `RangePositions` at 100%) and 82.7% for `scip`.
+
+
+## 2026-12-24 - Match AST calls by exact source occurrence
+
+- Root cause: AST enrichment confirmed any edge to the same target, or retargeted a same-line/name edge, without checking its column or AST span. Caller lookup also ignored same-line callable/closure boundaries.
+- Binder call facts now carry one-based UTF-8 columns and exact half-open spans. Confirmation/retargeting requires the same file, line, column and span; unknown evidence is not a wildcard. New call edges retain span and invocation identities. Caller lookup includes closures, uses full ranges, and rejects ambiguity. Line-only declaration metadata is applied only when unambiguous. Read errors propagate instead of becoming new evidence.
+- Validation: complete tstypes tests passed (57 passing events), including real repeated Python calls on one/different lines, repeat enrichment, nested spans, callable boundaries, stronger conflicting evidence and cancellation. Package coverage 80.12%; scoped vet passed. No live provider/model or full workspace acceptance was run.

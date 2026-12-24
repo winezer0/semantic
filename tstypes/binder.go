@@ -138,6 +138,11 @@ func (b *binder) walk(n *sitter.Node, env *scopeEnv) {
 		if recv, method, ok := b.spec.Call(n, b.src); ok && method != "" {
 			if cf, grounded := b.receiverFact(recv, env); grounded {
 				cf.line = langspec.NodeLine(n)
+				cf.column = basetypes.SourceColumnFromTreeSitterColumn(n.StartPoint().Column)
+				cf.span = basetypes.SyntaxFact{Type: n.Type(), StartByte: n.StartByte(), EndByte: n.EndByte(),
+					StartLine: cf.line, StartCol: cf.column,
+					EndLine: basetypes.SourceLineFromTreeSitterRow(n.EndPoint().Row),
+					EndCol:  basetypes.SourceColumnFromTreeSitterColumn(n.EndPoint().Column)}
 				cf.method = method
 				b.facts.calls = append(b.facts.calls, cf)
 			}

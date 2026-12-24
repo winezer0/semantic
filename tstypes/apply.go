@@ -69,7 +69,7 @@ func (a *applier) buildIndex(facts *fileFacts) (*fileIndex, error) {
 				idx.superTypes[n.Name] = n
 			}
 		}
-		if n.Kind == basetypes.KindFunction || n.Kind == basetypes.KindMethod {
+		if basetypes.IsCallableNodeKind(n.Kind) {
 			idx.funcs = append(idx.funcs, n)
 		}
 	}
@@ -152,24 +152,23 @@ func (a *applier) applyCall(idx *fileIndex, cf callFact, res *semtypes.EnrichRes
 	if target == nil {
 		return nil
 	}
-	caller := idx.enclosingCallable(cf.line)
+	caller := idx.enclosingCallable(basetypes.LexicalPosition{Line: cf.line, Column: cf.column})
 	if caller == nil || caller.ID == target.ID {
 		return nil
 	}
 	return a.upgradeOrCreateCall(caller, target, cf, idx.facts.file, res)
 }
 
-// upgradeOrCreateCall 根据AST解析结果落地调用关联边。三段式策略：
-//
-//	Pass 1 — 已存在指向同一目标的边：标记置信度后返回（幂等）。
-//	Pass 2 — 同一行有同名方法的不同目标边：
-//	  - 可覆盖（claimable）→ 重定向至新目标
-//	  - 不可覆盖（已有 LSP/编译器级边）→ 不阻塞，追加第二条边共存
-//	Fallback — 无匹配边 → 新建调用边。
+// upgradeOrCreateCall refines only the same exact source occurrence.
+// Existing target evidence is confirmed first; claimable aliases are retargeted.
+// Other positions, unknown spans, and stronger conflicting evidence remain intact.
 func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFact, file string, res *semtypes.EnrichResult) error {
-	outs, _ := a.g.GetOutEdgesContext(a.ctx, caller.ID)
+	outs, err := a.g.GetOutEdgesContext(a.ctx, caller.ID)
+	if err != nil {
+		return fmt.Errorf("read caller edges: %w", err)
+	}
 	for _, e := range outs {
-		if e.Kind == basetypes.EdgeCalls && e.To == target.ID {
+		if sameCallOccurrence(e, cf, file) && e.To == target.ID {
 			if a.confirmAST(e) {
 				res.EdgesConfirmed++
 			}
@@ -177,15 +176,13 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 		}
 	}
 	for _, e := range outs {
-		if e.Kind != basetypes.EdgeCalls || e.Line != cf.line {
+		if !sameCallOccurrence(e, cf, file) {
 			continue
 		}
 		if !trailingNameMatches(e.To, cf.method) {
 			continue
 		}
 		if !a.claimable(e) {
-			// 已有不可覆盖的边（LSP/编译器级），保留现有边不替换，
-			// 同时继续往下走到 addASTEdge 追加第二条边，使两种可能性共存。
 			break
 		}
 		if err := a.replaceASTEdge(e, target.ID, e.Kind); err != nil {
@@ -194,7 +191,7 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 		res.EdgesConfirmed++
 		return nil
 	}
-	a.addASTEdge(caller.ID, target.ID, basetypes.EdgeCalls, file, cf.line)
+	a.addASTEdge(caller.ID, target.ID, basetypes.EdgeCalls, file, cf.span)
 	res.EdgesAdded++
 	return nil
 }
@@ -256,7 +253,7 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 		res.EdgesAdded++
 		return nil
 	}
-	a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, sf.line)
+	a.addASTEdge(typeNode.ID, superNode.ID, kind, idx.facts.file, basetypes.SyntaxFact{StartLine: sf.line})
 	res.EdgesAdded++
 	return nil
 }
@@ -281,7 +278,7 @@ func (a *applier) applyMeta(idx *fileIndex, mf metaFact, res *semtypes.EnrichRes
 	if mf.owner != "" {
 		node = a.findMember(idx, mf.owner, mf.name)
 	} else if mf.line > 0 {
-		node = idx.enclosingCallable(mf.line)
+		node = idx.declaredCallable(mf.line)
 		if node != nil && node.StartLine != mf.line {
 			node = nil
 		}

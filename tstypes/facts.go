@@ -21,8 +21,10 @@ type fileFacts struct {
 // recvType / recvPendingCallee / recvIdent 通常仅其中一个有值，
 // 落地阶段按该优先级依次解析，均无法匹配合法图类型节点则丢弃该调用记录。
 type callFact struct {
-	line   int    // 1-based call line
-	method string // 被调用方法名
+	line   int                  // 1-based call line
+	column int                  // One-based UTF-8 byte column; zero means unknown.
+	span   basetypes.SyntaxFact // Exact half-open AST occurrence, without source text.
+	method string               // 被调用方法名
 	// recvType 已确定的接收者类型名称
 	// 来源：类型注解、new构造函数推导、局部变量类型传递
 	recvType string

@@ -61,18 +61,25 @@ func (a *applier) persistEdgeRow(e *basetypes.Edge) {
 	a.g.PersistEdgeAttributesContext(a.ctx, e)
 }
 
-// addASTEdge 新建一条AST解析来源的关联边，填充固定AST置信度、来源标识、数据源，写入图存储并返回边对象。
-func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file string, line int) *basetypes.Edge {
+// addASTEdge persists exact source coordinates and call spans without borrowing target positions.
+func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file string, source basetypes.SyntaxFact) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From:       from,
 		To:         to,
 		Kind:       kind,
 		SourceFile: file,
-		Line:       line,
+		Line:       source.StartLine,
+		SourceCol:  source.StartCol,
 		Origin:     basetypes.OriginASTResolved,
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource: a.provider,
 		},
+	}
+	if kind == basetypes.EdgeCalls {
+		if span, ok := basetypes.CallSourceSpanMetadata(source); ok {
+			e.Meta[basetypes.MetaCallSourceSpan] = span
+		}
+		basetypes.EnsureCallSiteIdentity(e)
 	}
 	a.g.AddEdgeContext(a.ctx, e)
 	return e
