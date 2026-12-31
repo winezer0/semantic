@@ -15,7 +15,7 @@ import (
 const typeCandidateRejectedDiagnostic = "semantic type candidate limit rejected %d candidates"
 
 // enrichNodeMetadata enriches node metadata with compiler type information.
-func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, result *semtypes.EnrichResult) error {
+func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]*basetypes.Node, result *semtypes.EnrichResult) error {
 	var stampedNodes []*basetypes.Node
 	typeCandidates := make([]basetypes.TypeCandidate, 0)
 	for _, pkg := range pkgs {
@@ -26,10 +26,11 @@ func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextSto
 			if obj == nil {
 				continue
 			}
-			nodeID, ok := objToNode[obj]
-			if !ok {
+			definition := objToNode[obj]
+			if definition == nil {
 				continue
 			}
+			nodeID := definition.ID
 			node, err := g.GetNodeContext(ctx, nodeID)
 			if err != nil {
 				return fmt.Errorf("read node %q: %w", nodeID, err)
@@ -46,12 +47,12 @@ func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextSto
 				didStamp = true
 			}
 			if targetObj := goNamedTypeObject(obj.Type()); targetObj != nil && isTypeCandidateSource(node.Kind) {
-				if targetID := objToNode[targetObj]; targetID != "" {
+				if target := objToNode[targetObj]; target != nil {
 					role := basetypes.TypeCandidateValue
 					if node.Kind == basetypes.KindParam {
 						role = basetypes.TypeCandidateParameter
 					}
-					typeCandidates = append(typeCandidates, goSemanticTypeCandidate(node.ID, targetID, role, 0, typeStr))
+					typeCandidates = append(typeCandidates, goSemanticTypeCandidate(node.ID, target, role, 0, typeStr))
 				}
 			}
 			if fn, ok := obj.(*types.Func); ok {
@@ -63,8 +64,8 @@ func (p *Provider) enrichNodeMetadata(ctx context.Context, g memstore.ContextSto
 					for position := 0; position < sig.Results().Len(); position++ {
 						resultType := sig.Results().At(position).Type()
 						if targetObj := goNamedTypeObject(resultType); targetObj != nil {
-							if targetID := objToNode[targetObj]; targetID != "" {
-								typeCandidates = append(typeCandidates, goSemanticTypeCandidate(node.ID, targetID, basetypes.TypeCandidateReturn, position, types.TypeString(resultType, nil)))
+							if target := objToNode[targetObj]; target != nil {
+								typeCandidates = append(typeCandidates, goSemanticTypeCandidate(node.ID, target, basetypes.TypeCandidateReturn, position, types.TypeString(resultType, nil)))
 							}
 						}
 					}
@@ -122,12 +123,9 @@ func isTypeCandidateSource(kind basetypes.NodeKind) bool {
 }
 
 // goSemanticTypeCandidate constructs one resolved candidate from compiler evidence.
-func goSemanticTypeCandidate(sourceID, targetID string, role basetypes.TypeCandidateRole, position int, raw string) basetypes.TypeCandidate {
-	target := basetypes.ToNodeFromID(targetID)
-	target.ID = targetID
-	target.IsResolved = true
+func goSemanticTypeCandidate(sourceID string, target *basetypes.Node, role basetypes.TypeCandidateRole, position int, raw string) basetypes.TypeCandidate {
 	return basetypes.TypeCandidate{
-		SourceID: sourceID, Target: target,
+		SourceID: sourceID, Target: target.IdentityTarget(),
 		Role: role, ReturnPosition: position, Raw: raw,
 		Evidence:       basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: basetypes.TypeEvidenceSourceGoTypes, Language: basetypes.LanguageGo},
 		Classification: basetypes.TargetClassification{State: basetypes.ResolutionResolved},

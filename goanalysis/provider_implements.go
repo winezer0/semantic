@@ -12,20 +12,20 @@ import (
 )
 
 // enrichImplements uses go/types type information to confirm existing EdgeImplements edges.
-func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string) (int, error) {
+func (p *Provider) enrichImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]*basetypes.Node) (int, error) {
 	confirmed := 0
 
 	// Collect compiler types for the declarations represented in the graph.
 	ifaceTypes := make(map[string]*types.Interface)
 	declaredTypes := make(map[string]types.Type)
-	for obj, nodeID := range objToNode {
+	for obj, node := range objToNode {
 		typeName, ok := obj.(*types.TypeName)
 		if !ok {
 			continue
 		}
-		declaredTypes[nodeID] = typeName.Type()
+		declaredTypes[node.ID] = typeName.Type()
 		if iface, ok := typeName.Type().Underlying().(*types.Interface); ok {
-			ifaceTypes[nodeID] = iface
+			ifaceTypes[node.ID] = iface
 		}
 	}
 
@@ -74,7 +74,7 @@ func goTypeImplements(implementation types.Type, iface *types.Interface) bool {
 }
 
 // addMissingImplements uses go/types to discover interface implementations that tree-sitter failed to identify.
-func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) (int, error) {
+func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, objToNode map[types.Object]*basetypes.Node, absRoot string) (int, error) {
 	added := 0
 
 	// Collect interface types and concrete types.
@@ -91,15 +91,15 @@ func (p *Provider) addMissingImplements(ctx context.Context, g memstore.ContextS
 	var ifaces []ifaceEntry
 	var concretes []concreteEntry
 
-	for obj, nodeID := range objToNode {
+	for obj, node := range objToNode {
 		tn, ok := obj.(*types.TypeName)
 		if !ok {
 			continue
 		}
 		if iface, ok := tn.Type().Underlying().(*types.Interface); ok {
-			ifaces = append(ifaces, ifaceEntry{nodeID: nodeID, iface: iface})
+			ifaces = append(ifaces, ifaceEntry{nodeID: node.ID, iface: iface})
 		} else {
-			concretes = append(concretes, concreteEntry{nodeID: nodeID, typ: tn.Type(), obj: obj})
+			concretes = append(concretes, concreteEntry{nodeID: node.ID, typ: tn.Type(), obj: obj})
 		}
 	}
 

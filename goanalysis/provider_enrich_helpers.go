@@ -250,14 +250,6 @@ func isTypeDeclarationOwner(kind basetypes.NodeKind) bool {
 	}
 }
 
-// objectID generates a stable string ID for a go/types object.
-func objectID(obj types.Object) string {
-	if obj.Pkg() != nil {
-		return obj.Pkg().Path() + "." + obj.Name()
-	}
-	return obj.Name()
-}
-
 // relativePath converts an absolute path to a repo-relative path.
 // Returns empty string if the file is outside the repo (stdlib, dependency).
 func relativePath(absPath, repoRoot string) string {

@@ -12,7 +12,6 @@ import (
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/semtypes"
-	"github.com/winezer0/semantic/symbolmap"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -77,12 +76,10 @@ func (p *Provider) EnrichRepo(ctx context.Context, g memstore.ContextStore, repo
 	}
 	defer release()
 
-	// Build symbol map: go/types objects → Gortex node IDs
-	symMap := symbolmap.NewSymbolMap()
-	objToNode := make(map[types.Object]string) // types.Object → Gortex node ID
+	objToNode := make(map[types.Object]*basetypes.Node)
 
 	// Phase 1: map definitions
-	if err := p.mapDefinitions(ctx, g, pkgs, fset, absRoot, symMap, objToNode, result); err != nil {
+	if err := p.mapDefinitions(ctx, g, pkgs, fset, absRoot, objToNode, result); err != nil {
 		return nil, fmt.Errorf("map definitions: %w", err)
 	}
 
@@ -171,7 +168,7 @@ func appendExternalDiagnostics(result *semtypes.EnrichResult, externals *externa
 }
 
 // mapDefinitions maps go/types definitions to Gortex nodes
-func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, symMap *symbolmap.SymbolMap, objToNode map[types.Object]string, result *semtypes.EnrichResult) error {
+func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]*basetypes.Node, result *semtypes.EnrichResult) error {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
@@ -193,9 +190,7 @@ func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, 
 				return fmt.Errorf("match definition node: %w", err)
 			}
 			if node != nil {
-				objID := objectID(obj)
-				symMap.Add(objID, node.ID)
-				objToNode[obj] = node.ID
+				objToNode[obj] = node
 				result.SymbolsCovered++
 			}
 		}
@@ -204,7 +199,7 @@ func (p *Provider) mapDefinitions(ctx context.Context, g memstore.ContextStore, 
 }
 
 // processReferences processes go/types references, confirming or adding edges
-func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]string, externals *externalsAttribution, result *semtypes.EnrichResult) error {
+func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStore, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]*basetypes.Node, externals *externalsAttribution, result *semtypes.EnrichResult) error {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
@@ -240,11 +235,13 @@ func (p *Provider) processReferences(ctx context.Context, g memstore.ContextStor
 			}
 
 			// Find the target Gortex node (the identifier being used).
-			targetNodeID, ok := objToNode[obj]
+			targetNode := objToNode[obj]
+			var targetNodeID string
 			external := false
 			symbol := externalSymbol{}
-			// If objToNode returns an UNRS ID, treat as unresolved and try external symbol resolution
-			if !ok || isCanonicalUnresolvedTarget(targetNodeID) {
+			if targetNode != nil {
+				targetNodeID = targetNode.ID
+			} else {
 				symbol = externals.symbolForUse(obj, selections[ident])
 				targetNodeID, err = externals.resolveSymbol(symbol)
 				if err != nil {

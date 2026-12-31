@@ -45,6 +45,9 @@ func AddTypeCandidates(ctx context.Context, g memstore.ContextStore, candidates 
 			return TypeCandidateBatchResult{}, err
 		}
 	}
+	if err := validateCandidateEndpoints(ctx, g, ordered); err != nil {
+		return TypeCandidateBatchResult{}, err
+	}
 	sort.SliceStable(ordered, func(i, j int) bool {
 		leftSlot, rightSlot := candidateSlotKey(ordered[i]), candidateSlotKey(ordered[j])
 		if leftSlot != rightSlot {
@@ -99,6 +102,52 @@ func AddTypeCandidates(ctx context.Context, g memstore.ContextStore, candidates 
 		result.Capacity = append(result.Capacity, fact)
 	}
 	return result, nil
+}
+
+// validateCandidateEndpoints checks the graph-backed types before any candidate changes are persisted.
+func validateCandidateEndpoints(ctx context.Context, g memstore.ContextStore, candidates []basetypes.TypeCandidate) error {
+	if len(candidates) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(candidates)*2)
+	for _, candidate := range candidates {
+		ids = append(ids, candidate.SourceID)
+		if candidate.Target.IsResolved {
+			ids = append(ids, candidate.TargetID())
+		}
+	}
+	nodes, err := g.GetNodesByIDsContext(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("read type candidate endpoints: %w", err)
+	}
+	for _, candidate := range candidates {
+		if err := validateCandidateEndpoint(candidate, nodes); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateCandidateEndpoint verifies matched persisted endpoints or the structured unresolved target.
+func validateCandidateEndpoint(candidate basetypes.TypeCandidate, nodes map[string]*basetypes.Node) error {
+	source := nodes[candidate.SourceID]
+	if source == nil {
+		return fmt.Errorf("type candidate source %q does not exist", candidate.SourceID)
+	}
+	targetID := candidate.TargetID()
+	if candidate.Target.IsResolved {
+		target := nodes[targetID]
+		if target == nil {
+			return fmt.Errorf("type candidate target %q does not exist", targetID)
+		}
+		if target.Kind != candidate.Target.NodeKind {
+			return fmt.Errorf("type candidate target %q has kind %q, want %q", targetID, target.Kind, candidate.Target.NodeKind)
+		}
+	} else if candidate.Target.ID != "" && targetID != candidate.Target.InitToNodeID() {
+		return fmt.Errorf("type candidate unresolved target %q disagrees with its identity fields", targetID)
+	}
+	edge := basetypes.Edge{From: candidate.SourceID, To: targetID, Kind: basetypes.EdgeTypeCandidate}
+	return edgevalidation.ValidateEndpointKinds(&edge, source.Kind, candidate.Target.NodeKind)
 }
 
 type capacityInput struct {
@@ -234,16 +283,10 @@ func persistTypeCandidate(ctx context.Context, g memstore.ContextStore, candidat
 	if g == nil {
 		return nil, false, fmt.Errorf("type candidate store is nil")
 	}
-	if err := basetypes.ValidateTypeCandidate(candidate); err != nil {
-		return nil, false, err
-	}
 	if provider == "" || origin == "" {
 		return nil, false, fmt.Errorf("type candidate requires provider and origin")
 	}
 	edge := typeCandidateEdge(candidate, provider, origin)
-	if err := edgevalidation.Validate(edge); err != nil {
-		return nil, false, err
-	}
 	state, err := inspectProviderSlot(ctx, g, edge, provider)
 	if err != nil {
 		return nil, false, err
@@ -299,7 +342,7 @@ func typeCandidateEdge(candidate basetypes.TypeCandidate, provider, origin strin
 		meta[basetypes.MetaReturnPosition] = candidate.ReturnPosition
 	}
 	return &basetypes.Edge{
-		From: candidate.SourceID, To: candidate.Target.ToNodeID(), Kind: basetypes.EdgeTypeCandidate, Origin: origin, Meta: meta,
+		From: candidate.SourceID, To: candidate.TargetID(), Kind: basetypes.EdgeTypeCandidate, Origin: origin, Meta: meta,
 		TargetModuleClass: candidate.Classification.ModuleClass, ResolutionState: candidate.Classification.State,
 		TargetRelation: candidate.Classification.Relation, ResolutionEvidence: candidate.Classification.Evidence, CallBoundaryKind: candidate.Classification.Boundary,
 	}

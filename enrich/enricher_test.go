@@ -98,6 +98,44 @@ func TestAddReturnTypeCandidateUsesCandidateRelation(t *testing.T) {
 	assert.Equal(t, 1, edge.Meta[basetypes.MetaReturnPosition])
 }
 
+// TestTypeCandidateEndpointValidationRejectsInvalidBatch checks the endpoint facts before mutation.
+func TestTypeCandidateEndpointValidationRejectsInvalidBatch(t *testing.T) {
+	ctx := t.Context()
+	g := graph_memory.New()
+	source := &basetypes.Node{Kind: basetypes.KindVariable, Name: "value"}
+	target := &basetypes.Node{Kind: basetypes.KindType, Name: "Item"}
+	source.ID = source.IdentityTarget().NativeNodeID()
+	target.ID = target.IdentityTarget().NativeNodeID()
+	require.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{source, target}, nil))
+	valid := basetypes.TypeCandidate{
+		SourceID: source.ID, Target: target.IdentityTarget(), Role: basetypes.TypeCandidateValue,
+		Evidence:       basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: basetypes.TypeEvidenceSourceGoTypes},
+		Classification: basetypes.TargetClassification{State: basetypes.ResolutionResolved},
+	}
+	t.Run("missing source", func(t *testing.T) {
+		invalid := valid
+		invalid.SourceID = "ABSENT"
+		_, err := AddTypeCandidates(ctx, g, []basetypes.TypeCandidate{valid, invalid}, "provider", basetypes.OriginLSPResolved)
+		require.ErrorContains(t, err, "type candidate source")
+		require.Empty(t, testgraph.OutEdges(ctx, g, source.ID))
+	})
+	t.Run("wrong target kind", func(t *testing.T) {
+		invalid := valid
+		invalid.Target.NodeKind = basetypes.KindInterface
+		_, err := AddTypeCandidates(ctx, g, []basetypes.TypeCandidate{valid, invalid}, "provider", basetypes.OriginLSPResolved)
+		require.ErrorContains(t, err, "want \"interface\"")
+		require.Empty(t, testgraph.OutEdges(ctx, g, source.ID))
+	})
+	t.Run("mismatched unresolved identity", func(t *testing.T) {
+		invalid := valid
+		invalid.Classification.State = basetypes.ResolutionUnresolved
+		invalid.Target.IsResolved = false
+		_, err := AddTypeCandidate(ctx, g, invalid, "provider", basetypes.OriginLSPResolved)
+		require.ErrorContains(t, err, "disagrees with its identity fields")
+		require.Empty(t, testgraph.OutEdges(ctx, g, source.ID))
+	})
+}
+
 // TestAddTypeCandidatesIsBoundedDeterministicAndIdempotent verifies canonical batch admission.
 func TestAddTypeCandidatesIsBoundedDeterministicAndIdempotent(t *testing.T) {
 	t.Parallel()

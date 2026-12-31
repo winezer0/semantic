@@ -37,7 +37,7 @@ func caller() {
 			_, err = new(types.Config).Check("sample", fset, []*ast.File{file}, info)
 			require.NoError(t, err)
 			g := memstore.New()
-			objects := map[types.Object]string{}
+			objects := map[types.Object]*basetypes.Node{}
 			callerID := goTestNodeID(basetypes.KindFunction, "caller", "sample.go")
 			g.AddNode(&basetypes.Node{ID: callerID, Name: "caller", Kind: basetypes.KindFunction, FilePath: "sample.go", StartLine: 4, EndLine: 8})
 			for ident, obj := range info.Defs {
@@ -49,15 +49,17 @@ func caller() {
 					kind = basetypes.KindVariable
 				}
 				id := goTestNodeID(kind, ident.Name, "sample.go")
-				objects[obj] = id
-				g.AddNode(&basetypes.Node{ID: id, Name: ident.Name, Kind: kind, FilePath: "sample.go"})
+				node := &basetypes.Node{ID: id, Name: ident.Name, Kind: kind, FilePath: "sample.go"}
+				objects[obj] = node
+				g.AddNode(node)
 			}
 			var want []string
 			for ident, obj := range info.Uses {
-				id, ok := objects[obj]
+				target, ok := objects[obj]
 				if !ok {
 					continue
 				}
+				id := target.ID
 				pos := fset.Position(ident.Pos())
 				kind := primaryEdgeKindForObject(obj)
 				want = append(want, fmt.Sprintf("%s|%s|sample.go|%d|%d|%s|go-typecheck", kind, id, pos.Line, pos.Column, basetypes.OriginLSPResolved))

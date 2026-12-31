@@ -508,12 +508,14 @@ func TestEnrichImplementsRemovesInvalidMethodSetCandidate(t *testing.T) {
 	_ = types.NewNamed(runnerName, interfaceType, nil)
 
 	store := graph_memory.New()
-	require.NoError(t, store.AddNodeContext(t.Context(), &basetypes.Node{ID: "shell-node", Kind: basetypes.KindType, Name: "Shell", Language: basetypes.LanguageGo}))
-	require.NoError(t, store.AddNodeContext(t.Context(), &basetypes.Node{ID: "runner-node", Kind: basetypes.KindInterface, Name: "Runner", Language: basetypes.LanguageGo}))
+	shellNode := &basetypes.Node{ID: "shell-node", Kind: basetypes.KindType, Name: "Shell", Language: basetypes.LanguageGo}
+	runnerNode := &basetypes.Node{ID: "runner-node", Kind: basetypes.KindInterface, Name: "Runner", Language: basetypes.LanguageGo}
+	require.NoError(t, store.AddNodeContext(t.Context(), shellNode))
+	require.NoError(t, store.AddNodeContext(t.Context(), runnerNode))
 	require.NoError(t, store.AddEdgeContext(t.Context(), &basetypes.Edge{From: "shell-node", To: "runner-node", Kind: basetypes.EdgeImplements,
 		Origin: basetypes.OriginASTInferred, Meta: basetypes.RelationSubtypeMeta(basetypes.RelationSubtypeInferredMethodSet)}))
 	provider := NewProvider(false, nil)
-	confirmed, err := provider.enrichImplements(t.Context(), store, nil, map[types.Object]string{shellName: "shell-node", runnerName: "runner-node"})
+	confirmed, err := provider.enrichImplements(t.Context(), store, nil, map[types.Object]*basetypes.Node{shellName: shellNode, runnerName: runnerNode})
 	require.NoError(t, err)
 	require.Zero(t, confirmed)
 	for _, edge := range testgraph.OutEdges(t.Context(), store, "shell-node") {
