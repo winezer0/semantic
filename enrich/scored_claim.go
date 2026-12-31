@@ -110,7 +110,7 @@ func exactClaimFailure(edges []*basetypes.Edge, spec ClaimSpec, targetInfo pathm
 			continue
 		}
 		failure = ClaimFailureSymbolConflict
-		info := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+		info := pathmatch.NodeInfoFromEdgeTarget(edge)
 		if info.Owner != "" && len(spec.OwnerHints) > 0 && !matchesAnyHint(info.Owner, spec.OwnerHints) {
 			failure = ClaimFailureOwnerConflict
 			continue
@@ -185,7 +185,7 @@ func bestExactSiteCandidate(edges []*basetypes.Edge, spec ClaimSpec, targetInfo 
 }
 
 func exactClaimHintsCompatible(edge *basetypes.Edge, spec ClaimSpec) bool {
-	info := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+	info := pathmatch.NodeInfoFromEdgeTarget(edge)
 	if info.Owner != "" && len(spec.OwnerHints) > 0 && !matchesAnyHint(info.Owner, spec.OwnerHints) {
 		return false
 	}
@@ -213,7 +213,7 @@ func sameClaimFile(left, right string) bool {
 }
 
 func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) (int, bool) {
-	candidateInfo := pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass)
+	candidateInfo := pathmatch.NodeInfoFromEdgeTarget(edge)
 	if !pathmatch.SameName(candidateInfo, targetInfo) {
 		return 0, false
 	}
@@ -291,5 +291,5 @@ func claimStubTarget(edge *basetypes.Edge, spec ClaimSpec) bool {
 	if !isStubTarget(edge) || !spec.CanonicalNamedStub || basetypes.IsExternalEdge(edge) {
 		return isStubTarget(edge)
 	}
-	return pathmatch.NodeInfoFromID(edge.To, edge.TargetModuleClass).Name != ""
+	return pathmatch.NodeInfoFromEdgeTarget(edge).Name != ""
 }

@@ -102,9 +102,20 @@ func (info NodeInfo) ModuleHint() string {
 
 // NodeInfoFromID extracts matchable identity fields from a unified node ID.
 func NodeInfoFromID(nodeID string, moduleClass basetypes.ModuleClass) NodeInfo {
-	tn := basetypes.ToNodeFromID(nodeID)
+	return nodeInfoFromTarget(nodeID, basetypes.ToNodeFromID(nodeID), moduleClass)
+}
+
+// NodeInfoFromEdgeTarget describes a virtual endpoint even if its ID is opaque.
+func NodeInfoFromEdgeTarget(edge *basetypes.Edge) NodeInfo {
+	if edge == nil {
+		return NodeInfo{}
+	}
+	return nodeInfoFromTarget(edge.To, edge.TargetIdentity(), edge.TargetModuleClass)
+}
+
+func nodeInfoFromTarget(id string, tn basetypes.ToNode, moduleClass basetypes.ModuleClass) NodeInfo {
 	return NodeInfo{
-		ID:            nodeID,
+		ID:            id,
 		Kind:          tn.NodeKind,
 		ModuleClass:   moduleClass,
 		Name:          tn.Name,

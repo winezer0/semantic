@@ -1,5 +1,9 @@
 # Implementation Notes
 
+## 2027-01-01 Structured edge target matching
+
+Claim scoring reads virtual endpoint identity from the edge projection. This preserves package, receiver and symbol facts for opaque endpoints on scored occurrence, candidate and searchable-target checks. Materialized graph nodes continue to provide their own identity fields.
+
 ## 2026-12-20 Qualified selected receiver identity
 
 - Debugging the real go-sec-code SQLite/HTTP regression found parallel calls at the same source occurrence: compiler evidence targeted net/http.ResponseWriter.Write, while parser argument bindings still targeted gin.ResponseWriter.Write. The semantic adapter had discarded the selected receiver's package; exact receiver comparison therefore rejected the original stub and added a separate call. Preserve the selected receiver package independently of the promoted method's declaring package, and reuse existing semantic claims and downstream argument alignment. No Gin whitelist, source-line exception, extra dependency or query relaxation was added.
