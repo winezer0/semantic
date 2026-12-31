@@ -171,7 +171,10 @@ func (p *Provider) recordHierarchyCall(ctx context.Context, g memstore.ContextSt
 		if e.Kind != basetypes.EdgeCalls || e.Origin == "" {
 			continue
 		}
-		eTo := pathmatch.NodeInfoFromID(e.To, e.TargetModuleClass)
+		eTo, err := enrich.ReadEdgeTargetInfo(ctx, g, e)
+		if err != nil {
+			return fmt.Errorf("read call edge target: %w", err)
+		}
 		// 匹配逻辑: 名称 + (文件匹配 或 UNRS stub 无文件信息)
 		if pathmatch.SameSymbolLocation(eTo, toInfo, true) {
 			// 找到 UNRS stub → 升级:修改目标为 LSP 解析的精确节点

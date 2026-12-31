@@ -72,7 +72,7 @@ func ReplaceAndConfirmEdge(ctx context.Context, g memstore.ContextStore, edge *b
 		origin = originForSemanticKind(edge.Kind)
 	}
 	replacement := graphcopy.CloneEdge(edge)
-	replacement.To = target
+	replacement.SetTargetID(target)
 	replacement.Origin = origin
 	applyStructuredTargetSource(ctx, g, replacement)
 	applyEdgeConfirmation(replacement, provider)

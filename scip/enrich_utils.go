@@ -245,17 +245,18 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 	if edge == nil {
 		return 0, nil
 	}
-	edgeInfo, err := nodeInfoFromID(ctx, g, edge.To, edge.TargetModuleClass)
+	edgeInfo, err := enrich.ReadEdgeTargetInfo(ctx, g, edge)
 	if err != nil {
 		return 0, err
 	}
-	toInfo, err := nodeInfoFromID(ctx, g, toID, basetypes.ModuleUnknown)
+	toInfo, err := enrich.ReadTargetNodeInfo(ctx, g, toID, basetypes.ModuleUnknown)
 	if err != nil {
 		return 0, err
 	}
+	unresolved := edge.HasUnresolvedTarget()
 	targetKind := toInfo.Kind
 	if targetKind == basetypes.KindFunction || targetKind == basetypes.KindMethod {
-		if !isCallableKind(edgeInfo.Kind) && !isUnresolvedNodeID(edgeInfo.ID) {
+		if !isCallableKind(edgeInfo.Kind) && !unresolved {
 			return 0, nil
 		}
 	}
@@ -274,7 +275,7 @@ func scoreSCIPEdgeCandidate(ctx context.Context, g memstore.ContextStore, edge *
 		return 0, nil
 	}
 	score += nameScore
-	if !edgeInfo.Resolved && isUnresolvedNodeID(edgeInfo.ID) {
+	if !edgeInfo.Resolved && unresolved {
 		score += 15
 	}
 	kindMatch := pathmatch.CompareKinds(edgeInfo.Kind, toInfo.Kind)
@@ -331,27 +332,9 @@ func scipImportStubNameAvailable(info pathmatch.NodeInfo) bool {
 	return !info.Resolved && info.Name == "" && info.QualifiedName == "" && info.Module != ""
 }
 
-// nodeInfoFromID combines unified ID fields with authoritative graph metadata when available.
-func nodeInfoFromID(ctx context.Context, g memstore.ContextStore, nodeID string, moduleClass basetypes.ModuleClass) (pathmatch.NodeInfo, error) {
-	info := pathmatch.NodeInfoFromID(nodeID, moduleClass)
-	if g != nil {
-		if node, err := g.GetNodeContext(ctx, nodeID); err != nil {
-			return pathmatch.NodeInfo{}, err
-		} else if node != nil {
-			info = pathmatch.MergeNodeInfo(info, pathmatch.NodeInfoFromNode(node))
-		}
-	}
-	return info, nil
-}
-
 // isCallableKind checks whether the target node is a callable entity.
 func isCallableKind(kind basetypes.NodeKind) bool {
 	return kind == basetypes.KindFunction || kind == basetypes.KindMethod
-}
-
-// isUnresolvedNodeID checks whether the node ID is still in unresolved form.
-func isUnresolvedNodeID(nodeID string) bool {
-	return basetypes.IsUnresolvedTarget(nodeID)
 }
 
 // edgeKindAllowed checks whether an edge kind belongs to the candidate set.

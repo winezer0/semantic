@@ -3,7 +3,6 @@ package lspprovider
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
@@ -203,7 +202,10 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 			if e.Kind != refKind || e.Origin == "" {
 				continue
 			}
-			eTo := pathmatch.NodeInfoFromID(e.To, e.TargetModuleClass)
+			eTo, err := enrich.ReadEdgeTargetInfo(ctx, g, e)
+			if err != nil {
+				return fmt.Errorf("read reference edge target: %w", err)
+			}
 			if pathmatch.SameSymbolLocation(eTo, targetInfo, false) {
 				if basetypes.OriginScore(e.Origin) < basetypes.OriginScore(basetypes.OriginLSPResolved) {
 					if err := enrich.ConfirmEdgeInStoreWithOrigin(ctx, g, e, p.Name(), basetypes.OriginLSPResolved); err != nil {
@@ -225,7 +227,7 @@ func (p *Provider) applyReferenceLocations(ctx context.Context, g memstore.Conte
 		// 缺陷修复: 当目标为 UNRS 占位符时,不创建新 UNRS 边
 		// 而是尝试解析为已有节点或认领已有 UNRS stub
 		replaceUnresolved := false
-		if !strings.HasPrefix(target.ID, basetypes.ResolvedNodePrefix) {
+		if !basetypes.IsResolvedTarget(target.ID) && !target.HasNativeIdentity() {
 			// 目标为 UNRS → 尝试解析为图中已有节点
 			if resolved := locator.matchPathRangeName(refPath, refLine, refLine, target.Name); resolved != nil {
 				// 双重验证：locator 返回的节点必须也是已解析的（不应再出现 UNRS）

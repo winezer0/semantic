@@ -5,7 +5,6 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
-	"github.com/winezer0/semantic/pathmatch"
 )
 
 // replaceASTEdge atomically changes an edge identity and records AST provenance.
@@ -14,7 +13,7 @@ func (a *applier) replaceASTEdge(edge *basetypes.Edge, target string, kind baset
 		return fmt.Errorf("invalid AST edge replacement")
 	}
 	replacement := graphcopy.CloneEdge(edge)
-	replacement.To = target
+	replacement.SetTargetID(target)
 	replacement.Kind = kind
 	replacement.Origin = basetypes.OriginASTResolved
 	if replacement.Meta == nil {
@@ -107,18 +106,8 @@ func isStubTarget(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
 	}
-	if basetypes.IsUnresolvedTarget(edge.To) {
+	if edge.HasUnresolvedTarget() {
 		return true
 	}
 	return basetypes.IsExternalEdge(edge)
-}
-
-// trailingNameMatches 检查目标 ID 的最后一个名称部分是否与 name 相等。
-// 依次尝试：Name 字段、PkgName 末段（import-based stub）、QualName 末段、旧格式回退。
-func trailingNameMatches(to, name string) bool {
-	if name == "" {
-		return false
-	}
-	info := pathmatch.NodeInfoFromID(to, basetypes.ModuleUnknown)
-	return info.TrailingName() == name
 }

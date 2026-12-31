@@ -59,9 +59,11 @@ func ClaimBestStubCandidateDetailed(ctx context.Context, g memstore.ContextStore
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
 		return ClaimOutcome{Failure: ClaimFailureInvalidRequest}, nil
 	}
-	targetInfo := pathmatch.NodeInfoFromID(spec.NewTargetID, spec.TargetModuleClass)
-	wantName := targetInfo.Name
-	if wantName == "" {
+	targetInfo, err := claimTargetInfo(ctx, g, spec)
+	if err != nil {
+		return ClaimOutcome{}, err
+	}
+	if targetInfo.Name == "" {
 		return ClaimOutcome{Failure: ClaimFailureInvalidRequest}, nil
 	}
 	edges, err := memstore.ReadOutEdgesStrict(ctx, g, spec.FromID)
@@ -76,6 +78,18 @@ func ClaimBestStubCandidateDetailed(ctx context.Context, g memstore.ContextStore
 		return ClaimOutcome{Edge: edge}, err
 	}
 	return ClaimOutcome{Failure: ClaimFailureSymbolConflict}, nil
+}
+
+// claimTargetInfo reads the graph node before falling back to legacy identity fields.
+func claimTargetInfo(ctx context.Context, g memstore.ContextStore, spec ClaimSpec) (pathmatch.NodeInfo, error) {
+	info, err := ReadTargetNodeInfo(ctx, g, spec.NewTargetID, spec.TargetModuleClass)
+	if err != nil {
+		return pathmatch.NodeInfo{}, err
+	}
+	if spec.TargetModuleClass != basetypes.ModuleUnknown {
+		info.ModuleClass = spec.TargetModuleClass
+	}
+	return info, nil
 }
 
 func claimExactSiteCandidateDetailed(ctx context.Context, g memstore.ContextStore, edges []*basetypes.Edge, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (ClaimOutcome, error) {
@@ -281,7 +295,7 @@ func isStubTarget(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
 	}
-	if basetypes.IsUnresolvedTarget(edge.To) {
+	if edge.HasUnresolvedTarget() {
 		return true
 	}
 	return basetypes.IsExternalEdge(edge)

@@ -187,7 +187,7 @@ func (a *applier) methodOn(typeNode *basetypes.Node, method string, depth int) *
 	case 0:
 		outs, _ := a.g.GetOutEdgesContext(a.ctx, typeNode.ID)
 		for _, e := range outs {
-			if e.Kind != basetypes.EdgeExtends || basetypes.IsUnresolvedTarget(e.To) {
+			if e.Kind != basetypes.EdgeExtends || e.HasUnresolvedTarget() {
 				continue
 			}
 			parent, _ := a.g.GetNodeContext(a.ctx, e.To)

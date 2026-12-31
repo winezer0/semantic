@@ -39,7 +39,7 @@ func (p *Provider) confirmRustImplementation(ctx context.Context, g memstore.Con
 		if edge == nil || edge.Kind != basetypes.EdgeImplements || path == "" || edge.SourceFile != path || edge.Line < start || edge.Line > end {
 			continue
 		}
-		if edge.To != trait.ID && (!basetypes.IsUnresolvedTarget(edge.To) || basetypes.UnresolvedName(edge.To) != trait.Name) {
+		if target, unresolved := edge.UnresolvedTargetInfo(); edge.To != trait.ID && (!unresolved || target.Name != trait.Name) {
 			continue
 		}
 		source, err := g.GetNodeContext(ctx, edge.From)

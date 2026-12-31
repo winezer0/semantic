@@ -40,6 +40,45 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 	require.Equal(t, newTarget, claimed.To)
 }
 
+// TestClaimBestStubCandidateUsesNativeTargetFacts exercises an exact semantic replacement with opaque IDs.
+func TestClaimBestStubCandidateUsesNativeTargetFacts(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Name: "main", FilePath: "main.go"}
+	method := &basetypes.Node{Kind: basetypes.KindMethod, Name: "Run", TypeName: "Worker", PkgName: "project", FilePath: "worker.go"}
+	caller.ID = caller.IdentityTarget().NativeNodeID()
+	method.ID = method.IdentityTarget().NativeNodeID()
+	require.NoError(t, graph.AddBatchContext(ctx, []*basetypes.Node{caller, method}, nil))
+
+	virtual := basetypes.ToNode{NodeKind: method.Kind, Name: method.Name, TypeName: method.TypeName, PkgName: method.PkgName}
+	virtual.ID = virtual.NativeNodeID()
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 12, SourceCol: 7}
+	edge.SetTarget(virtual)
+	require.NoError(t, graph.AddEdgeContext(ctx, edge))
+	column := edge.SourceCol
+	spec := ClaimSpec{
+		FromID: caller.ID, NewTargetID: method.ID, Kind: edge.Kind, SourceFile: edge.SourceFile, Line: edge.Line,
+		Column: &column, ExactSite: true, CanonicalNamedStub: true,
+	}
+
+	missing := spec
+	missing.NewTargetID = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Missing", IsResolved: true}).NativeNodeID()
+	rejected, err := ClaimBestStubCandidateDetailed(ctx, graph, missing, "test", basetypes.OriginLSPResolved)
+	require.NoError(t, err)
+	require.Equal(t, ClaimFailureInvalidRequest, rejected.Failure)
+
+	outcome, err := ClaimBestStubCandidateDetailed(ctx, graph, spec, "test", basetypes.OriginLSPResolved)
+	require.NoError(t, err)
+	require.Equal(t, ClaimFailureNone, outcome.Failure)
+	require.NotNil(t, outcome.Edge)
+	require.Equal(t, method.ID, outcome.Edge.To)
+	require.Nil(t, outcome.Edge.UnresolvedTarget)
+	edges, err := graph.GetOutEdgesContext(ctx, caller.ID)
+	require.NoError(t, err)
+	require.Len(t, edges, 1)
+	require.Equal(t, method.ID, edges[0].To)
+}
+
 func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()

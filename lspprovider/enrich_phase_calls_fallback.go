@@ -30,7 +30,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		if e == nil || e.Kind != basetypes.EdgeCalls || basetypes.OriginScore(e.Origin) >= basetypes.OriginScore(basetypes.OriginLSPResolved) {
 			continue
 		}
-		if !basetypes.IsUnresolvedTarget(e.To) {
+		if !e.HasUnresolvedTarget() {
 			continue
 		}
 		fromNode, err := g.GetNodeContext(ctx, e.From)
@@ -59,7 +59,7 @@ func (p *Provider) enrichPhaseCallDefFallback(ctx context.Context, g memstore.Co
 		}
 		src := p.GetSource(absRoot, t.edge.SourceFile)
 		// 提取符号名称
-		name := basetypes.UnresolvedName(t.edge.To)
+		name := t.edge.TargetIdentity().Name
 		if len(name) > 0 && name[0] == '*' {
 			name = name[1:]
 		}

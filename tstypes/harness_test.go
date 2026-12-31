@@ -2,14 +2,16 @@ package tstypes
 
 import (
 	"context"
-	"github.com/winezer0/parser/basetypes"
-	graph_memory "github.com/winezer0/parser/memstore"
-	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/semantic/testgraph"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+	graph_memory "github.com/winezer0/parser/memstore"
+	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/pathmatch"
+	"github.com/winezer0/semantic/testgraph"
 )
 
 // buildFixture writes the fixture files under a temp dir, indexes them
@@ -84,8 +86,16 @@ func callEdgeTo(g *graph_memory.MemoryStore, fromID, to string) *basetypes.Edge 
 // trailing name matches.
 func callEdgesNamed(g *graph_memory.MemoryStore, fromID, name string) []*basetypes.Edge {
 	var out []*basetypes.Edge
-	for _, e := range testgraph.OutEdges(context.Background(), g, fromID) {
-		if e.Kind == basetypes.EdgeCalls && trailingNameMatches(e.To, name) {
+	ctx := context.Background()
+	for _, e := range testgraph.OutEdges(ctx, g, fromID) {
+		if e.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		info := pathmatch.NodeInfoFromEdgeTarget(e)
+		if !e.HasUnresolvedTarget() {
+			info = pathmatch.MergeNodeInfo(info, pathmatch.NodeInfoFromNode(testgraph.Node(ctx, g, e.To)))
+		}
+		if name != "" && info.TrailingName() == name {
 			out = append(out, e)
 		}
 	}

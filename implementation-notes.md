@@ -1,5 +1,11 @@
 # Implementation Notes
 
+## 2027-01-01 Structured semantic target claims and replacements
+
+The claim scorer obtains the destination's identity from the actual graph row. LSP, SCIP and syntax-driven enrichment use the same target reader, which obtains virtual identities from their edge facts. Existing legacy IDs remain usable while Parser production still emits them. Replacing an endpoint removes facts from the old target before committing the edge. A regression claims a native virtual method at an exact occurrence, verifies the stored native node target and rejects a missing native destination.
+
+Targeted tests and vet passed for enrich, pathmatch, LSP, SCIP, syntax enrichment and Go analysis. Direct enrich and pathmatch coverage was 76.7% and 75.0%. Adding the four targeted production consumer suites to their coverage profiles measured 82.0% and 90.5% per package. Other direct package coverage ranged from 80.6% to 83.6%. External language-server integration across the entire fixture matrix was outside this run.
+
 ## 2027-01-01 Structured edge target matching
 
 Claim scoring reads virtual endpoint identity from the edge projection. This preserves package, receiver and symbol facts for opaque endpoints on scored occurrence, candidate and searchable-target checks. Materialized graph nodes continue to provide their own identity fields.

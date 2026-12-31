@@ -3,13 +3,14 @@ package tstypes
 import (
 	"context"
 	"fmt"
+	"sort"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/enrich"
 	"github.com/winezer0/semantic/pathmatch"
 	"github.com/winezer0/semantic/semtypes"
 	"github.com/winezer0/semantic/tstypes/langspec"
-	"sort"
 )
 
 // applier 承载单次语义增强流程中所有对图存储的读写操作。
@@ -179,7 +180,11 @@ func (a *applier) upgradeOrCreateCall(caller, target *basetypes.Node, cf callFac
 		if !sameCallOccurrence(e, cf, file) {
 			continue
 		}
-		if !trailingNameMatches(e.To, cf.method) {
+		info, err := enrich.ReadEdgeTargetInfo(a.ctx, a.g, e)
+		if err != nil {
+			return fmt.Errorf("read semantic call target: %w", err)
+		}
+		if cf.method == "" || info.TrailingName() != cf.method {
 			continue
 		}
 		if !a.claimable(e) {
@@ -236,7 +241,11 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 		if !a.claimable(e) {
 			continue
 		}
-		if !trailingNameMatches(e.To, sf.superName) && !isUnresolvableStub(e.To) {
+		info, err := enrich.ReadEdgeTargetInfo(a.ctx, a.g, e)
+		if err != nil {
+			return fmt.Errorf("read semantic supertype target: %w", err)
+		}
+		if info.TrailingName() != sf.superName && !isUnresolvableStub(e, info) {
 			continue
 		}
 		if e.Kind == kind {
@@ -258,17 +267,9 @@ func (a *applier) applySuper(idx *fileIndex, sf superFact, res *semtypes.EnrichR
 	return nil
 }
 
-// isUnresolvableStub 判断边目标是否为无法通过名称匹配的 stub：
-// 空字符串、UNRS 格式、或所有命名字段（Name/PkgName/QualName）均为空。
-func isUnresolvableStub(to string) bool {
-	if to == "" {
-		return true
-	}
-	if basetypes.IsUnresolvedTarget(to) {
-		return true
-	}
-	info := pathmatch.NodeInfoFromID(to, basetypes.ModuleUnknown)
-	return info.Name == "" && info.Module == "" && info.QualifiedName == ""
+// isUnresolvableStub permits an unresolved or unnamed target to be bound within the same super relation.
+func isUnresolvableStub(edge *basetypes.Edge, info pathmatch.NodeInfo) bool {
+	return edge.To == "" || edge.HasUnresolvedTarget() || info.Name == "" && info.Module == "" && info.QualifiedName == ""
 }
 
 // --- 节点元数据 ----------------------------------------------------------

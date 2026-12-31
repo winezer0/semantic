@@ -8,7 +8,29 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/semantic/pathmatch"
 )
+
+// ReadTargetNodeInfo obtains the symbol identity from the materialized target.
+func ReadTargetNodeInfo(ctx context.Context, g memstore.ContextStore, id string, moduleClass basetypes.ModuleClass) (pathmatch.NodeInfo, error) {
+	info := pathmatch.NodeInfoFromID(id, moduleClass)
+	if g == nil || id == "" {
+		return info, nil
+	}
+	node, err := g.GetNodeContext(ctx, id)
+	if err != nil {
+		return pathmatch.NodeInfo{}, err
+	}
+	return pathmatch.MergeNodeInfo(info, pathmatch.NodeInfoFromNode(node)), nil
+}
+
+// ReadEdgeTargetInfo uses attached virtual target facts without looking for a node row.
+func ReadEdgeTargetInfo(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge) (pathmatch.NodeInfo, error) {
+	if edge == nil || edge.HasUnresolvedTarget() {
+		return pathmatch.NodeInfoFromEdgeTarget(edge), nil
+	}
+	return ReadTargetNodeInfo(ctx, g, edge.To, edge.TargetModuleClass)
+}
 
 // MatchNodeByFileLine matches a Gortex code node by file path + line number.
 // Core matching logic for SCIP and LSP semantic resolution results.
