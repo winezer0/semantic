@@ -14,7 +14,7 @@ func TestNodeInfoFromID(t *testing.T) {
 		QualName: "example.com/app.Service.Run",
 		TypeName: "Service",
 		PkgName:  "example.com/app",
-	}).ToNodeID()
+	}).InitToNodeID()
 
 	info := NodeInfoFromID(id, basetypes.ModuleWorkspace)
 	if info.Kind != basetypes.KindMethod || info.Name != "Run" || info.QualifiedName != "example.com/app.Service.Run" || info.Owner != "Service" || info.Module != "example.com/app" {
@@ -53,8 +53,12 @@ func TestNodeInfoSymbolNameAndModuleHint(t *testing.T) {
 	if got := (NodeInfo{Module: "example.com/pkg"}).SymbolName(); got != "" {
 		t.Fatalf("module-only SymbolName() = %q, want empty", got)
 	}
-	if got := NodeInfoFromID((basetypes.ToNode{NodeKind: basetypes.KindFunction, PkgName: "example.com/pkg", IsResolved: false}).ToNodeID(), basetypes.ModuleUnknown).SymbolName(); got != "" {
+	if got := NodeInfoFromID((basetypes.ToNode{NodeKind: basetypes.KindFunction, PkgName: "example.com/pkg", IsResolved: false}).InitToNodeID(), basetypes.ModuleUnknown).SymbolName(); got != "" {
 		t.Fatalf("unified ID without symbol SymbolName() = %q, want empty", got)
+	}
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run"}
+	if got := NodeInfoFromID(target.NativeNodeID(), basetypes.ModuleUnknown).SymbolName(); got != "" {
+		t.Fatalf("native ID without supplied symbol SymbolName() = %q, want empty", got)
 	}
 	info := NodeInfo{
 		Kind:        basetypes.KindFunction,

@@ -55,6 +55,9 @@ func (info NodeInfo) SymbolName() string {
 	if strings.HasPrefix(info.ID, basetypes.ResolvedNodePrefix) || strings.HasPrefix(info.ID, basetypes.UnresolvedNodePrefix) {
 		return ""
 	}
+	if _, err := basetypes.ParseNativeID(info.ID); err == nil {
+		return ""
+	}
 	if index := strings.LastIndex(info.ID, "::"); index >= 0 {
 		return trailingSegment(info.ID[index+2:])
 	}

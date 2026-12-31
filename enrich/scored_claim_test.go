@@ -54,6 +54,13 @@ func TestClaimBestStubCandidateUsesNativeTargetFacts(t *testing.T) {
 	virtual.ID = virtual.NativeNodeID()
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 12, SourceCol: 7}
 	edge.SetTarget(virtual)
+	corrupt := *edge
+	corrupt.UnresolvedTarget = virtual.Clone()
+	corrupt.UnresolvedTarget.Name = "Other"
+	_, err := ReadEdgeTargetInfo(ctx, graph, &corrupt)
+	require.ErrorContains(t, err, "unresolved target fields disagree")
+	_, err = ReplaceAndConfirmEdge(ctx, graph, &corrupt, method.ID, "test", basetypes.OriginLSPResolved)
+	require.ErrorContains(t, err, "unresolved target fields disagree")
 	require.NoError(t, graph.AddEdgeContext(ctx, edge))
 	column := edge.SourceCol
 	spec := ClaimSpec{

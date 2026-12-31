@@ -26,7 +26,13 @@ func ReadTargetNodeInfo(ctx context.Context, g memstore.ContextStore, id string,
 
 // ReadEdgeTargetInfo uses attached virtual target facts without looking for a node row.
 func ReadEdgeTargetInfo(ctx context.Context, g memstore.ContextStore, edge *basetypes.Edge) (pathmatch.NodeInfo, error) {
-	if edge == nil || edge.HasUnresolvedTarget() {
+	if edge == nil {
+		return pathmatch.NodeInfo{}, nil
+	}
+	if err := edge.ValidateUnresolvedTarget(); err != nil {
+		return pathmatch.NodeInfo{}, err
+	}
+	if edge.HasUnresolvedTarget() {
 		return pathmatch.NodeInfoFromEdgeTarget(edge), nil
 	}
 	return ReadTargetNodeInfo(ctx, g, edge.To, edge.TargetModuleClass)

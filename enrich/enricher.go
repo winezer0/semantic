@@ -68,6 +68,9 @@ func ReplaceAndConfirmEdge(ctx context.Context, g memstore.ContextStore, edge *b
 	if g == nil || edge == nil || target == "" || basetypes.IsUnresolvedTarget(target) {
 		return nil, ErrInvalidSemanticEdge
 	}
+	if err := edge.ValidateUnresolvedTarget(); err != nil {
+		return nil, err
+	}
 	if origin == "" {
 		origin = originForSemanticKind(edge.Kind)
 	}
