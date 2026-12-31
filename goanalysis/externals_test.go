@@ -40,17 +40,17 @@ var (
 	fmtPrintlnID = basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
 		Language: "go", IsResolved: true,
-	}).ToNodeID()
+	}).NativeNodeID()
 
 	fmtStringerID = basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindInterface, Name: "Stringer", PkgName: "fmt",
 		Language: "go", IsResolved: true,
-	}).ToNodeID()
+	}).NativeNodeID()
 
 	osFileWriteID = basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Write", TypeName: "File", PkgName: "os",
 		Language: "go", IsResolved: true,
-	}).ToNodeID()
+	}).NativeNodeID()
 )
 
 // externalNodeIDByToNode generates a uniform external symbol ID from symbol information
@@ -58,13 +58,12 @@ func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string)
 	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: kind, Name: name, PkgName: pkg, TypeName: typeName,
 		Language: "go", IsResolved: true,
-	}).ToNodeID()
+	}).NativeNodeID()
 }
 
-// hasExternalPrefix checks if a node ID is an external symbol (uniform format compatible)
-func hasExternalPrefix(id string) bool {
-	tn := basetypes.ToNodeFromID(id)
-	return tn.PkgName != "" && tn.FilePath == ""
+// isExternalFixtureNode checks the persisted declaration facts.
+func isExternalFixtureNode(node *basetypes.Node) bool {
+	return node.PkgName != "" && node.FilePath == ""
 }
 
 // stdlibCallerFixture writes a single-package module that calls fmt.Println (stdlib top-level function) and uses
@@ -201,7 +200,7 @@ func Use() *packages.Config {
 		Language:   "go",
 		Version:    "v0.20.0",
 		IsResolved: true,
-	}).ToNodeID()
+	}).NativeNodeID()
 	var foundModule *basetypes.Node
 	for _, n := range testgraph.AllNodes(context.Background(), g) {
 		if n.Kind != basetypes.KindModule {
@@ -218,8 +217,8 @@ func Use() *packages.Config {
 
 	var edge *basetypes.Edge
 	for _, e := range testgraph.OutEdges(context.Background(), g, goTestNodeID(basetypes.KindFunction, "Use", "main.go")) {
-		tn := basetypes.ToNodeFromID(e.To)
-		if tn.PkgName == "golang.org/x/tools/go/packages" {
+		node := testgraph.Node(t.Context(), g, e.To)
+		if node != nil && node.PkgName == "golang.org/x/tools/go/packages" {
 			edge = e
 			break
 		}
@@ -249,7 +248,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	})
 
 	stubEdge := &basetypes.Edge{
-		From: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.InitToNodeID(), Kind: basetypes.EdgeCalls,
 		TargetModuleClass: basetypes.ModuleStandardLibrary,
 		ResolutionState:   basetypes.ResolutionExternal,
 		SourceFile:        "main.go", Line: 10,
@@ -303,7 +302,7 @@ func Write() {
 		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 	stubEdge := &basetypes.Edge{
-		From: goTestNodeID(basetypes.KindFunction, "Write", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", Method: "Write", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Write", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", Method: "Write", PkgName: "os", TypeName: "File", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 6,
 		Origin: basetypes.OriginTextMatched,
 	}
@@ -359,7 +358,7 @@ func ReadOne(r io.Reader, buf []byte) {
 			NodeKind: basetypes.KindMethod, Method: "Read", Name: "Read",
 			FilePath: "main.go", StartLine: 6, Language: basetypes.LanguageGo,
 			IsResolved: false,
-		}.ToNodeID(),
+		}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 6,
 		Origin: basetypes.OriginTextMatched,
 	}
@@ -372,7 +371,7 @@ func ReadOne(r io.Reader, buf []byte) {
 	expectedID := basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Read", TypeName: "Reader", PkgName: "io",
 		Language: basetypes.LanguageGo, IsResolved: true,
-	}).ToNodeID()
+	}).NativeNodeID()
 	realNode := testgraph.Node(context.Background(), g, expectedID)
 	require.NotNil(t, realNode, "expected io.Reader.Read external method node")
 
@@ -410,7 +409,7 @@ func TestExternals_CanonicalClaimDoesNotMatchAcrossLines(t *testing.T) {
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 	wrongLineStub := &basetypes.Edge{
-		From: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: goTestNodeID(basetypes.KindFunction, "Greet", "main.go"), To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 99,
 	}
 	g.AddEdge(wrongLineStub)
@@ -443,7 +442,7 @@ func TestIsCanonicalUnresolvedTarget(t *testing.T) {
 				PkgName:    "os",
 				TypeName:   "File",
 				IsResolved: false,
-			}.ToNodeID(),
+			}.InitToNodeID(),
 			want: true,
 		},
 		{
@@ -458,7 +457,7 @@ func TestIsCanonicalUnresolvedTarget(t *testing.T) {
 		},
 		{
 			name:   "resolved target is rejected",
-			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", PkgName: "os", TypeName: "File", IsResolved: true}.ToNodeID(),
+			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write", PkgName: "os", TypeName: "File", IsResolved: true}.InitToNodeID(),
 			want:   false,
 		},
 	}
@@ -487,7 +486,7 @@ func TestIsStubTarget_CanonicalUnresolvedOnly(t *testing.T) {
 				PkgName:    "os",
 				TypeName:   "File",
 				IsResolved: false,
-			}.ToNodeID(),
+			}.InitToNodeID(),
 			want: true,
 		},
 		{
@@ -533,7 +532,7 @@ func TestStubTargetTrailingNameMatches_CanonicalOnly(t *testing.T) {
 				PkgName:    "os",
 				TypeName:   "File",
 				IsResolved: false,
-			}.ToNodeID(),
+			}.InitToNodeID(),
 			want: true,
 		},
 		{
@@ -548,7 +547,7 @@ func TestStubTargetTrailingNameMatches_CanonicalOnly(t *testing.T) {
 		},
 		{
 			name:   "canonical target with different name does not match",
-			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Read", PkgName: "os", TypeName: "File", IsResolved: false}.ToNodeID(),
+			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Read", PkgName: "os", TypeName: "File", IsResolved: false}.InitToNodeID(),
 			want:   false,
 		},
 	}
@@ -590,7 +589,7 @@ func Loop(xs []int) int {
 		if n.Kind == basetypes.KindModule {
 			continue
 		}
-		if !hasExternalPrefix(n.ID) {
+		if !isExternalFixtureNode(n) {
 			continue
 		}
 		t.Fatalf("unexpected external node from universe-scope obj: %s", n.ID)

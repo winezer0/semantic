@@ -596,5 +596,5 @@ func F() (int, error) {
 }
 
 func goTestNodeID(kind basetypes.NodeKind, name, filePath string) string {
-	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
 }

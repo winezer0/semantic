@@ -15,8 +15,8 @@ func TestExternalStubClaimUsesColumnAndRequiresUniqueFallback(t *testing.T) {
 	pkg := types.NewPackage("fmt", "fmt")
 	object := types.NewFunc(token.NoPos, pkg, "Println", types.NewSignatureType(nil, nil, nil, nil, nil, false))
 	caller := goTestNodeID(basetypes.KindFunction, "Use", "main.go")
-	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID()
-	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", FilePath: "stdlib/fmt.go", IsResolved: true}.ToNodeID()
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", IsResolved: true}.InitToNodeID()
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, Name: "Println", PkgName: "fmt", FilePath: "stdlib/fmt.go", IsResolved: true}.InitToNodeID()
 	columnA, columnB := 2, 12
 
 	t.Run("column selects exact callsite", func(t *testing.T) {
@@ -54,11 +54,11 @@ func TestReceiverClaimAllowsCallAndDeclarationReceiverDifference(t *testing.T) {
 	candidate := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Close", Method: "Close", PkgName: "wrapper",
 		TypeName: "ReadCloser", Language: basetypes.LanguageGo, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	resolved := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Close", PkgName: "io",
 		TypeName: "Closer", Language: basetypes.LanguageGo, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	graph := graph_memory.New()
 	caller := goTestNodeID(basetypes.KindFunction, "Use", "main.go")
 	edge := &basetypes.Edge{
@@ -84,9 +84,9 @@ func TestQualifiedReceiverClaimPreservesPackageBoundary(t *testing.T) {
 	receiver := types.NewVar(token.NoPos, pkg, "receiver", closer)
 	method := types.NewFunc(token.NoPos, pkg, "Close", types.NewSignatureType(receiver, nil, nil, nil, nil, false))
 	candidate := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Close", Method: "Close",
-		PkgName: "example.com/wrapper", TypeName: "ReadCloser", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+		PkgName: "example.com/wrapper", TypeName: "ReadCloser", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
 	resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Close", PkgName: "io",
-		TypeName: "Closer", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+		TypeName: "Closer", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
 	for _, test := range []struct {
 		name, receiver string
 		wantClaim      bool

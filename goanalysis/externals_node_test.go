@@ -18,14 +18,16 @@ func TestExternals_GoModuleNodeID(t *testing.T) {
 	tests := []struct {
 		path    string
 		version string
-		want    string
+		name    string
 	}{
-		{"github.com/foo/bar", "v1.2.3", "NODE::[module]::[bar]::[]::[0]::[0]::[QualName:github.com/foo/bar]::[PkgName:github.com/foo/bar]::[Language:go]::[Version:v1.2.3]"},
-		{"github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[QualName:github.com/foo/bar]::[PkgName:github.com/foo/bar]::[Language:go]"},
-		{"stdlib", "", "NODE::[module]::[stdlib]::[]::[0]::[0]::[QualName:stdlib]::[PkgName:stdlib]::[Language:go]"},
+		{"github.com/foo/bar", "v1.2.3", "bar"},
+		{"github.com/foo/bar", "", "bar"},
+		{"stdlib", "", "stdlib"},
 	}
 	for _, tt := range tests {
-		assert.Equal(t, tt.want, goModuleNodeID(tt.path, tt.version))
+		want := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: tt.name, QualName: tt.path, PkgName: tt.path,
+			Language: basetypes.LanguageGo, Version: tt.version, IsResolved: true}.NativeNodeID()
+		require.Equal(t, want, goModuleNodeID(tt.path, tt.version))
 	}
 }
 

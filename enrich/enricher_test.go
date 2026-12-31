@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -162,12 +163,16 @@ func TestAddTypeCandidatesIsBoundedDeterministicAndIdempotent(t *testing.T) {
 	assert.True(t, first.Capacity[0].Overflowed)
 	edges := testgraph.OutEdges(context.Background(), g, sourceID)
 	require.Len(t, edges, basetypes.MaxTypeCandidatesPerProviderSlot)
-	targets := ""
-	for _, edge := range edges {
-		targets += edge.To
+	wantTargets := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		wantTargets = append(wantTargets, candidate.TargetID())
 	}
-	assert.Contains(t, targets, "Type00")
-	assert.NotContains(t, targets, "Type09")
+	sort.Strings(wantTargets)
+	targets := make([]string, 0, len(edges))
+	for _, edge := range edges {
+		targets = append(targets, edge.To)
+	}
+	assert.ElementsMatch(t, wantTargets[:basetypes.MaxTypeCandidatesPerProviderSlot], targets)
 
 	second, err := AddTypeCandidates(context.Background(), g, candidates, "go/types", basetypes.OriginLSPResolved)
 	require.NoError(t, err)
@@ -299,7 +304,8 @@ func TestAddTypeCandidateEvictsWeakPersistedEvidence(t *testing.T) {
 	edges := testgraph.OutEdges(context.Background(), g, sourceID)
 	require.Len(t, edges, basetypes.MaxTypeCandidatesPerProviderSlot)
 	assert.True(t, edgeHasSemanticProvider(edge, "provider"))
-	rejected := makeTypeCandidates(g, typeCandidateFixture{sourceID: sourceID, prefix: "ZZRejected", count: 1, level: basetypes.TypeEvidenceTextual, evidenceSource: basetypes.TypeEvidenceSourceTextual})[0]
+	sort.Slice(weak, func(i, j int) bool { return weak[i].TargetID() < weak[j].TargetID() })
+	rejected := weak[len(weak)-1]
 	_, err = AddTypeCandidate(context.Background(), g, rejected, "provider", basetypes.OriginTextMatched)
 	assert.True(t, errors.Is(err, ErrTypeCandidateLimit))
 	assert.Len(t, testgraph.OutEdges(context.Background(), g, sourceID), basetypes.MaxTypeCandidatesPerProviderSlot)
@@ -312,6 +318,7 @@ func TestAddTypeCandidateEvictsOnlyCurrentProvider(t *testing.T) {
 	sourceID := resolvedTestID(basetypes.KindVariable, "value", "a.go")
 	g.AddNode(&basetypes.Node{ID: sourceID, Kind: basetypes.KindVariable, Name: "value", FilePath: "a.go"})
 	weak := makeTypeCandidates(g, typeCandidateFixture{sourceID: sourceID, prefix: "Weak", count: basetypes.MaxTypeCandidatesPerProviderSlot, level: basetypes.TypeEvidenceTextual, evidenceSource: "textual"})
+	sort.Slice(weak, func(i, j int) bool { return weak[i].TargetID() < weak[j].TargetID() })
 	_, err := AddTypeCandidates(context.Background(), g, []basetypes.TypeCandidate{weak[len(weak)-1]}, "provider-b", basetypes.OriginTextMatched)
 	require.NoError(t, err)
 	_, err = AddTypeCandidates(context.Background(), g, weak, "provider-a", basetypes.OriginTextMatched)
@@ -414,7 +421,7 @@ func TestAddSemanticEdgeReportsRejectionAndStorageErrors(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 	spec := SemanticEdgeSpec{
-		From: "a", To: (basetypes.ToNode{Name: "b", NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: "a", To: (basetypes.ToNode{Name: "b", NodeKind: basetypes.KindFunction}).InitToNodeID(), Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 1, Provider: "test", Origin: basetypes.OriginLSPResolved,
 	}
 	edge, err := AddSemanticEdge(context.Background(), g, spec)

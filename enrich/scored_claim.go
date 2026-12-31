@@ -70,10 +70,14 @@ func ClaimBestStubCandidateDetailed(ctx context.Context, g memstore.ContextStore
 	if err != nil {
 		return ClaimOutcome{}, err
 	}
-	if spec.ExactSite {
-		return claimExactSiteCandidateDetailed(ctx, g, edges, spec, provider, origin, targetInfo)
+	candidates, err := readClaimCandidates(ctx, g, edges, spec)
+	if err != nil {
+		return ClaimOutcome{}, err
 	}
-	edge, err := claimScoredCandidate(ctx, g, edges, spec, provider, origin, targetInfo)
+	if spec.ExactSite {
+		return claimExactSiteCandidateDetailed(ctx, g, candidates, spec, provider, origin, targetInfo)
+	}
+	edge, err := claimScoredCandidate(ctx, g, candidates, spec, provider, origin, targetInfo)
 	if err != nil || edge != nil {
 		return ClaimOutcome{Edge: edge}, err
 	}
@@ -92,12 +96,47 @@ func claimTargetInfo(ctx context.Context, g memstore.ContextStore, spec ClaimSpe
 	return info, nil
 }
 
-func claimExactSiteCandidateDetailed(ctx context.Context, g memstore.ContextStore, edges []*basetypes.Edge, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (ClaimOutcome, error) {
+type claimCandidate struct {
+	edge *basetypes.Edge
+	info pathmatch.NodeInfo
+}
+
+// readClaimCandidates resolves persisted destinations once, before comparing candidate facts.
+func readClaimCandidates(ctx context.Context, g memstore.ContextStore, edges []*basetypes.Edge, spec ClaimSpec) ([]claimCandidate, error) {
+	var candidates []claimCandidate
+	loaded := make(map[string]pathmatch.NodeInfo)
+	for _, edge := range edges {
+		if !isStubTarget(edge) || edge.Kind != spec.Kind || (spec.ExactSite && !exactSiteCompatible(edge, spec, false)) ||
+			(!spec.ExactSite && spec.Line > 0 && abs(edge.Line-spec.Line) > 1) {
+			continue
+		}
+		info := pathmatch.NodeInfoFromEdgeTarget(edge)
+		if !edge.HasUnresolvedTarget() {
+			var err error
+			var known bool
+			info, known = loaded[edge.To]
+			if !known {
+				info, err = ReadTargetNodeInfo(ctx, g, edge.To, edge.TargetModuleClass)
+				if err != nil {
+					return nil, err
+				}
+				loaded[edge.To] = info
+			}
+		}
+		if spec.CanonicalNamedStub && info.Name == "" {
+			continue
+		}
+		candidates = append(candidates, claimCandidate{edge: edge, info: info})
+	}
+	return candidates, nil
+}
+
+func claimExactSiteCandidateDetailed(ctx context.Context, g memstore.ContextStore, candidates []claimCandidate, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (ClaimOutcome, error) {
 	if spec.Line <= 0 {
 		return ClaimOutcome{Failure: ClaimFailureMissingLine}, nil
 	}
 	if spec.Column != nil {
-		best, matched, ambiguous := bestExactSiteCandidate(edges, spec, targetInfo, true)
+		best, matched, ambiguous := bestExactSiteCandidate(candidates, spec, targetInfo, true)
 		if matched && ambiguous {
 			return ClaimOutcome{Failure: ClaimFailureAmbiguousSite}, nil
 		}
@@ -106,7 +145,7 @@ func claimExactSiteCandidateDetailed(ctx context.Context, g memstore.ContextStor
 			return ClaimOutcome{Edge: edge}, err
 		}
 	}
-	best, matched, ambiguous := bestExactSiteCandidate(edges, spec, targetInfo, false)
+	best, matched, ambiguous := bestExactSiteCandidate(candidates, spec, targetInfo, false)
 	if matched && ambiguous {
 		return ClaimOutcome{Failure: ClaimFailureAmbiguousSite}, nil
 	}
@@ -114,17 +153,14 @@ func claimExactSiteCandidateDetailed(ctx context.Context, g memstore.ContextStor
 		edge, err := ReplaceAndConfirmEdge(ctx, g, best, spec.NewTargetID, provider, origin)
 		return ClaimOutcome{Edge: edge}, err
 	}
-	return ClaimOutcome{Failure: exactClaimFailure(edges, spec, targetInfo)}, nil
+	return ClaimOutcome{Failure: exactClaimFailure(candidates, spec, targetInfo)}, nil
 }
 
-func exactClaimFailure(edges []*basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) ClaimFailure {
+func exactClaimFailure(candidates []claimCandidate, spec ClaimSpec, targetInfo pathmatch.NodeInfo) ClaimFailure {
 	failure := ClaimFailureNoSiteCandidate
-	for _, edge := range edges {
-		if !exactSiteCompatible(edge, spec, false) || edge.Kind != spec.Kind || !claimStubTarget(edge, spec) {
-			continue
-		}
+	for _, candidate := range candidates {
+		edge, info := candidate.edge, candidate.info
 		failure = ClaimFailureSymbolConflict
-		info := pathmatch.NodeInfoFromEdgeTarget(edge)
 		if info.Owner != "" && len(spec.OwnerHints) > 0 && !matchesAnyHint(info.Owner, spec.OwnerHints) {
 			failure = ClaimFailureOwnerConflict
 			continue
@@ -137,22 +173,20 @@ func exactClaimFailure(edges []*basetypes.Edge, spec ClaimSpec, targetInfo pathm
 		if receiver != "" && spec.ReceiverType != "" && receiver != spec.ReceiverType {
 			return ClaimFailureReceiverConflict
 		}
-		if _, ok := scoreClaimCandidate(edge, spec, targetInfo); ok {
+		if _, ok := scoreClaimCandidate(candidate, spec, targetInfo); ok {
 			return ClaimFailureNone
 		}
 	}
 	return failure
 }
 
-func claimScoredCandidate(ctx context.Context, g memstore.ContextStore, edges []*basetypes.Edge, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (*basetypes.Edge, error) {
+func claimScoredCandidate(ctx context.Context, g memstore.ContextStore, candidates []claimCandidate, spec ClaimSpec, provider, origin string, targetInfo pathmatch.NodeInfo) (*basetypes.Edge, error) {
 	var best *basetypes.Edge
 	bestScore := -1
 	ambiguous := false
-	for _, edge := range edges {
-		if edge == nil || edge.Kind != spec.Kind || !claimStubTarget(edge, spec) {
-			continue
-		}
-		score, ok := scoreClaimCandidate(edge, spec, targetInfo)
+	for _, candidate := range candidates {
+		edge := candidate.edge
+		score, ok := scoreClaimCandidate(candidate, spec, targetInfo)
 		if !ok {
 			continue
 		}
@@ -172,19 +206,20 @@ func claimScoredCandidate(ctx context.Context, g memstore.ContextStore, edges []
 	return ReplaceAndConfirmEdge(ctx, g, best, spec.NewTargetID, provider, origin)
 }
 
-func bestExactSiteCandidate(edges []*basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo, requireColumn bool) (*basetypes.Edge, bool, bool) {
+func bestExactSiteCandidate(candidates []claimCandidate, spec ClaimSpec, targetInfo pathmatch.NodeInfo, requireColumn bool) (*basetypes.Edge, bool, bool) {
 	var best *basetypes.Edge
 	bestScore := -1
 	ambiguous := false
 	matched := false
-	for _, edge := range edges {
-		if !exactSiteCompatible(edge, spec, requireColumn) || edge.Kind != spec.Kind || !claimStubTarget(edge, spec) {
+	for _, candidate := range candidates {
+		edge := candidate.edge
+		if !exactSiteCompatible(edge, spec, requireColumn) {
 			continue
 		}
-		if !exactClaimHintsCompatible(edge, spec) {
+		if !exactClaimHintsCompatible(candidate, spec) {
 			continue
 		}
-		score, ok := scoreClaimCandidate(edge, spec, targetInfo)
+		score, ok := scoreClaimCandidate(candidate, spec, targetInfo)
 		if !ok {
 			continue
 		}
@@ -198,8 +233,8 @@ func bestExactSiteCandidate(edges []*basetypes.Edge, spec ClaimSpec, targetInfo 
 	return best, matched, ambiguous
 }
 
-func exactClaimHintsCompatible(edge *basetypes.Edge, spec ClaimSpec) bool {
-	info := pathmatch.NodeInfoFromEdgeTarget(edge)
+func exactClaimHintsCompatible(candidate claimCandidate, spec ClaimSpec) bool {
+	edge, info := candidate.edge, candidate.info
 	if info.Owner != "" && len(spec.OwnerHints) > 0 && !matchesAnyHint(info.Owner, spec.OwnerHints) {
 		return false
 	}
@@ -226,8 +261,8 @@ func sameClaimFile(left, right string) bool {
 	return left == right || strings.TrimPrefix(left, "./") == strings.TrimPrefix(right, "./")
 }
 
-func scoreClaimCandidate(edge *basetypes.Edge, spec ClaimSpec, targetInfo pathmatch.NodeInfo) (int, bool) {
-	candidateInfo := pathmatch.NodeInfoFromEdgeTarget(edge)
+func scoreClaimCandidate(candidate claimCandidate, spec ClaimSpec, targetInfo pathmatch.NodeInfo) (int, bool) {
+	edge, candidateInfo := candidate.edge, candidate.info
 	if !pathmatch.SameName(candidateInfo, targetInfo) {
 		return 0, false
 	}
@@ -299,11 +334,4 @@ func isStubTarget(edge *basetypes.Edge) bool {
 		return true
 	}
 	return basetypes.IsExternalEdge(edge)
-}
-
-func claimStubTarget(edge *basetypes.Edge, spec ClaimSpec) bool {
-	if !isStubTarget(edge) || !spec.CanonicalNamedStub || basetypes.IsExternalEdge(edge) {
-		return isStubTarget(edge)
-	}
-	return pathmatch.NodeInfoFromEdgeTarget(edge).Name != ""
 }

@@ -12,10 +12,10 @@ import (
 func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
-	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID()
+	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.InitToNodeID()
 	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.c")
 	g.AddEdge(&basetypes.Edge{From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, Line: 12})
-	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "other", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "other", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
 
 	newTarget := basetypes.ToNode{
 		FilePath:   "func_call.c",
@@ -27,7 +27,7 @@ func TestClaimBestStubCandidate_UniqueHighestScore(t *testing.T) {
 		TypeName:   "",
 		ArgCount:   nil,
 		IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 
 	claimed, err := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID:      callerID,
@@ -90,8 +90,8 @@ func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.c")
-	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
-	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Line: 12})
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls, Line: 12})
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "run", PkgName: "ext", IsResolved: true}.InitToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Line: 12})
 
 	claimed, err := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID: callerID,
@@ -106,7 +106,7 @@ func TestClaimBestStubCandidate_AmbiguousTopScoreReturnsNil(t *testing.T) {
 			TypeName:   "",
 			ArgCount:   nil,
 			IsResolved: true,
-		}.ToNodeID(),
+		}.InitToNodeID(),
 		Line: 12,
 	}, "test", basetypes.OriginLSPResolved)
 	require.NoError(t, err)
@@ -117,7 +117,7 @@ func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 	t.Parallel()
 	g := graph_memory.New()
 	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.c")
-	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Line: 20})
+	g.AddEdge(&basetypes.Edge{From: callerID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls, Line: 20})
 
 	claimed, err := ClaimBestStubCandidate(context.Background(), g, ClaimSpec{
 		FromID: callerID,
@@ -132,7 +132,7 @@ func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 			TypeName:   "",
 			ArgCount:   nil,
 			IsResolved: true,
-		}.ToNodeID(),
+		}.InitToNodeID(),
 		Line: 12,
 	}, "test", basetypes.OriginLSPResolved)
 	require.NoError(t, err)
@@ -142,12 +142,14 @@ func TestClaimBestStubCandidate_LineMismatchReturnsNil(t *testing.T) {
 func TestClaimBestStubCandidate_ExactSiteUsesColumnAndUniqueLineFallback(t *testing.T) {
 	t.Parallel()
 	callerID := resolvedTestID(basetypes.KindFunction, "main", "main.go")
-	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.ToNodeID()
-	newTarget := resolvedTestID(basetypes.KindFunction, "run", "target.go")
+	stubTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", IsResolved: false}.InitToNodeID()
+	target := &basetypes.Node{Kind: basetypes.KindFunction, Name: "run", FilePath: "target.go"}
+	newTarget := target.InitNodeID()
 	columnA, columnB := 2, 12
 
 	t.Run("column", func(t *testing.T) {
 		g := graph_memory.New()
+		require.NoError(t, g.AddNodeContext(t.Context(), target))
 		first := &basetypes.Edge{From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, SourceCol: columnA}
 		second := &basetypes.Edge{From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, SourceCol: columnB}
 		g.AddEdge(first)
@@ -163,6 +165,7 @@ func TestClaimBestStubCandidate_ExactSiteUsesColumnAndUniqueLineFallback(t *test
 
 	t.Run("ambiguous line", func(t *testing.T) {
 		g := graph_memory.New()
+		require.NoError(t, g.AddNodeContext(t.Context(), target))
 		g.AddEdge(&basetypes.Edge{From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, SourceCol: columnA})
 		g.AddEdge(&basetypes.Edge{From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, SourceCol: columnB})
 		outcome, err := ClaimBestStubCandidateDetailed(context.Background(), g, ClaimSpec{
@@ -176,6 +179,7 @@ func TestClaimBestStubCandidate_ExactSiteUsesColumnAndUniqueLineFallback(t *test
 
 	t.Run("receiver conflict", func(t *testing.T) {
 		g := graph_memory.New()
+		require.NoError(t, g.AddNodeContext(t.Context(), target))
 		g.AddEdge(&basetypes.Edge{
 			From: callerID, To: stubTarget, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12,
 			Meta: map[string]any{basetypes.MetaReceiverType: "Other"},
@@ -188,6 +192,36 @@ func TestClaimBestStubCandidate_ExactSiteUsesColumnAndUniqueLineFallback(t *test
 		require.Nil(t, outcome.Edge)
 		require.Equal(t, ClaimFailureReceiverConflict, outcome.Failure)
 	})
+}
+
+// TestClaimPersistedNativeExternalTarget verifies compiler refinement preserves the parser's occurrence.
+func TestClaimPersistedNativeExternalTarget(t *testing.T) {
+	g := graph_memory.New()
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, FilePath: "handler.go", Name: "handler"}
+	prior := &basetypes.Node{Kind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write",
+		TypeName: "ResponseWriter", PkgName: "example.com/router", ModuleClass: basetypes.ModuleDependency}
+	actual := &basetypes.Node{Kind: basetypes.KindMethod, Language: basetypes.LanguageGo, Name: "Write",
+		TypeName: "ResponseWriter", PkgName: "net/http", ModuleClass: basetypes.ModuleStandardLibrary}
+	for _, node := range []*basetypes.Node{caller, prior, actual} {
+		node.InitNodeID()
+		require.NoError(t, g.AddNodeContext(t.Context(), node))
+	}
+	column := 8
+	edge := &basetypes.Edge{From: caller.ID, To: prior.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: column,
+		ResolutionState: basetypes.ResolutionExternal, TargetModuleClass: basetypes.ModuleDependency, Origin: basetypes.OriginASTInferred,
+		Meta: map[string]any{basetypes.MetaOccurrenceID: "parser-call-occurrence"}}
+	require.NoError(t, g.AddEdgeContext(t.Context(), edge))
+	outcome, err := ClaimBestStubCandidateDetailed(t.Context(), g, ClaimSpec{
+		FromID: caller.ID, Kind: edge.Kind, NewTargetID: actual.ID, SourceFile: edge.SourceFile, Line: edge.Line,
+		Column: &column, ExactSite: true, CanonicalNamedStub: true, OwnerHints: []string{prior.TypeName},
+	}, "go/types", basetypes.OriginLSPResolved)
+	require.NoError(t, err)
+	require.NotNil(t, outcome.Edge)
+	require.Equal(t, actual.ID, outcome.Edge.To)
+	require.Equal(t, "parser-call-occurrence", outcome.Edge.Meta[basetypes.MetaOccurrenceID])
+	remaining, err := g.GetOutEdgesContext(t.Context(), caller.ID)
+	require.NoError(t, err)
+	require.Len(t, remaining, 1)
 }
 
 func TestClaimBestStubCandidate_CanonicalNamedStubRejectsLegacyTarget(t *testing.T) {
