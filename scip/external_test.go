@@ -138,7 +138,7 @@ func TestModuleNodeID(t *testing.T) {
 		{name: "npm package", lang: "typescript", modulePath: "lodash", want: wantModuleNodeID("typescript", "lodash")},
 	}
 	for _, tt := range tests {
-		got := moduleNodeID(tt.lang, tt.modulePath)
+		got := externalModuleTarget(tt.lang, tt.modulePath).ToNodeID()
 		assert.Equal(t, tt.want, got, "TestModuleNodeID[%s]", tt.name)
 	}
 }

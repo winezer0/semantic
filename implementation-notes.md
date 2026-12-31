@@ -267,3 +267,9 @@ Compiler AST/type unit regressions now exercise cached type lookup, declaration 
 - Root cause: AST enrichment confirmed any edge to the same target, or retargeted a same-line/name edge, without checking its column or AST span. Caller lookup also ignored same-line callable/closure boundaries.
 - Binder call facts now carry one-based UTF-8 columns and exact half-open spans. Confirmation/retargeting requires the same file, line, column and span; unknown evidence is not a wildcard. New call edges retain span and invocation identities. Caller lookup includes closures, uses full ranges, and rejects ambiguity. Line-only declaration metadata is applied only when unambiguous. Read errors propagate instead of becoming new evidence.
 - Validation: complete tstypes tests passed (57 passing events), including real repeated Python calls on one/different lines, repeat enrichment, nested spans, callable boundaries, stronger conflicting evidence and cancellation. Package coverage 80.12%; scoped vet passed. No live provider/model or full workspace acceptance was run.
+
+## 原生图身份迁移
+
+SCIP 外部模块复用构造 ID 时的 ToNode 结构化字段，消除建完模块 ID 后再反解节点的往返。Semantic 类型候选排序从已保存边读取目标 ID，比较依据仍为原有证据优先级和稳定键。此变更为原生短 ID 切换准备消费端。
+
+scip 完整包测试在独立工作树使用当前 vulndemo 提交，覆盖率 82.7%。enrich 完整包测试通过，覆盖率 76.1%，低于 80% 联合验收门槛。两包 go vet 通过。其他 Semantic 消费入口继续随 Parser 结构化目标迁移。

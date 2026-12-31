@@ -78,32 +78,16 @@ func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) stri
 	}).ToNodeID()
 }
 
-// moduleNodeID constructs a normalized graph node ID for a module node.
-// Delegates to basetypes.MakeEcoModuleNodeID, using the ToNode unified encoding format.
-func moduleNodeID(lang, modulePath string) string {
+// externalModuleTarget constructs the module identity used for lookup and publication.
+func externalModuleTarget(lang, modulePath string) basetypes.ToNode {
 	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName(modulePath),
 		FilePath:   externalFilePath(lang, modulePath),
 		PkgName:    modulePath,
 		Language:   lang,
-		Version:    "",
 		IsResolved: true,
-	}).ToNodeID()
-}
-
-// sharedStdlibModuleID returns the normalized ID for a shared standard library module node.
-// Delegates to basetypes.MakeEcoModuleNodeID, using the ToNode unified encoding format.
-func sharedStdlibModuleID(lang string) string {
-	return basetypes.CanonicalExternalTarget(basetypes.ToNode{
-		NodeKind:   basetypes.KindModule,
-		Name:       basetypes.ModulePathStdlib,
-		FilePath:   externalFilePath(lang, basetypes.ModulePathStdlib),
-		PkgName:    basetypes.ModulePathStdlib,
-		Language:   lang,
-		Version:    "",
-		IsResolved: true,
-	}).ToNodeID()
+	})
 }
 
 // kindForExternalSymbol infers the graph node type from the path portion of a SCIP external symbol.
@@ -244,12 +228,12 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 	if modulePath == "" {
 		return "", nil
 	}
-	var moduleID string
+	targetPath := modulePath
 	if stdlib.IsStdLib(lang, modulePath) {
-		moduleID = sharedStdlibModuleID(lang)
-	} else {
-		moduleID = moduleNodeID(lang, modulePath)
+		targetPath = basetypes.ModulePathStdlib
 	}
+	target := externalModuleTarget(lang, targetPath)
+	moduleID := target.ToNodeID()
 	existing, err := g.GetNodeContext(ctx, moduleID)
 	if err != nil {
 		return "", fmt.Errorf("read module node %q: %w", moduleID, err)
@@ -257,7 +241,6 @@ func ensureModuleNode(ctx context.Context, g memstore.ContextStore, modulePath, 
 	if existing != nil {
 		return moduleID, nil
 	}
-	target := basetypes.ToNodeFromID(moduleID)
 	if err := g.AddNodeContext(ctx, &basetypes.Node{
 		ID:                moduleID,
 		Kind:              basetypes.KindModule,

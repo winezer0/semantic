@@ -99,5 +99,5 @@ func TestDefinitionAndWorkspaceBoundaries(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module fixture"), 0600))
 	require.Equal(t, "nested/", computeSCIPPathPrefix(filepath.Join(root, "nested")))
 	require.Equal(t, "main.go", normalizeSCIPPath("nested/main.go", "nested/"))
-	require.NotEmpty(t, sharedStdlibModuleID("go"))
+	require.NotEmpty(t, externalModuleTarget("go", basetypes.ModulePathStdlib).ToNodeID())
 }

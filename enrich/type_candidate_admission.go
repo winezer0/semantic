@@ -150,8 +150,7 @@ func candidateEvidenceFromEdge(edge *basetypes.Edge) basetypes.TypeCandidate {
 func candidateFromEdgeForAdmission(edge *basetypes.Edge) basetypes.TypeCandidate {
 	candidate := candidateEvidenceFromEdge(edge)
 	candidate.SourceID = edge.From
-	candidate.Target = basetypes.ToNodeFromID(edge.To)
-	candidate.Target.ID = edge.To
+	candidate.Target = basetypes.ToNode{ID: edge.To}
 	candidate.Role = basetypes.TypeCandidateRole(metaStringValue(edge.Meta, basetypes.MetaTypeCandidateRole))
 	candidate.ReturnPosition = metaIntValue(edge.Meta, basetypes.MetaReturnPosition)
 	candidate.Raw = metaStringValue(edge.Meta, basetypes.MetaDeclaredType)
